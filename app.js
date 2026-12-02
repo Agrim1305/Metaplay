@@ -14,6 +14,50 @@ const app = express();
 // Express won't know the original request was HTTPS, and secure cookies break.
 app.set('trust proxy', 1);
 
+// Health checks for uptime monitoring. Registered before the logger, sessions
+// and auth so monitor pings stay out of the logs, never touch the session
+// store and work while signed out.
+//
+// Liveness only: proves the web process is up without touching Postgres.
+// Monitored often (keeps the free Render instance warm). /healthz below
+// also checks the database and is monitored less often, because Neon's
+// free plan has 100 compute-hours a month and a 5-minute DB ping would
+// keep it awake around the clock and exhaust them.
+app.get('/livez', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.status(200).json({ status: 'ok', uptime_s: Math.round(process.uptime()) });
+});
+
+// Readiness: runs a real query so a dead database shows as down, and caps
+// the wait so a hung connection can't hang the check.
+const HEALTH_TIMEOUT_MS = 5000;
+app.get('/healthz', async (req, res) => {
+  const started = Date.now();
+  res.set('Cache-Control', 'no-store');
+  try {
+    await Promise.race([
+      pool.query('SELECT 1'),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('timeout')), HEALTH_TIMEOUT_MS)
+      )
+    ]);
+    res.status(200).json({
+      status: 'ok',
+      db: 'ok',
+      db_ms: Date.now() - started,
+      uptime_s: Math.round(process.uptime())
+    });
+  } catch (err) {
+    console.error('[healthz] database check failed:', err.code || err.message);
+    res.status(503).json({
+      status: 'error',
+      db: 'unreachable',
+      db_ms: Date.now() - started,
+      uptime_s: Math.round(process.uptime())
+    });
+  }
+});
+
 app.use(logger('dev'));
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
