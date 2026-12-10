@@ -99,7 +99,7 @@ Tests and the benchmark use a **local throwaway Postgres, never production**:
 
 - Every script refuses to run if `PGHOST` contains `neon.tech` or `NODE_ENV=production`.
 - `db.js` refuses to start against Neon without SSL.
-- Tests don't read `.env`; they set every database variable themselves.
+- Tests don't read `.env`: they run with `NODE_ENV=test`, which stops the app loading it, and set every variable themselves.
 
 Needs Node.js 20+ and PostgreSQL 16.
 

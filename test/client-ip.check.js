@@ -12,8 +12,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { Client: PgClient } = require('pg');
 const { createTestDb } = require('../scripts/create-test-db');
-const { localDbEnv } = require('./helpers/guard');
-const { startServer, Client, root } = require('./helpers/server');
+const { startServer, serverEnv, Client, root } = require('./helpers/server');
 
 const PROXY = '10.24.162.131';
 const chain = (clientIp, spoofed) => [spoofed, clientIp, PROXY].filter(Boolean).join(', ');
@@ -31,12 +30,15 @@ const LIMIT = 20; // passkey sign-in limit per IP per 5 minutes (routes/passkeys
     for (const bad of ['0', '-1', '6', '2.5', 'two']) {
       const r = spawnSync('node', [path.join('bin', 'www')], {
         cwd: root,
-        env: { ...process.env, ...localDbEnv(), SESSION_SECRET: 't', TRUST_PROXY_HOPS: bad, PORT: '0' },
+        env: serverEnv({ port: 0, extra: { TRUST_PROXY_HOPS: bad } }),
         encoding: 'utf8',
         timeout: 15000
       });
       assert.strictEqual(r.status, 1, `TRUST_PROXY_HOPS=${bad} must refuse to start`);
-      assert.match(r.stderr, /TRUST_PROXY_HOPS must be a whole number from 1 to 5/);
+      // The hop count must be the only problem, so this can't pass by
+      // crashing for some other reason (it once did, on a missing env var).
+      assert.deepStrictEqual(r.stderr.trim().split('\n'),
+        [`[config] Refusing to start: TRUST_PROXY_HOPS must be a whole number from 1 to 5, got "${bad}".`]);
     }
 
     // Server 1: today's production setting (unset = 1 hop), diagnostics off.

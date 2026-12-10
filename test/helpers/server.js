@@ -19,13 +19,17 @@ function freePort() {
   });
 }
 
-async function startServer({ env: extra = {}, readyPath = '/healthz', dbEnv } = {}) {
-  const port = await freePort();
+// The complete environment for a test server. Nothing is inherited from the
+// shell except PATH, and NODE_ENV=test stops config.js loading .env (which
+// points at production), so a test sees exactly these values locally and in
+// CI. The guard still checks the shell first (localDbEnv refuses a Neon
+// PGHOST or NODE_ENV=production before anything here overrides it).
+function serverEnv({ port, dbEnv, extra = {} } = {}) {
   const env = {
-    ...process.env,
+    PATH: process.env.PATH,
+    NODE_ENV: 'test',
     ...(dbEnv || localDbEnv()),
     PORT: String(port),
-    // Set explicitly so nothing production-like comes in from .env.
     SESSION_SECRET: 'test-session-secret',
     GOOGLE_CLIENT_ID: 'test',
     GOOGLE_CLIENT_SECRET: 'test',
@@ -34,6 +38,12 @@ async function startServer({ env: extra = {}, readyPath = '/healthz', dbEnv } = 
     ...extra
   };
   refuseProduction(env);
+  return env;
+}
+
+async function startServer({ env: extra = {}, readyPath = '/healthz', dbEnv } = {}) {
+  const port = await freePort();
+  const env = serverEnv({ port, dbEnv, extra });
 
   const child = spawn('node', ['bin/www'], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
   const server = {
@@ -148,4 +158,4 @@ class Client {
   }
 }
 
-module.exports = { startServer, Client, root };
+module.exports = { startServer, serverEnv, Client, root };

@@ -1,4 +1,5 @@
-require('dotenv').config();
+// Must stay first: loads and validates all configuration before anything else.
+const config = require('./config');
 require('./auth');
 
 const express = require('express');
@@ -18,13 +19,9 @@ const app = express();
 // X-Forwarded-For, skipping addresses our own proxies appended. Too low and
 // every user shares a proxy's IP; too high and a client can spoof its IP with
 // its own X-Forwarded-For. The right N is measured on Render, not guessed
-// (docs/passkeys/README.md). Default 1 = the behaviour before this setting.
-const rawHops = process.env.TRUST_PROXY_HOPS;
-const TRUST_PROXY_HOPS = rawHops === undefined || rawHops === '' ? 1 : Number(rawHops);
-if (!Number.isInteger(TRUST_PROXY_HOPS) || TRUST_PROXY_HOPS < 1 || TRUST_PROXY_HOPS > 5) {
-  console.error(`[app] Refusing to start: TRUST_PROXY_HOPS must be a whole number from 1 to 5, got "${rawHops}".`);
-  process.exit(1);
-}
+// (docs/passkeys/README.md). Default 1 = the behaviour before this setting;
+// config.js validates it.
+const TRUST_PROXY_HOPS = config.trustProxyHops;
 app.set('trust proxy', TRUST_PROXY_HOPS);
 console.log(`[app] trust proxy hops: ${TRUST_PROXY_HOPS}`);
 
