@@ -20,13 +20,22 @@ if (!PGHOST || !PGUSER || !PGPASSWORD || !PGDATABASE) {
   process.exit(1);
 }
 
+// Local and CI Postgres have no TLS, so they opt out with PGSSLMODE=disable.
+// Production must never run without it: refuse to start if the opt-out is
+// set against Neon or with NODE_ENV=production.
+const sslDisabled = process.env.PGSSLMODE === 'disable';
+if (sslDisabled && (PGHOST.includes('neon.tech') || process.env.NODE_ENV === 'production')) {
+  console.error('[db] Refusing to start: PGSSLMODE=disable is only for a local or CI database, never Neon or production.');
+  process.exit(1);
+}
+
 const pool = new Pool({
   host: PGHOST,
   user: PGUSER,
   password: PGPASSWORD,
   database: PGDATABASE,
   port: PGPORT ? Number(PGPORT) : 5432,
-  ssl: { rejectUnauthorized: false },
+  ssl: sslDisabled ? false : { rejectUnauthorized: false },
   max: 10,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 10000

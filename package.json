@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "start": "node ./bin/www",
-    "test": "node test/progress.check.mjs && node test/healthz.check.js && node test/shutdown.check.js && node test/passkeys.check.js"
+    "test": "node test/guards.check.js && node test/progress.check.mjs && node test/healthz.check.js && node test/shutdown.check.js && node test/passkeys.check.js",
+    "db:test:create": "node scripts/create-test-db.js"
   },
   "dependencies": {
     "@simplewebauthn/browser": "^13.3.0",
