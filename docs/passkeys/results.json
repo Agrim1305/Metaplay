@@ -1,0 +1,308 @@
+{
+  "meta": {
+    "label": "local machine, synthetic authenticator, not real users",
+    "command": "node scripts/passkey-benchmark.js --runs 3 --legit 200 --attacks 400",
+    "commit": "58307084002a674ae5196658bdbf70d32fc28688",
+    "dirty": [
+      ".gitignore"
+    ],
+    "date": "2026-12-10T23:25:44.423Z",
+    "node": "v24.14.0",
+    "postgres": "PostgreSQL 16.11 (Homebrew) (local)",
+    "machine": "Apple M4, 10 cores, 16 GB RAM, Darwin 27.0.0 arm64",
+    "legit": 200,
+    "attacks": 400,
+    "users": 20,
+    "runs": 3
+  },
+  "runs": [
+    {
+      "run": 1,
+      "legit": {
+        "attempts": 200,
+        "false_rejects": 0,
+        "false_reject_rate": 0,
+        "audit_lines_matched": 200
+      },
+      "attacks": {
+        "attempts": 400,
+        "false_accepts": 0,
+        "false_accept_rate": 0,
+        "by_type": {
+          "replay": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "expired_challenge": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "reused_challenge": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "phishing_origin": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "wrong_rp_id": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "tampered": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "cloned_counter": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "cross_user_management": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "registration": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "missing_user_presence": {
+            "attempts": 40,
+            "accepted": 0
+          }
+        }
+      },
+      "server_ms": {
+        "duration_ms": {
+          "n": 200,
+          "p50": 1.155,
+          "p95": 1.589,
+          "p99": 2.029,
+          "max": 2.703
+        },
+        "verify_ms": {
+          "n": 200,
+          "p50": 0.166,
+          "p95": 0.242,
+          "p99": 0.317,
+          "max": 1.411
+        }
+      },
+      "client_ms": {
+        "verify_request": {
+          "n": 200,
+          "p50": 1.909,
+          "p95": 2.572,
+          "p99": 2.947,
+          "max": 3.735
+        },
+        "full_ceremony": {
+          "n": 200,
+          "p50": 2.813,
+          "p95": 3.629,
+          "p99": 4.134,
+          "max": 5.802
+        }
+      },
+      "rate_limit": {
+        "limit": 20,
+        "window_s": 300,
+        "first_429_at_request": 21,
+        "all_after_limit_429": true,
+        "retry_after_s": 300,
+        "other_ip_status": 200
+      }
+    },
+    {
+      "run": 2,
+      "legit": {
+        "attempts": 200,
+        "false_rejects": 0,
+        "false_reject_rate": 0,
+        "audit_lines_matched": 200
+      },
+      "attacks": {
+        "attempts": 400,
+        "false_accepts": 0,
+        "false_accept_rate": 0,
+        "by_type": {
+          "replay": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "expired_challenge": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "reused_challenge": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "phishing_origin": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "wrong_rp_id": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "tampered": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "cloned_counter": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "cross_user_management": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "registration": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "missing_user_presence": {
+            "attempts": 40,
+            "accepted": 0
+          }
+        }
+      },
+      "server_ms": {
+        "duration_ms": {
+          "n": 200,
+          "p50": 1.051,
+          "p95": 1.631,
+          "p99": 2.31,
+          "max": 3.697
+        },
+        "verify_ms": {
+          "n": 200,
+          "p50": 0.165,
+          "p95": 0.282,
+          "p99": 0.564,
+          "max": 1.42
+        }
+      },
+      "client_ms": {
+        "verify_request": {
+          "n": 200,
+          "p50": 1.673,
+          "p95": 2.541,
+          "p99": 3.774,
+          "max": 10.908
+        },
+        "full_ceremony": {
+          "n": 200,
+          "p50": 2.462,
+          "p95": 3.673,
+          "p99": 5.82,
+          "max": 11.613
+        }
+      },
+      "rate_limit": {
+        "limit": 20,
+        "window_s": 300,
+        "first_429_at_request": 21,
+        "all_after_limit_429": true,
+        "retry_after_s": 300,
+        "other_ip_status": 200
+      }
+    },
+    {
+      "run": 3,
+      "legit": {
+        "attempts": 200,
+        "false_rejects": 0,
+        "false_reject_rate": 0,
+        "audit_lines_matched": 200
+      },
+      "attacks": {
+        "attempts": 400,
+        "false_accepts": 0,
+        "false_accept_rate": 0,
+        "by_type": {
+          "replay": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "expired_challenge": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "reused_challenge": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "phishing_origin": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "wrong_rp_id": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "tampered": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "cloned_counter": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "cross_user_management": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "registration": {
+            "attempts": 40,
+            "accepted": 0
+          },
+          "missing_user_presence": {
+            "attempts": 40,
+            "accepted": 0
+          }
+        }
+      },
+      "server_ms": {
+        "duration_ms": {
+          "n": 200,
+          "p50": 1.079,
+          "p95": 1.422,
+          "p99": 1.773,
+          "max": 2.767
+        },
+        "verify_ms": {
+          "n": 200,
+          "p50": 0.159,
+          "p95": 0.231,
+          "p99": 0.489,
+          "max": 1.402
+        }
+      },
+      "client_ms": {
+        "verify_request": {
+          "n": 200,
+          "p50": 1.731,
+          "p95": 2.225,
+          "p99": 3.474,
+          "max": 5.667
+        },
+        "full_ceremony": {
+          "n": 200,
+          "p50": 2.49,
+          "p95": 3.166,
+          "p99": 4.197,
+          "max": 6.41
+        }
+      },
+      "rate_limit": {
+        "limit": 20,
+        "window_s": 300,
+        "first_429_at_request": 21,
+        "all_after_limit_429": true,
+        "retry_after_s": 300,
+        "other_ip_status": 200
+      }
+    }
+  ]
+}

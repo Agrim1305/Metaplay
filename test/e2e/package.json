@@ -1,0 +1,11 @@
+{
+  "name": "metaplay-e2e",
+  "private": true,
+  "description": "Browser end-to-end tests. Kept out of the app's package.json so Playwright is never installed on Render.",
+  "scripts": {
+    "test": "node passkeys.e2e.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0"
+  }
+}

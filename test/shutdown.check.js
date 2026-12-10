@@ -1,70 +1,60 @@
-// Starts the real server (bin/www) with a stubbed database, sends a request
-// that takes 1.5 s, then sends SIGTERM 300 ms in. The request must still get
-// its 200, new connections must be refused, and the process must exit 0
-// after closing the database pool.
+// Graceful shutdown, against the real server started as production starts it
+// (`node bin/www`) and a real local Postgres.
+//
+// To have a request genuinely in flight when SIGTERM arrives, the test takes
+// an exclusive lock on the session table, so the app's session lookup for a
+// signed-in request blocks inside Postgres. It sends SIGTERM 300 ms in, checks
+// new connections are refused, then releases the lock at 1.5 s. The blocked
+// request must still get its 200, and the process must close the session
+// store and the pool and exit 0.
 // Run: node test/shutdown.check.js
 const assert = require('assert');
-const http = require('http');
-const path = require('path');
-const { spawn } = require('child_process');
+const { Client: PgClient } = require('pg');
+const { createTestDb } = require('../scripts/create-test-db');
+const { startServer, Client } = require('./helpers/server');
 
-const PORT = 3000 + Math.floor(Math.random() * 1000) + 1000;
-const root = path.resolve(__dirname, '..');
-const child = spawn(
-  process.execPath,
-  ['-r', path.join(__dirname, 'stub-db.cjs'), path.join(root, 'bin', 'www')],
-  { cwd: root, env: { ...process.env, PORT: String(PORT) }, stdio: ['ignore', 'pipe', 'pipe'] }
-);
-
-let output = '';
-child.stdout.on('data', (d) => (output += d));
-child.stderr.on('data', (d) => (output += d));
-
-function get(p) {
-  return new Promise((resolve, reject) => {
-    http.get({ host: '127.0.0.1', port: PORT, path: p, agent: false }, (res) => {
-      let body = '';
-      res.on('data', (d) => (body += d));
-      res.on('end', () => resolve({ status: res.statusCode, body }));
-    }).on('error', reject);
-  });
-}
-
-async function waitForServer() {
-  for (let i = 0; i < 50; i++) {
-    try { await get('/livez'); return; } catch { await new Promise((r) => setTimeout(r, 100)); }
-  }
-  throw new Error('server did not start');
-}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 (async () => {
-  const exited = new Promise((resolve) => child.on('exit', (code) => resolve(code)));
+  let server;
   try {
-    await waitForServer();
+    const env = await createTestDb();
+    server = await startServer();
+    const user = new Client(server.base);
+    await user.signUpAndSignIn('shutdown_user');
 
-    const inFlight = get('/healthz');
-    await new Promise((r) => setTimeout(r, 300));
-    child.kill('SIGTERM');
-    await new Promise((r) => setTimeout(r, 200));
+    const db = new PgClient({ host: env.PGHOST, port: Number(env.PGPORT), user: env.PGUSER, password: env.PGPASSWORD, database: env.PGDATABASE });
+    await db.connect();
+    await db.query('BEGIN');
+    await db.query('LOCK TABLE session IN ACCESS EXCLUSIVE MODE');
+
+    const inFlight = user.get('/get-user'); // blocks on the session lookup
+    await sleep(300);
+    server.child.kill('SIGTERM');
+    await sleep(200);
 
     let refused = false;
-    try { await get('/livez'); } catch { refused = true; }
+    try { await fetch(`${server.base}/livez`); } catch { refused = true; }
+
+    await sleep(1000);
+    await db.query('COMMIT'); // release the lock: the request can finish
+    await db.end();
 
     const res = await inFlight;
-    const code = await exited;
+    const code = await server.exited;
 
     assert.strictEqual(res.status, 200, 'in-flight request must complete');
+    assert.strictEqual(res.json.username, 'shutdown_user');
     assert.ok(refused, 'new connections must be refused during shutdown');
     assert.strictEqual(code, 0, 'process must exit 0');
-    assert.ok(output.includes('pool.end called'), 'database pool must be closed');
-    assert.ok(output.includes('[shutdown] clean exit'));
+    assert.ok(server.output.includes('[shutdown] SIGTERM received'));
+    assert.ok(server.output.includes('[shutdown] clean exit'), 'session store and pool must close cleanly');
 
     console.log('shutdown checks passed');
     process.exit(0);
   } catch (err) {
     console.log('shutdown checks FAILED:', err.message);
-    console.log(output);
-    child.kill('SIGKILL');
+    if (server) { console.log(server.output); server.child.kill('SIGKILL'); }
     process.exit(1);
   }
 })();
