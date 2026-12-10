@@ -1,0 +1,139 @@
+// Starts the app exactly the way production does (`node bin/www`) against the
+// local test database, collects its output (so tests can read the audit log),
+// and provides a small HTTP client with a cookie jar.
+const path = require('path');
+const { spawn } = require('child_process');
+const { refuseProduction, localDbEnv } = require('./guard');
+
+const root = path.resolve(__dirname, '..', '..');
+
+async function startServer({ env: extra = {}, readyPath = '/healthz', dbEnv } = {}) {
+  const port = 4000 + Math.floor(Math.random() * 4000);
+  const env = {
+    ...process.env,
+    ...(dbEnv || localDbEnv()),
+    PORT: String(port),
+    // Set explicitly so nothing production-like comes in from .env.
+    SESSION_SECRET: 'test-session-secret',
+    GOOGLE_CLIENT_ID: 'test',
+    GOOGLE_CLIENT_SECRET: 'test',
+    GOOGLE_CALLBACK_URL: `http://localhost:${port}/auth/google/callback`,
+    RAWG_API_KEY: 'unused-in-tests',
+    ...extra
+  };
+  refuseProduction(env);
+
+  const child = spawn('node', ['bin/www'], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const server = {
+    child,
+    port,
+    base: `http://127.0.0.1:${port}`,
+    output: '',
+    exited: new Promise((resolve) => child.on('exit', (code) => resolve(code))),
+
+    // Audit lines are single-line JSON objects with "log":"passkey_audit".
+    audit() {
+      return server.output.split('\n')
+        .filter((l) => l.startsWith('{') && l.includes('"passkey_audit"'))
+        .map((l) => JSON.parse(l));
+    },
+
+    // Waits for an audit event matching `match` (stdout to a pipe is
+    // asynchronous on macOS, so the line can arrive after the response).
+    async waitForAudit(match, timeoutMs = 3000) {
+      const deadline = Date.now() + timeoutMs;
+      for (;;) {
+        const found = server.audit().filter(match);
+        if (found.length) return found[found.length - 1];
+        if (Date.now() > deadline) throw new Error('audit event not found');
+        await new Promise((r) => setTimeout(r, 20));
+      }
+    },
+
+    async stop() {
+      child.kill('SIGTERM');
+      return server.exited;
+    }
+  };
+  child.stdout.on('data', (d) => { server.output += d; });
+  child.stderr.on('data', (d) => { server.output += d; });
+
+  for (let i = 0; i < 100; i++) {
+    try {
+      const res = await fetch(server.base + readyPath);
+      if (res.ok) return server;
+    } catch { /* not listening yet */ }
+    if (child.exitCode !== null) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  child.kill('SIGKILL');
+  throw new Error(`server did not start:\n${server.output}`);
+}
+
+// One browser: keeps the session cookie, and optionally pretends to come
+// from a given client IP via X-Forwarded-For (as Render's proxy would add).
+class Client {
+  constructor(base, { ip } = {}) {
+    this.base = base;
+    this.ip = ip;
+    this.cookie = null;
+    // Every challenge received and assertion sent, so tests can check none
+    // of them ever shows up in the server's logs.
+    this.history = [];
+  }
+
+  async request(method, p, body) {
+    const started = performance.now();
+    const res = await fetch(this.base + p, {
+      method,
+      redirect: 'manual',
+      headers: {
+        ...(this.cookie ? { Cookie: this.cookie } : {}),
+        ...(this.ip ? { 'X-Forwarded-For': this.ip } : {}),
+        ...(body ? { 'Content-Type': 'application/json' } : {})
+      },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    const text = await res.text();
+    const ms = performance.now() - started;
+    const setCookie = res.headers.getSetCookie().find((c) => c.startsWith('sid='));
+    if (setCookie) this.cookie = setCookie.split(';')[0];
+    let json = null;
+    try { json = JSON.parse(text); } catch { /* not JSON */ }
+    if (body && body.response && body.response.response) this.history.push({ sent: body.response });
+    if (json && json.challenge) this.history.push({ options: json });
+    return { status: res.status, json, headers: res.headers, ms };
+  }
+
+  post(p, body) { return this.request('POST', p, body || {}); }
+  get(p) { return this.request('GET', p); }
+  del(p) { return this.request('DELETE', p); }
+
+  async signUpAndSignIn(username, password = 'correct horse battery staple') {
+    const signup = await this.post('/signup', { username, email: `${username}@example.test`, password });
+    if (signup.status !== 201) throw new Error(`signup failed: ${signup.status} ${JSON.stringify(signup.json)}`);
+    const login = await this.post('/auth', { username, password });
+    if (login.status !== 200) throw new Error(`login failed: ${login.status}`);
+    return login;
+  }
+
+  // Register a passkey for the signed-in user with a SoftAuthenticator.
+  async registerPasskey(authenticator, overrides) {
+    const options = await this.post('/auth/passkey/register/options');
+    if (options.status !== 200) throw new Error(`register/options failed: ${options.status}`);
+    return this.post('/auth/passkey/register/verify', { response: authenticator.register(options.json, overrides) });
+  }
+
+  // Full passkey sign-in: options, then verify with the authenticator.
+  async passkeySignIn(authenticator, overrides) {
+    const options = await this.post('/auth/passkey/login/options');
+    if (options.status !== 200) return options;
+    const response = authenticator.signIn(options.json, overrides);
+    const verify = await this.post('/auth/passkey/login/verify', { response });
+    verify.options = options.json;
+    verify.sent = response;
+    return verify;
+  }
+}
+
+module.exports = { startServer, Client, root };

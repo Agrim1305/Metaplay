@@ -26,3 +26,58 @@ read the stored counter before either writes the new one.
 **Test.** `test/passkeys.attacks.check.js`, case "concurrent verify": 20
 trials, each firing two verifies with `Promise.all` over separate
 connections, then counting session rows for that user.
+
+**Actual (before the fix, code at commit after 87c4eb9, run three times).**
+Identical all three runs:
+
+| Passkey | Trials where both verifies returned 200 | Sessions created per trial |
+|---|---|---|
+| synced (counter 0) | 19 / 20 | first trial 1, the other 19 trials 2 |
+| device-bound (counter > 0) | 20 / 20 | 2 in every trial |
+
+The prediction was right, and the race is worse than I guessed: it won
+almost every time, including for device-bound passkeys. The counter check
+doesn't help, because both requests read the stored counter before either
+writes the new one. The one synced trial that didn't double was always the
+first. My unconfirmed explanation: the second request in that trial had to
+open a new TCP connection and arrived after the first had already saved the
+session.
+
+**Impact.** One captured assertion, replayed in parallel within milliseconds
+of the original, gives a second signed-in session. An attacker would need
+the assertion and the victim's pre-sign-in session cookie, so this is hard to
+exploit on its own. It still breaks the guarantee the code claims ("a
+challenge is single use").
+
+**Fix decided.** Move challenges into their own table (`Passkey_Challenges`)
+and consume them with one `DELETE ... RETURNING`. Postgres row locking then
+guarantees at most one request gets the row, however the requests interleave.
+The session keeps only the challenge value it was issued, to bind it to the
+browser. Expiry stays at 5 minutes and is checked against the database clock
+in the same statement.
+
+## 2. New dependency: express-rate-limit
+
+Needed for per-IP limits on the two public sign-in routes. It is the standard
+Express middleware for this, has no runtime dependencies beyond a small IP
+helper, and its in-memory store needs no new service. Writing a limiter by
+hand would mean re-solving IPv6 keying and Retry-After headers.
+
+## 3. Rate-limit numbers
+
+**Chosen:** 20 requests per 5 minutes per client IP, counted separately for
+`/login/options` and `/login/verify`.
+
+- A real sign-in is one options call plus one verify call. A user who cancels
+  the browser prompt and retries five times uses 6 of 20. Several people
+  behind one home or office IP still fit.
+- Passkey signatures can't be guessed, so the limit is not about brute force.
+  It caps the cost of abuse: each options call writes a session row and a
+  challenge row to Neon, whose free tier limits storage and compute hours.
+  20 per 5 minutes caps one IP at 5,760 session rows a day instead of
+  unlimited.
+- 5 minutes matches the challenge lifetime, so one window covers a ceremony.
+- Known weakness: an attacker with many IPs (a botnet, IPv6 ranges) is
+  limited per address only. express-rate-limit v8 groups IPv6 addresses by
+  /56 by default, which helps with the cheapest version of that.
+- Limits apply per instance (in-memory store). Render runs one instance today.
