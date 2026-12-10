@@ -135,3 +135,64 @@ Predictions:
    is 429, Retry-After is close to 300 s, and another IP still gets 200.
 7. **Run to run:** p50 values within 20% of each other; max values vary a
    lot more.
+
+### Benchmark actuals
+
+From `docs/passkeys/results.md` / `results.json` (commit 5830708, 3 runs).
+The figures below are run 1 / run 2 / run 3.
+
+| # | Prediction | Actual | Verdict |
+|---|---|---|---|
+| 1 | 0 / 400 false accepts | 0 / 0 / 0 of 400 | as predicted |
+| 2 | 0 / 200 false rejects | 0 / 0 / 0 of 200 | as predicted |
+| 3 | handler p50 ~1.5, p95 < 3, p99 < 6, max < 30 ms | p50 1.155 / 1.051 / 1.079; p95 1.589 / 1.631 / 1.422; p99 2.029 / 2.31 / 1.773; max 2.703 / 3.697 / 2.767 | faster than predicted; max far below my guess |
+| 4 | verify p50 ~0.25, p95 < 0.5 ms | p50 0.166 / 0.165 / 0.159; p95 0.242 / 0.282 / 0.231 | faster than predicted |
+| 5 | client verify p50 ~3, p95 < 6; ceremony p50 ~5, p95 < 10 ms | verify p50 1.909 / 1.673 / 1.731, p95 2.572 / 2.541 / 2.225; ceremony p50 2.813 / 2.462 / 2.49, p95 3.629 / 3.673 / 3.166 | faster than predicted |
+| 6 | 21st request is the first 429, Retry-After ~300 s, other IP 200 | 21, 300 s, 200 in all three runs | as predicted |
+| 7 | p50 within 20% across runs; max varies more | handler p50 spread 1.051 to 1.155 (10%); client verify max 3.735 / 10.908 / 5.667 | as predicted |
+
+**Why the latency was lower than predicted.** I priced each local Postgres
+round trip at about 0.3 to 0.5 ms; on this machine (Apple M4, Postgres on the
+same host) it is closer to 0.1 to 0.2 ms. I also expected a garbage
+collection pause or a cold request to show up as a max of tens of
+milliseconds. In 200 samples per run the server-side max never passed
+3.7 ms.
+
+**Things I noticed but have not confirmed:**
+
+- The signature-check max is almost the same in every run (1.411 / 1.42 /
+  1.402 ms) and is about 5× that run's p99. That pattern fits a one-off cost
+  on the first verification in each new server process (JIT warm-up or
+  WebCrypto key import), but the benchmark doesn't record which sample was
+  the max.
+- Run 2's client-side verify max (10.908 ms) is not matched on the server
+  (max 3.697 ms), so that time was spent outside the handler: HTTP, the
+  session save, or the client itself.
+
+**These numbers say nothing about production.** On Render the handler's two
+or three database queries go to Neon over the network, and the first query
+after Neon has been idle for 5 minutes waits for it to wake. Expect
+production sign-in to be dominated by those, not by the signature check.
+
+**A run that is not in results.md.** The first full `npm run bench`
+invocation (at commit 26b5216) had a bug in the metadata line that lists
+uncommitted files (".gitignore" was printed as "gitignore"). I fixed it and
+re-ran all three runs; the committed results are from the re-run. For
+completeness, the first invocation's headline numbers were: false accepts
+0 / 0 / 0 of 400, false rejects 0 / 0 / 0 of 200, handler p50 1.228 / 1.183 /
+1.206 ms, signature p50 0.167 / 0.161 / 0.165 ms, client verify p50
+1.984 / 1.842 / 1.878 ms.
+
+**Checking the benchmark can fail.** A false-accept rate of 0 only means
+something if the benchmark can detect an accept. I ran a small version
+(`--runs 1 --legit 10 --attacks 40 --users 4`) against the pre-fix
+`routes/passkeys.js` from 2efef3a. It reported 5 / 40 false accepts:
+
+- `reused_challenge` 1 / 4: the real race. Only 2 of the 4 attempts are
+  concurrent, and 1 of those 2 won the race.
+- `expired_challenge` 4 / 4: an artifact, not a flaw in the old code. The old
+  code kept expiry in the session, and the benchmark expires challenges by
+  editing the new table, which the old code doesn't read.
+
+So the detector works, but it catches the race only some of the time; the
+deterministic proof is the attack test, not the benchmark.
