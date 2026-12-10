@@ -5,6 +5,7 @@ const express = require('express');
 const path = require('path');
 const logger = require('morgan');
 const session = require('express-session');
+const PgSession = require('connect-pg-simple')(session);
 const passport = require('passport');
 const pool = require('./db');
 
@@ -122,8 +123,22 @@ app.use((req, res, next) => {
 });
 
 // Session configuration
+// Sessions live in Postgres, not process memory, so users stay signed in
+// across deploys and free-tier restarts. Expired rows are pruned once a day
+// rather than the default 15 minutes: each prune is a query, and a query
+// every 15 minutes would keep Neon's free compute awake around the clock.
+const sessionStore = new PgSession({
+  pool,
+  tableName: 'session',
+  createTableIfMissing: true,
+  pruneSessionInterval: 60 * 60 * 24,
+  errorLog: (...args) => console.error('[session-store]', ...args)
+});
+app.set('sessionStore', sessionStore);
+
 app.use(
   session({
+    store: sessionStore,
     // No hardcoded fallback: if SESSION_SECRET is unset the app should fail
     // loudly rather than silently use a guessable secret in production.
     secret: process.env.SESSION_SECRET,
@@ -213,9 +228,6 @@ app.get('/', (req, res) => {
 });
 
 // ROUTERS (API HANDLERS & LOGIC)
-// Game-related: reuse the same router for both "/games" and "/api/games"
-app.use('/games', require('./routes/games'));
-app.use('/api/games', require('./routes/games'));
 
 // Any "home" API calls
 app.use('/', require('./routes/index'));
