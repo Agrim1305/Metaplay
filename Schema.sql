@@ -174,3 +174,19 @@ CREATE TABLE IF NOT EXISTS "session" (
     "expire" timestamp(6) NOT NULL
 );
 CREATE INDEX IF NOT EXISTS "IDX_session_expire" ON "session" ("expire");
+
+-- Passkeys (WebAuthn). Only the public key is stored; the private key never
+-- leaves the user's device. The app also creates this table on first use.
+CREATE TABLE IF NOT EXISTS Passkeys (
+    Credential_ID TEXT PRIMARY KEY,
+    User_ID INT NOT NULL REFERENCES MPUser(User_ID) ON DELETE CASCADE,
+    Public_Key BYTEA NOT NULL,
+    Sign_Count BIGINT NOT NULL DEFAULT 0,
+    Transports TEXT,
+    Device_Type TEXT,
+    Backed_Up BOOLEAN NOT NULL DEFAULT FALSE,
+    Name TEXT NOT NULL DEFAULT 'Passkey',
+    Created_At TIMESTAMP NOT NULL DEFAULT NOW(),
+    Last_Used_At TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS IDX_Passkeys_User ON Passkeys (User_ID);

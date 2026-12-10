@@ -141,6 +141,10 @@ button, input, textarea { font: inherit; color: inherit; }
 .a-or { display: flex; align-items: center; gap: 12px; margin: 22px 0; color: var(--ink-3); font: 500 12px 'JetBrains Mono', monospace; }
 .a-or::before, .a-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .a-card .l-google { width: 100%; justify-content: center; font-size: 16px; padding: 14px; }
+.l-passkey { margin-top: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink); font-family: inherit; cursor: pointer; }
+.l-passkey:hover { background: rgba(237, 238, 240, 0.06); }
+.l-passkey:disabled { opacity: 0.5; cursor: wait; }
+.l-passkey[hidden] { display: none; }
 .a-msg { min-height: 1.4em; font-size: 14px; color: #FF8A9B; }
 .a-msg.ok { color: var(--mint); }
 .a-alt { margin-top: 22px; text-align: center; font-size: 14px; color: var(--ink-3); }

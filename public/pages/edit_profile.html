@@ -8,6 +8,7 @@
   <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16.png">
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
   <link rel="stylesheet" href="/stylesheets/style.css">
+  <script src="/vendor/simplewebauthn-browser.js"></script>
   <script type="module" src="/js/editProfile.js"></script>
 </head>
 <body data-page="profile">
@@ -34,6 +35,15 @@
       </div>
       <p class="form-msg" id="msg" role="status"></p>
     </form>
+    <section class="pk" id="pk" aria-labelledby="pk-title" hidden>
+      <h2 class="pk-title" id="pk-title">Passkeys</h2>
+      <p class="page-sub">Sign in with Touch ID, Face ID or your device PIN instead of a password. MetaPlay stores only a public key, so there is no secret to leak.</p>
+      <ul class="pk-list" id="pk-list"></ul>
+      <div class="btn-row">
+        <button type="button" class="btn btn-secondary" id="pk-add">Add a passkey</button>
+      </div>
+      <p class="form-msg" id="pk-msg" role="status"></p>
+    </section>
   </main>
 </body>
 </html>

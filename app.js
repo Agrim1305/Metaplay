@@ -105,6 +105,16 @@ const protectedRoutes = {
   '/pages/admin.html': ['admin.html', ensureAdmin]
 };
 
+// Browser half of the passkey library, served from node_modules so there is
+// no build step and no third-party CDN on the sign-in page.
+const webauthnBrowserBundle = path.join(
+  path.dirname(require.resolve('@simplewebauthn/browser')),
+  '..', 'dist', 'bundle', 'index.umd.min.js'
+);
+app.get('/vendor/simplewebauthn-browser.js', (req, res) => {
+  res.sendFile(webauthnBrowserBundle, { maxAge: '1d' });
+});
+
 // STATIC "PUBLIC" FOLDER (CSS, JS, images, etc.)
 // Served before session/auth middleware so static assets skip that work.
 // Guarded pages (protectedRoutes above) are skipped so their ensureAuth/
@@ -236,6 +246,9 @@ app.use('/', require('./routes/index'));
 app.use('/signup', require('./routes/signup'));
 const loginRouter = require('./routes/login');
 app.use('/auth', loginRouter);
+
+// Passkey (WebAuthn) registration, sign-in and management
+app.use('/auth/passkey', require('./routes/passkeys'));
 
 // Admin
 const adminRouter = require('./routes/admin');
