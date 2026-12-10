@@ -41,6 +41,8 @@ MetaPlay is a full-stack game library tracker built on the RAWG catalogue of ove
 
 **Two infrastructure migrations.** MetaPlay moved from Railway to Render with Aiven MySQL when the free trial ended, then from MySQL to Neon PostgreSQL when Aiven's free tier started powering the database off. The second move meant converting the schema and every query to PostgreSQL. The reasoning and lessons from both are in [docs/migration-postmortem.md](docs/migration-postmortem.md).
 
+**Passkeys, attacked and measured.** Passkey sign-in has a threat model and an adversarial test suite: a software FIDO2 authenticator drives the real server through replay, phishing-origin, cloned-counter, cross-user and race attacks. A benchmark reports false accepts, false rejects and latency, and a browser end-to-end test uses Chrome's virtual authenticator. The race test found a real bug: two simultaneous verify requests could turn one assertion into two sessions. Challenges are now consumed atomically in Postgres. Design and trade-offs: [docs/passkeys/README.md](docs/passkeys/README.md); predictions vs measurements: [docs/passkeys/decisions-log.md](docs/passkeys/decisions-log.md); numbers: [docs/passkeys/results.md](docs/passkeys/results.md).
+
 **Staying inside RAWG's rate limits.** All RAWG calls go through a server-side proxy with a one-hour cache, request timeouts, and a batch endpoint, so a page full of games makes one request instead of dozens.
 
 ## Run it locally
@@ -79,6 +81,8 @@ Requires Node.js 18+ and a PostgreSQL database (a free [Neon](https://neon.tech)
    ```
    The app runs on http://localhost:3000 (set `PORT` to change it).
 
+   In production (Render) the start command is `node bin/www`, not `npm start`. npm didn't pass Render's SIGTERM on to the app, so the graceful shutdown in `bin/www` never ran; starting node directly fixed it, confirmed in Render's logs. The tests start the server the same way.
+
 Google sign-in needs real OAuth credentials and a matching redirect URI in the Google Cloud Console. Without them, everything else still works.
 
 ### Making an admin
@@ -88,6 +92,57 @@ No admin account ships with the schema. Register normally, then promote yourself
 ```sql
 UPDATE MPUser SET Role = 'admin' WHERE Username = 'your_username';
 ```
+
+## Running the tests
+
+Tests and the benchmark use a **local throwaway Postgres, never production**:
+
+- Every script refuses to run if `PGHOST` contains `neon.tech` or `NODE_ENV=production`.
+- `db.js` refuses to start against Neon without SSL.
+- Tests don't read `.env`; they set every database variable themselves.
+
+Needs Node.js 20+ and PostgreSQL 16.
+
+1. Start Postgres. With Homebrew, `services run` starts it now without adding a login item:
+   ```bash
+   brew install postgresql@16
+   ```
+   ```bash
+   brew services run postgresql@16
+   ```
+   Stop it later with:
+   ```bash
+   brew services stop postgresql@16
+   ```
+   Defaults: `localhost:5432`, your OS user, database `metaplay_test`, `PGSSLMODE=disable`. Override them with the usual `PG*` variables; the test database name must end in `_test`.
+2. Run the test suite. Each server test recreates `metaplay_test` from `Schema.sql` and starts the app with `node bin/www`:
+   ```bash
+   npm test
+   ```
+   To create the test database on its own:
+   ```bash
+   npm run db:test:create
+   ```
+3. Run the benchmark (3 runs, 200 sign-ins and 400 attacks each; writes `docs/passkeys/results.*`):
+   ```bash
+   npm run bench
+   ```
+4. Run the browser end-to-end test. Playwright lives in `test/e2e/package.json`, not in the app's dependencies:
+   ```bash
+   npm --prefix test/e2e install
+   ```
+   ```bash
+   npx --prefix test/e2e playwright install chromium
+   ```
+   ```bash
+   npm run test:e2e
+   ```
+   To use an installed Google Chrome instead of downloading Chromium:
+   ```bash
+   PW_CHANNEL=chrome npm run test:e2e
+   ```
+
+CI (`.github/workflows/test.yml`) runs `npm test` and the e2e test as separate jobs, each against a Postgres 16 service container.
 
 ## Project structure
 
@@ -101,6 +156,10 @@ public/js/        Page scripts and shared UI components
 public/stylesheets/  Design tokens and styles
 Schema.sql        Database schema
 docs/             Migration postmortem and design notes
+docs/passkeys/    Passkey design doc, decisions log, benchmark results, screenshots
+scripts/          Test database setup and the passkey benchmark
+test/             Test suites; test/helpers/ has the software authenticator
+test/e2e/         Playwright browser test (own package.json)
 ```
 
 ## Credits
