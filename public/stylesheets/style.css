@@ -780,6 +780,13 @@ dialog.dlg h2 { font-size: 18px; font-weight: 600; margin-bottom: 16px; }
 .form-page { max-width: 560px; gap: 24px; }
 .form-page form { display: flex; flex-direction: column; gap: 18px; }
 .form-page .page-sub { color: var(--ink-2); font-size: 15px; margin-top: 6px; }
+.pk { display: flex; flex-direction: column; gap: 14px; padding-top: 24px; border-top: 1px solid var(--line); }
+.pk-title { font-size: 18px; font-weight: 600; color: var(--ink); }
+.pk-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.pk-list:empty::before { content: "No passkeys yet."; color: var(--ink-3); font-size: 14px; }
+.pk-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--surface); }
+.pk-name { font-weight: 500; color: var(--ink); overflow-wrap: anywhere; }
+.pk-meta { font-size: 12px; color: var(--ink-3); margin-top: 2px; }
 .rv-back { background: var(--surface); }
 
 /* ---------- Admin (tokens and table styles only) ---------- */
