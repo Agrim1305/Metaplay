@@ -297,7 +297,8 @@ default limit of ${DEFAULT_LIMIT} per 5 minutes.
       label: 'local machine, synthetic authenticator, not real users',
       command: `node scripts/passkey-benchmark.js ${process.argv.slice(2).join(' ')}`.trim(),
       commit: git('rev-parse HEAD'),
-      dirty: git('status --porcelain --untracked-files=no').split('\n').filter(Boolean).map((l) => l.slice(3)),
+      dirty: execSync('git status --porcelain --untracked-files=no', { cwd: root, encoding: 'utf8' })
+        .split('\n').filter(Boolean).map((l) => l.slice(3)),
       date: new Date().toISOString(),
       node: process.version,
       postgres: `PostgreSQL ${postgres} (local)`,
