@@ -165,3 +165,12 @@ CREATE TRIGGER game_reviews_updated_at_trigger
 -- NOTE: To create an admin after deploying:
 --   1. Register normally through the app UI.
 --   2. Run: UPDATE MPUser SET Role = 'admin' WHERE Username = 'your_username';
+
+-- Express sessions (connect-pg-simple). The app also creates this table on
+-- startup if it is missing.
+CREATE TABLE IF NOT EXISTS "session" (
+    "sid" varchar NOT NULL COLLATE "default" PRIMARY KEY,
+    "sess" json NOT NULL,
+    "expire" timestamp(6) NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "IDX_session_expire" ON "session" ("expire");

@@ -11,7 +11,7 @@
 
 MetaPlay is a full-stack game library tracker built on the RAWG catalogue of over 500,000 games. It started as a university web and database project; since then I have redesigned it, migrated its infrastructure twice, and hardened its security.
 
-> **Try it:** open the live link, register (or sign in with Google), and add a game to a shelf. The free hosting tier sleeps when idle, so the first load can take about 30 seconds.
+> **Try it:** open the live link, register (or sign in with Google), and add a game to a shelf. It runs on free hosting with external uptime checks every 5 minutes, which keep it awake; if it has been idle, the first load takes about 20 to 25 seconds.
 
 ## Features
 

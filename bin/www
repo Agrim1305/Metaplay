@@ -30,6 +30,52 @@ server.on('error', onError);
 server.on('listening', onListening);
 
 /**
+ * Graceful shutdown. Render sends SIGTERM before replacing the instance on a
+ * deploy or restart. Stop accepting new connections, let in-flight requests
+ * finish, then close the session store and the Postgres pool so no query is
+ * cut off half-way. If draining takes too long, exit anyway so the platform
+ * isn't kept waiting.
+ */
+
+var SHUTDOWN_TIMEOUT_MS = 10000;
+var shuttingDown = false;
+
+function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log('[shutdown] ' + signal + ' received, draining connections');
+
+  var forceExit = setTimeout(function () {
+    console.error('[shutdown] timed out after ' + SHUTDOWN_TIMEOUT_MS + ' ms, exiting');
+    process.exit(1);
+  }, SHUTDOWN_TIMEOUT_MS);
+  forceExit.unref();
+
+  server.close(async function (err) {
+    if (err) console.error('[shutdown] error closing server:', err.message);
+    try {
+      var store = app.get('sessionStore');
+      if (store && typeof store.close === 'function') await store.close();
+      await require('../db').end();
+      console.log('[shutdown] clean exit');
+      process.exit(err ? 1 : 0);
+    } catch (closeErr) {
+      console.error('[shutdown] error closing resources:', closeErr.message);
+      process.exit(1);
+    }
+  });
+
+  // Idle keep-alive sockets would otherwise hold server.close() open until
+  // they time out on their own (Node 18.2+).
+  if (typeof server.closeIdleConnections === 'function') {
+    server.closeIdleConnections();
+  }
+}
+
+process.on('SIGTERM', function () { shutdown('SIGTERM'); });
+process.on('SIGINT', function () { shutdown('SIGINT'); });
+
+/**
  * Normalize a port into a number, string, or false.
  */
 
