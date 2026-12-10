@@ -1,14 +1,26 @@
 // Starts the app exactly the way production does (`node bin/www`) against the
 // local test database, collects its output (so tests can read the audit log),
 // and provides a small HTTP client with a cookie jar.
+const net = require('net');
 const path = require('path');
 const { spawn } = require('child_process');
 const { refuseProduction, localDbEnv } = require('./guard');
 
 const root = path.resolve(__dirname, '..', '..');
 
+// Ask the OS for a free port (a random guess can hit one in use, e.g. macOS
+// AirPlay on 5000/7000).
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const probe = net.createServer().listen(0, '127.0.0.1', () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    }).on('error', reject);
+  });
+}
+
 async function startServer({ env: extra = {}, readyPath = '/healthz', dbEnv } = {}) {
-  const port = 4000 + Math.floor(Math.random() * 4000);
+  const port = await freePort();
   const env = {
     ...process.env,
     ...(dbEnv || localDbEnv()),
