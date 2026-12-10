@@ -104,3 +104,34 @@ hand would mean re-solving IPv6 keying and Retry-After headers.
   limited per address only. express-rate-limit v8 groups IPv6 addresses by
   /56 by default, which helps with the cheapest version of that.
 - Limits apply per instance (in-memory store). Render runs one instance today.
+
+## 4. Benchmark predictions (written before the first benchmark run)
+
+Command: `npm run bench` (3 runs, N = 200 legitimate sign-ins, M = 400
+attacks, 20 users). Local machine, local Postgres 16, software
+authenticator, sequential requests.
+
+What I had already seen: audit lines printed during the race tests (before
+the challenge table existed) showed `duration_ms` around 0.8 to 1.3 ms and
+`verify_ms` around 0.2 ms. The challenge table adds one more database round
+trip to each verify.
+
+Predictions:
+
+1. **False accepts: 0 / 400** in every run. Each attack type has a passing
+   test, and the benchmark runs the same attacks many more times.
+2. **False rejects: 0 / 200** in every run.
+3. **Server, whole verify handler (`duration_ms`):** p50 about 1.5 ms, p95
+   under 3 ms, p99 under 6 ms, max under 30 ms. The max is a guess for a
+   garbage-collection pause or a cold first request.
+4. **Server, signature check only (`verify_ms`):** p50 about 0.25 ms, p95
+   under 0.5 ms. ECDSA P-256 verification is fast and doesn't touch the
+   database.
+5. **Client, verify request round trip:** p50 about 3 ms, p95 under 6 ms.
+   **Client, full ceremony (options + verify):** p50 about 5 ms, p95 under
+   10 ms. The client adds HTTP and session save/regenerate on top of the
+   handler.
+6. **Rate limiter:** request 21 from one IP is the first 429, every later one
+   is 429, Retry-After is close to 300 s, and another IP still gets 200.
+7. **Run to run:** p50 values within 20% of each other; max values vary a
+   lot more.
