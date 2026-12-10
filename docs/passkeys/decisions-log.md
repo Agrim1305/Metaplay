@@ -27,7 +27,7 @@ read the stored counter before either writes the new one.
 trials, each firing two verifies with `Promise.all` over separate
 connections, then counting session rows for that user.
 
-**Actual (before the fix, code at commit after 87c4eb9, run three times).**
+**Actual (before the fix, code as committed in 2efef3a, run three times).**
 Identical all three runs:
 
 | Passkey | Trials where both verifies returned 200 | Sessions created per trial |
@@ -39,9 +39,7 @@ The prediction was right, and the race is worse than I guessed: it won
 almost every time, including for device-bound passkeys. The counter check
 doesn't help, because both requests read the stored counter before either
 writes the new one. The one synced trial that didn't double was always the
-first. My unconfirmed explanation: the second request in that trial had to
-open a new TCP connection and arrived after the first had already saved the
-session.
+first; see the correction below for why.
 
 **Impact.** One captured assertion, replayed in parallel within milliseconds
 of the original, gives a second signed-in session. An attacker would need
@@ -55,6 +53,31 @@ guarantees at most one request gets the row, however the requests interleave.
 The session keeps only the challenge value it was issued, to bind it to the
 browser. Expiry stays at 5 minutes and is checked against the database clock
 in the same statement.
+
+**Actual (after the fix, same test, run three times).** 0 / 20 double
+successes for both passkey types in every run; every trial created exactly
+one session, and the losing request got 400 with reason
+`challenge_not_found`. The test now asserts all three.
+
+**Correction: why the first trial was different.** My first guess (a new
+TCP connection from the test client) was wrong: warming up client
+connections changed nothing. Timing the first trial showed the losing
+request took 8 ms against about 1 ms in later trials. The cause was on the
+server. Until the race test, requests had come one at a time, so the app's
+Postgres pool held a single connection, and the second request waited for a
+new database connection while the first finished. The test now warms the
+pool with four concurrent `/healthz` calls before the trials.
+
+With the warm pool I re-ran the pre-fix code (routes/passkeys.js from
+2efef3a) three times: **20 / 20 double successes for both passkey types in
+every run**. So the honest baseline is "always", not "19 of 20".
+
+The fixed code also needs every losing request to fail with
+`challenge_not_found`. That reason means the request loaded the session
+while the challenge was still in it, and then lost the `DELETE` in
+Postgres, which proves the two requests overlapped on the server. A late
+request would get `no_challenge` instead. Before the pool warm-up, the first
+trial did exactly that.
 
 ## 2. New dependency: express-rate-limit
 

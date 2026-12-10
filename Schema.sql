@@ -190,3 +190,12 @@ CREATE TABLE IF NOT EXISTS Passkeys (
     Last_Used_At TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS IDX_Passkeys_User ON Passkeys (User_ID);
+
+-- One-time WebAuthn challenges, 5-minute expiry. Consumed with a single
+-- DELETE ... RETURNING so each is used at most once, even when two requests
+-- arrive at the same moment. The app also creates this table on first use.
+CREATE TABLE IF NOT EXISTS Passkey_Challenges (
+    Challenge TEXT PRIMARY KEY,
+    Purpose TEXT NOT NULL CHECK (Purpose IN ('register', 'login')),
+    Expires_At TIMESTAMPTZ NOT NULL
+);

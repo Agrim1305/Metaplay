@@ -53,6 +53,11 @@ function ensureTable() {
         Last_Used_At TIMESTAMP
       );
       CREATE INDEX IF NOT EXISTS IDX_Passkeys_User ON Passkeys (User_ID);
+      CREATE TABLE IF NOT EXISTS Passkey_Challenges (
+        Challenge TEXT PRIMARY KEY,
+        Purpose TEXT NOT NULL CHECK (Purpose IN ('register', 'login')),
+        Expires_At TIMESTAMPTZ NOT NULL
+      );
     `).catch((err) => {
       tableReady = undefined; // retry on the next request
       throw err;
@@ -70,14 +75,42 @@ function requireUser(req, res, next) {
 
 // Challenges are single use and expire, so a captured response can't be
 // replayed later.
-function saveChallenge(req, key, challenge) {
-  req.session[key] = { challenge, at: Date.now() };
+//
+// The session remembers which challenge this browser was given; the
+// Passkey_Challenges table decides whether it can still be used. Keeping the
+// "used" state in the session alone was not enough: two requests on the same
+// session load it at the same time, both see the challenge, and both sign
+// in (docs/passkeys/decisions-log.md, entry 1). A single DELETE ... RETURNING
+// lets Postgres guarantee at most one request gets the row.
+const sessionKey = (purpose) => (purpose === 'register' ? 'passkeyReg' : 'passkeyAuth');
+
+async function saveChallenge(req, purpose, challenge) {
+  await ensureTable();
+  // Also clears expired challenges nobody came back for, so the table stays
+  // small without a timer (a timer would keep Neon awake).
+  await pool.query(
+    `WITH expired AS (DELETE FROM Passkey_Challenges WHERE Expires_At < NOW())
+     INSERT INTO Passkey_Challenges (Challenge, Purpose, Expires_At)
+     VALUES ($1, $2, NOW() + $3 * INTERVAL '1 millisecond')`,
+    [challenge, purpose, CHALLENGE_TTL_MS]
+  );
+  req.session[sessionKey(purpose)] = challenge;
 }
-function takeChallenge(req, key) {
-  const saved = req.session[key];
-  delete req.session[key];
-  if (!saved || Date.now() - saved.at > CHALLENGE_TTL_MS) return null;
-  return saved.challenge;
+
+// Returns { challenge } if it can be used, otherwise { reason }.
+async function takeChallenge(req, purpose) {
+  const challenge = req.session[sessionKey(purpose)];
+  delete req.session[sessionKey(purpose)];
+  if (typeof challenge !== 'string') return { reason: 'no_challenge' };
+  await ensureTable();
+  const { rows } = await pool.query(
+    `DELETE FROM Passkey_Challenges WHERE Challenge = $1 AND Purpose = $2
+     RETURNING Expires_At > NOW() AS "fresh"`,
+    [challenge, purpose]
+  );
+  if (!rows.length) return { reason: 'challenge_not_found' }; // already used
+  if (!rows[0].fresh) return { reason: 'challenge_expired' };
+  return { challenge };
 }
 
 const splitTransports = (s) => (s ? s.split(',').filter(Boolean) : undefined);
@@ -177,7 +210,7 @@ router.post('/register/options', requireUser, async (req, res) => {
       excludeCredentials: existing.map((c) => ({ id: c.id, transports: splitTransports(c.transports) })),
       authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' }
     });
-    saveChallenge(req, 'passkeyReg', options.challenge);
+    await saveChallenge(req, 'register', options.challenge);
     return res.json(options);
   } catch (err) {
     console.error('[passkeys] register/options failed:', err.code || err.message);
@@ -195,8 +228,15 @@ router.post('/register/verify', requireUser, async (req, res) => {
     return res.status(status).json({ error });
   };
 
-  const expectedChallenge = takeChallenge(req, 'passkeyReg');
-  if (!expectedChallenge) return fail(400, 'no_challenge', 'Passkey setup expired. Try again.');
+  let taken;
+  try {
+    taken = await takeChallenge(req, 'register');
+  } catch (err) {
+    console.error('[passkeys] register/verify challenge lookup failed:', err.code || err.message);
+    return fail(500, 'server_error', 'Could not save the passkey.');
+  }
+  if (taken.reason) return fail(400, taken.reason, 'Passkey setup expired. Try again.');
+  const expectedChallenge = taken.challenge;
   if (!response || typeof response !== 'object') {
     return fail(400, 'malformed_response', 'Missing passkey response.');
   }
@@ -263,7 +303,7 @@ router.post('/login/options', optionsLimiter, async (req, res) => {
     // No allowCredentials: the browser offers whichever MetaPlay passkeys
     // the device has, so the user doesn't type a username first.
     const options = await generateAuthenticationOptions({ rpID, userVerification: 'preferred' });
-    saveChallenge(req, 'passkeyAuth', options.challenge);
+    await saveChallenge(req, 'login', options.challenge);
     return res.json(options);
   } catch (err) {
     console.error('[passkeys] login/options failed:', err.code || err.message);
@@ -286,8 +326,15 @@ router.post('/login/verify', verifyLimiter, async (req, res) => {
     return res.status(status).json({ error });
   };
 
-  const expectedChallenge = takeChallenge(req, 'passkeyAuth');
-  if (!expectedChallenge) return fail(400, 'no_challenge', 'Passkey sign-in expired. Try again.');
+  let taken;
+  try {
+    taken = await takeChallenge(req, 'login');
+  } catch (err) {
+    console.error('[passkeys] login/verify challenge lookup failed:', err.code || err.message);
+    return fail(500, 'server_error');
+  }
+  if (taken.reason) return fail(400, taken.reason, 'Passkey sign-in expired. Try again.');
+  const expectedChallenge = taken.challenge;
   if (!credentialId) return fail(400, 'malformed_response', 'Missing passkey response.');
 
   let row;

@@ -206,7 +206,16 @@ test('3. reused challenge: a second verify against the same challenge is rejecte
 
 // Two verifies with the same valid assertion, on the same session, sent at
 // the same time over separate connections. Exactly one may win.
+//
+// Proof the pair really overlapped on the server: the loser must fail with
+// challenge_not_found, meaning it loaded the session while the challenge was
+// still in it (so before the winner finished) and lost the DELETE in
+// Postgres. If it arrived after the winner, it would see no_challenge.
 async function raceTrials(who, trials) {
+  // Warm up first: concurrent /healthz calls make the server's Postgres pool
+  // open several connections. Without this, the first trial's second request
+  // waits ~5 ms for a new database connection and arrives after the winner.
+  await Promise.all([1, 2, 3, 4].map(() => fetch(`${server.base}/healthz`).then((r) => r.text())));
   const outcomes = [];
   for (let i = 0; i < trials; i++) {
     const c = newClient();
@@ -215,7 +224,8 @@ async function raceTrials(who, trials) {
     const before = await sessionsFor(fx[who].id);
     const results = await Promise.all([1, 2].map(() => c.post('/auth/passkey/login/verify', { response })));
     const created = (await sessionsFor(fx[who].id)) - before;
-    outcomes.push({ statuses: results.map((r) => r.status).sort().join('+'), created });
+    const loser = await waitAudit(0, (l) => l.ip === c.ip && l.event === 'signin_failure').catch(() => null);
+    outcomes.push({ statuses: results.map((r) => r.status).sort().join('+'), created, loserReason: loser && loser.reason });
   }
   return outcomes;
 }
@@ -228,11 +238,14 @@ test('3b. concurrent verify race: one assertion creates exactly one session', as
       bothSucceeded: outcomes.filter((o) => o.statuses === '200+200').length,
       sessionsCreated: outcomes.map((o) => o.created)
     };
+    Object.defineProperty(report[who], 'outcomes', { value: outcomes }); // asserted, not printed
   }
   console.log(`    race report (20 trials each): ${JSON.stringify(report)}`);
   for (const who of ['bob', 'alice']) {
     assert.strictEqual(report[who].bothSucceeded, 0, `${who}: both requests succeeded in ${report[who].bothSucceeded} trials`);
     assert.ok(report[who].sessionsCreated.every((n) => n === 1), `${who}: sessions created per trial ${report[who].sessionsCreated}`);
+    assert.ok(report[who].outcomes.every((o) => o.statuses === '200+400' && o.loserReason === 'challenge_not_found'),
+      `${who}: every trial must be one 200 and one 400 challenge_not_found: ${JSON.stringify(report[who].outcomes)}`);
   }
 });
 
