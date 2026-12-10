@@ -11,9 +11,22 @@ const pool = require('./db');
 
 const app = express();
 
-// Render (and most PaaS hosts) sit behind a reverse proxy. Without this,
+// Render (and most PaaS hosts) sit behind reverse proxies. Without this,
 // Express won't know the original request was HTTPS, and secure cookies break.
-app.set('trust proxy', 1);
+// It also decides req.ip, which the rate limiter and audit log key on: with N
+// trusted hops, Express takes the client IP N entries from the right of
+// X-Forwarded-For, skipping addresses our own proxies appended. Too low and
+// every user shares a proxy's IP; too high and a client can spoof its IP with
+// its own X-Forwarded-For. The right N is measured on Render, not guessed
+// (docs/passkeys/README.md). Default 1 = the behaviour before this setting.
+const rawHops = process.env.TRUST_PROXY_HOPS;
+const TRUST_PROXY_HOPS = rawHops === undefined || rawHops === '' ? 1 : Number(rawHops);
+if (!Number.isInteger(TRUST_PROXY_HOPS) || TRUST_PROXY_HOPS < 1 || TRUST_PROXY_HOPS > 5) {
+  console.error(`[app] Refusing to start: TRUST_PROXY_HOPS must be a whole number from 1 to 5, got "${rawHops}".`);
+  process.exit(1);
+}
+app.set('trust proxy', TRUST_PROXY_HOPS);
+console.log(`[app] trust proxy hops: ${TRUST_PROXY_HOPS}`);
 
 // Health checks for uptime monitoring. Registered before the logger, sessions
 // and auth so monitor pings stay out of the logs, never touch the session
@@ -336,6 +349,36 @@ app.get('/get-user', (req, res) => {
 
   return res.status(401).json({ error: 'Not logged in' });
 });
+
+// ── TEMPORARY DIAGNOSTIC: REMOVE after TRUST_PROXY_HOPS is measured ──────
+// Shows how a request reached the app, so the proxy hop count on Render can be
+// read instead of guessed. Registered only when DEBUG_CLIENT_IP=1 (otherwise
+// the URL is a plain 404), and answers only a signed-in admin.
+if (process.env.DEBUG_CLIENT_IP === '1') {
+  console.log('[app] DEBUG_CLIENT_IP=1: /debug/client-ip is enabled (temporary)');
+  app.get('/debug/client-ip', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!req.session.userId && !req.user) return res.status(401).json({ error: 'Sign in first.' });
+    const isAdmin = (req.user && req.user.Role === 'admin') || Boolean(req.session.isAdmin);
+    if (!isAdmin) return res.status(403).json({ error: 'Admins only.' });
+
+    const xff = (req.get('x-forwarded-for') || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const header = (name) => ({ present: req.get(name) !== undefined, value: req.get(name) || null });
+    return res.json({
+      trust_proxy_hops: TRUST_PROXY_HOPS,
+      req_ip: req.ip,
+      req_ips: req.ips,
+      socket_address: req.socket.remoteAddress,
+      // Left = farthest from the app (should include your public IP), right =
+      // nearest. For each entry: the TRUST_PROXY_HOPS that would make it req.ip.
+      x_forwarded_for: xff.map((address, i) => ({ address, hops_to_select_this: xff.length - i })),
+      true_client_ip: header('true-client-ip'),
+      cf_connecting_ip: header('cf-connecting-ip'),
+      x_real_ip: header('x-real-ip')
+    });
+  });
+}
+// ── END TEMPORARY DIAGNOSTIC ─────────────────────────────────────────────
 
 // 404 & global error handler
 app.use((req, res) => res.status(404).send('404 Not Found'));

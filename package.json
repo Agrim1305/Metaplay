@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "start": "node ./bin/www",
-    "test": "node test/guards.check.js && node test/progress.check.mjs && node test/healthz.check.js && node test/shutdown.check.js && node test/passkeys.attacks.check.js",
+    "test": "node test/guards.check.js && node test/progress.check.mjs && node test/healthz.check.js && node test/shutdown.check.js && node test/client-ip.check.js && node test/passkeys.attacks.check.js",
     "db:test:create": "node scripts/create-test-db.js",
     "bench": "node scripts/passkey-benchmark.js --runs 3 --legit 200 --attacks 400",
     "test:e2e": "node test/e2e/passkeys.e2e.js"
