@@ -159,8 +159,9 @@ function reasonFor(err) {
 // ── Rate limits ─────────────────────────────────────────────────────────
 // Sign-in is open to anyone, and every login/options call creates a session
 // row and a challenge in Postgres, so both sign-in routes are limited per
-// client IP. app.js sets trust proxy to 1, so req.ip is the address Render's
-// proxy saw, not a value the client can spoof. The store is in memory: fine
+// client IP. req.ip depends on TRUST_PROXY_HOPS in app.js, which must match
+// the number of proxies in front of the app, or every user shares one key
+// (too low) or clients can spoof theirs (too high). The store is in memory: fine
 // for one instance; several instances would each count separately and need
 // a shared store. PASSKEY_LOGIN_RATE_LIMIT raises the limit for the
 // benchmark only. Reasoning: docs/passkeys/decisions-log.md.

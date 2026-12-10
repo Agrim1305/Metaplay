@@ -196,3 +196,38 @@ something if the benchmark can detect an accept. I ran a small version
 
 So the detector works, but it catches the race only some of the time; the
 deterministic proof is the attack test, not the benchmark.
+
+## 5. CI failure: a test that only passed because of my .env (2026-12-11)
+
+**Failure.** On `fix-client-ip` (commit 3a72ade), CI failed at the
+`client-ip.check.js` step "TRUST_PROXY_HOPS is validated before the app
+starts". The test started the app with a bad hop count and expected the
+hop-count error. In CI the app crashed first, in `auth.js`, with
+"OAuth2Strategy requires a clientID option".
+
+**Why local and CI differed.** That spawn passed `...process.env` plus a few
+variables, not the Google ones. `app.js`, `auth.js` and `db.js` each called
+`dotenv.config()`, so locally the missing `GOOGLE_CLIENT_ID` was filled in from
+my `.env`, which points at production. CI has no `.env`, so the app crashed on
+the first missing setting it happened to reach. The test also only matched a
+substring of stderr, so it could not tell "refused for the right reason" from
+"crashed for another one" unless the message was absent.
+
+**Fix.**
+- `config.js`, required first in `app.js` (and by `db.js`), loads `.env` only
+  when `NODE_ENV !== 'test'` and validates every startup setting in one place:
+  the required PG*, `SESSION_SECRET` and Google variables, URL and port
+  formats, `TRUST_PROXY_HOPS`, `PASSKEY_LOGIN_RATE_LIMIT`, and the database
+  guard. It prints one `[config] Refusing to start: ...` line per problem, then
+  exits 1. The guard is unchanged (`PGSSLMODE=disable` refused for Neon or
+  `NODE_ENV=production`), and test mode is now also refused against Neon.
+- `test/helpers/server.js` `serverEnv()` builds the whole environment for a
+  test server: only `PATH` is inherited, `NODE_ENV=test`, every variable set
+  explicitly. CI sets `NODE_ENV: test` too.
+- Startup-refusal tests now assert the exact, complete stderr, so a crash for
+  another reason fails them. `test/guards.check.js` covers each missing or
+  invalid setting, and proves with a decoy `.env` that it is ignored in test
+  mode and loaded otherwise.
+- Reproduced CI locally: with `.env` moved aside, the old commit fails with
+  the same `passport-oauth2` crash; the new code passes `npm test` (exit 0) and
+  the e2e test (exit 0).

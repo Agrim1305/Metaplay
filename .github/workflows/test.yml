@@ -6,8 +6,10 @@ on:
   pull_request:
 
 # Both jobs run against a throwaway Postgres 16 service container, never the
-# production database (the test guard also refuses Neon hosts).
+# production database (the test guard also refuses Neon hosts). NODE_ENV=test
+# stops the app loading any .env; the test helpers set it for every server too.
 env:
+  NODE_ENV: test
   PGHOST: localhost
   PGPORT: 5432
   PGUSER: postgres

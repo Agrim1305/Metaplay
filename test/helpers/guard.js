@@ -19,8 +19,8 @@ function refuseProduction(env = process.env) {
 }
 
 // Connection settings for the local test database. Every Postgres variable is
-// set explicitly, so dotenv in the server can't fill a missing one in from
-// .env (which points at production).
+// set explicitly, so nothing can come in from the developer's .env (which
+// points at production).
 function localDbEnv() {
   const env = {
     PGHOST: process.env.PGHOST || 'localhost',
