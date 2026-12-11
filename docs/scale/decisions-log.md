@@ -216,3 +216,67 @@ before-headers count to within 10 ms. So:
 - No touch (`disableTouch`, or `rolling: false`): removes one round trip,
   but sessions would then expire 24 h after sign-in instead of 24 h after
   last use. That is a security and usability decision, not a speed tweak.
+
+## 3. The harness (B2) and what it proves
+
+Built at commit 82f8847: `docker-compose.scale.yml`, `scripts/scale/`,
+`scripts/load/signin-load.js`. Facts checked before any experiment
+(smoke runs, not results):
+
+- **Client address through three hops.** A smoke run with 2 instances, 20
+  sign-ins/s for 7 s: the audit lines recorded 140 distinct client
+  addresses for 140 ceremonies, all of them the simulated `10.x.y.z`
+  addresses, none a proxy's. A client-sent `X-Forwarded-For: 6.6.6.6` and
+  `6.6.6.6, 7.7.7.7` with simulated source 10.9.9.9: all three audit lines
+  say `"ip":"10.9.9.9"`. So TRUST_PROXY_HOPS=3 behaves as in production.
+- **Round robin.** Same smoke run: 70 and 70 requests on the two instances.
+- **No production path.** The app containers run `node bin/www` with
+  NODE_ENV=test against the compose Postgres; the image has no .env
+  (`scripts/scale/Dockerfile.dockerignore`); `run.js` passes
+  `--env-file scripts/scale/compose.env` so compose doesn't read the repo
+  .env either, and gives docker only PATH, HOME and the experiment's
+  settings. NODE_ENV=test changes one thing in the app: the session cookie
+  isn't marked Secure.
+- **Fixed CPU limits** (docker `cpus`): Postgres 2, load generator 2, each
+  app instance 1, nginx 1, Redis 1, RAWG mock 1. docker stats reports CPU
+  as a percentage of one CPU, so Postgres can reach 200%, an instance 100%.
+  The Docker VM has 10 CPUs and 7.7 GB; the M4's cores are 4 performance
+  and 6 efficiency cores, and the VM doesn't say which a container gets.
+
+## 4. E1 baseline and E2 profile: predictions
+
+**E1 question.** How many passkey sign-ins/s can one instance (1 CPU) serve
+with p99 under 500 ms and errors under 0.1%, the database next to it?
+
+**What informed the prediction.** The smoke run above: 20 ceremonies/s over
+2 instances used 6% CPU per instance (about 10 ceremonies/s each), Postgres
+5%, the load generator 9%. That is about 0.6% of a CPU per ceremony/s,
+including idle overhead.
+
+**Prediction.**
+
+1. Max passing rate: **140 to 200 sign-ins/s** per instance, the same within
+   15% in all 3 runs.
+2. At the highest passing step the instance's CPU is at or above 90% of its
+   limit, Postgres under 60% (of 200%), the load generator under 100% (of
+   200%) with send-lag p99 under 10 ms. So the limit is the app instance's
+   one CPU, not the database or the generator.
+3. Past saturation p99 jumps by more than 10× within one step (an open-loop
+   queue grows without bound once arrivals exceed service rate).
+4. False accepts 0 and false rejects 0 at every step, including failing ones.
+
+**E2 question.** Where does the instance's CPU go at saturation?
+
+**E2 method.** One run at E1's saturation rate with `node --cpu-prof` in
+the app container; the profile is summarised by self time per function,
+then grouped by package (express and middleware, express-session and
+connect-pg-simple, pg, @simplewebauthn and node crypto, morgan and audit
+logging, Node HTTP and JSON).
+
+**E2 prediction.**
+
+5. No single package takes more than 35% of CPU; the signature check
+   (@simplewebauthn plus crypto verify) takes under 15%. The bottleneck is
+   per-request framework work on one event loop (HTTP parsing, middleware,
+   session cookie signing, pg protocol, JSON, logging), spread across many
+   small functions, not cryptography.
