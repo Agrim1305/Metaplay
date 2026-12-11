@@ -4,8 +4,10 @@ const express = require("express");
 const router = express.Router();
 const { ensureAuth } = require("../utils/auth");
 
-// Get API key from environment
+// Get API key from environment. RAWG_BASE_URL points the proxy at a local
+// RAWG mock for load tests (scripts/scale/rawg-mock.js); unset in production.
 const { RAWG_API_KEY } = process.env;
+const RAWG = process.env.RAWG_BASE_URL || "https://api.rawg.io/api";
 
 // Simple in-memory cache with TTL
 const cache = new Map();
@@ -67,7 +69,7 @@ router.get("/public/trending", async (req, res) => {
     dates: `${new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10)},${new Date().toISOString().slice(0, 10)}`,
   });
   try {
-    const rawgResp = await fetchWithTimeout(`https://api.rawg.io/api/games?${params}`);
+    const rawgResp = await fetchWithTimeout(`${RAWG}/games?${params}`);
     if (!rawgResp.ok) return res.status(rawgResp.status).json({ error: "RAWG fetch failed" });
     const data = await rawgResp.json();
     const games = (data.results || [])
@@ -93,7 +95,7 @@ router.get("/games/:id/screenshots", async (req, res) => {
   if (cached) return res.json(cached);
   try {
     const rawgResp = await fetchWithTimeout(
-      `https://api.rawg.io/api/games/${gameId}/screenshots?key=${RAWG_API_KEY}`,
+      `${RAWG}/games/${gameId}/screenshots?key=${RAWG_API_KEY}`,
     );
     if (!rawgResp.ok) {
       return res
@@ -126,7 +128,7 @@ router.get("/games/:id", async (req, res) => {
     return res.json(cached);
   }
 
-  const url = `https://api.rawg.io/api/games/${gameId}?key=${RAWG_API_KEY}`;
+  const url = `${RAWG}/games/${gameId}?key=${RAWG_API_KEY}`;
 
   try {
     const rawgResp = await fetchWithTimeout(url);
@@ -181,7 +183,7 @@ router.post("/games/batch", async (req, res) => {
   try {
     const fetchPromises = uncachedIds.map((id) =>
       fetchWithTimeout(
-        `https://api.rawg.io/api/games/${id}?key=${RAWG_API_KEY}`,
+        `${RAWG}/games/${id}?key=${RAWG_API_KEY}`,
       )
         .then((response) => (response.ok ? response.json() : null))
         .then((data) => {
@@ -208,7 +210,7 @@ router.get("/games", async (req, res) => {
     key: RAWG_API_KEY,
     ...req.query,
   }).toString();
-  const url = `https://api.rawg.io/api/games?${params}`;
+  const url = `${RAWG}/games?${params}`;
 
   // Cache key = the client query (exclude the API key so it isn't stored).
   const cacheKey = `games:${new URLSearchParams(req.query).toString()}`;

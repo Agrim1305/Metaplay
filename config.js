@@ -23,6 +23,10 @@ if (env.GOOGLE_CALLBACK_URL && !URL.canParse(env.GOOGLE_CALLBACK_URL)) {
 if (env.WEBAUTHN_ORIGIN && !URL.canParse(env.WEBAUTHN_ORIGIN)) {
   problems.push(`WEBAUTHN_ORIGIN must be a full URL, got "${env.WEBAUTHN_ORIGIN}".`);
 }
+// For load tests only (a local RAWG mock); unset = the real RAWG API.
+if (env.RAWG_BASE_URL && !/^https?:\/\/[^/]/.test(env.RAWG_BASE_URL)) {
+  problems.push(`RAWG_BASE_URL must be an http(s) URL, got "${env.RAWG_BASE_URL}".`);
+}
 
 // Production database guard. Local and CI Postgres have no TLS and opt out
 // with PGSSLMODE=disable; production must never run without it. Test mode

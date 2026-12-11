@@ -59,6 +59,7 @@ for (const name of ['PGHOST', 'PGUSER', 'PGPASSWORD', 'PGDATABASE', 'SESSION_SEC
 refuses(run(requireConfig, { ...VALID, GOOGLE_CALLBACK_URL: 'metaplay.example/cb' }),
   'GOOGLE_CALLBACK_URL must be a full URL, got "metaplay.example/cb".');
 refuses(run(requireConfig, { ...VALID, WEBAUTHN_ORIGIN: 'not a url' }), 'WEBAUTHN_ORIGIN must be a full URL, got "not a url".');
+refuses(run(requireConfig, { ...VALID, RAWG_BASE_URL: 'rawg-mock:4000' }), 'RAWG_BASE_URL must be an http(s) URL, got "rawg-mock:4000".');
 refuses(run(requireConfig, { ...VALID, PGPORT: 'abc' }), 'PGPORT must be a port number, got "abc".');
 refuses(run(requireConfig, { ...VALID, TRUST_PROXY_HOPS: '0' }), 'TRUST_PROXY_HOPS must be a whole number from 1 to 5, got "0".');
 refuses(run(requireConfig, { ...VALID, PASSKEY_LOGIN_RATE_LIMIT: '-5' }),
