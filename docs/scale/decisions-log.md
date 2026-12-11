@@ -548,3 +548,37 @@ profiler's cost.
 3. Apart from GC, the order of the groups is the same as in E2: express
    and express-session each about a fifth inclusive, then pg, then
    @simplewebauthn at 11 to 16%.
+
+**E2b actual.** `node scripts/scale/run.js --name e2b-profile --instances 1
+--rates 450 --runs 3 --duration 30 --warmup 5 --profile-dir <scratch>`,
+started 2026-12-11T03:50Z at commit 8911154 (uncommitted: only
+`.gitignore`). A first start a minute earlier was stopped before any load
+ran (I had launched it so nothing would report when it finished); its
+stack was torn down and nothing from it is used. Raw profiles:
+`docs/scale/results/profiles/e2b-run-{1,2,3}.cpuprofile.gz`; summary
+`docs/scale/results/e2b-profile-summary.json` (same command as E2); load
+results `docs/scale/results/e2b-profile.json`.
+
+| Run | SLO | p99 | App CPU | GC (share of busy CPU) | express incl. | express-session incl. | @simplewebauthn incl. | pg incl. | Logging incl. | Socket writes (Postgres / HTTP / stdout) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | pass | 342.8 | 63% | 15.8 | 25.7 | 22.2 | 14.4 | 14.1 | 7.6 | 7.4 / 4.6 / 2.3 |
+| 2 | pass | 63.8 | 63% | 15.9 | 24.7 | 22.3 | 15.0 | 14.2 | 7.1 | 6.8 / 4.8 / 2.0 |
+| 3 | pass | 59.4 | 62% | 15.5 | 24.2 | 22.7 | 14.9 | 14.4 | 6.8 | 7.3 / 5.3 / 2.1 |
+
+1. *All runs pass:* **held.**
+2. *GC 12 to 20%:* **held**, 15.5 to 15.9%, against 23.2 to 26.4% in the
+   overloaded E2 profiles.
+3. *Same order apart from GC:* **mostly held.** express and
+   express-session lead (22 to 26% each). I had pg ahead of
+   @simplewebauthn; the two are level (14.1 to 15.0%), with
+   @simplewebauthn 0.3 to 0.8 points ahead in every run.
+
+**What it adds to the bottleneck story.** In steady state about one sixth
+of the CPU goes to GC; under overload a quarter. That is consistent with
+the metastable collapse seen in E1b: a backlog keeps more requests (and
+their objects) alive, GC works harder, less CPU is left for requests, and
+the backlog grows. Consistent, not proven: the profiles show the GC share
+rising, not the cause and effect. A sign-in's cost breaks down to about
+**a quarter routing, a fifth session handling (two Postgres queries per
+request), a sixth GC, a seventh signature checking, a seventh the pg
+driver, and 7% logging.**
