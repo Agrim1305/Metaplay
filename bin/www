@@ -22,10 +22,14 @@ app.set('port', port);
 var server = http.createServer(app);
 
 /**
- * Listen on provided port, on all network interfaces.
+ * Listen on provided port, on all network interfaces, but only once db.js's
+ * startup check has passed. If it fails, db.js exits 1 and the port is never
+ * opened, so a platform health check can't mistake an instance that can't
+ * reach the database for a healthy one (docs/passkeys/decisions-log.md,
+ * entry 8).
  */
 
-server.listen(port);
+require('../db').ready.then(function () { server.listen(port); });
 server.on('error', onError);
 server.on('listening', onListening);
 

@@ -41,14 +41,17 @@ function serverEnv({ port, dbEnv, extra = {} } = {}) {
   return env;
 }
 
-async function startServer({ env: extra = {}, readyPath = '/healthz', dbEnv } = {}) {
+// Starts `node bin/www` on a free port without waiting for it to be ready.
+async function spawnApp({ env: extra = {}, dbEnv } = {}) {
   const port = await freePort();
   const env = serverEnv({ port, dbEnv, extra });
 
+  const started = performance.now();
   const child = spawn('node', ['bin/www'], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
   const server = {
     child,
     port,
+    started,
     base: `http://127.0.0.1:${port}`,
     output: '',
     exited: new Promise((resolve) => child.on('exit', (code) => resolve(code))),
@@ -79,7 +82,31 @@ async function startServer({ env: extra = {}, readyPath = '/healthz', dbEnv } = 
   };
   child.stdout.on('data', (d) => { server.output += d; });
   child.stderr.on('data', (d) => { server.output += d; });
+  return server;
+}
 
+const hasExited = (child) => child.exitCode !== null || child.signalCode !== null;
+
+// Tries a TCP connection to `port` every 1 ms until one is accepted or
+// `stop()` returns true. Returns the time of the first accepted connection in
+// ms since `since`, or null if none was. A listening window shorter than the
+// probe interval can be missed.
+async function firstAccept(port, stop, since) {
+  while (!stop()) {
+    const accepted = await new Promise((resolve) => {
+      const s = net.connect(port, '127.0.0.1');
+      s.once('connect', () => { s.destroy(); resolve(true); });
+      s.once('error', () => resolve(false));
+    });
+    if (accepted) return Math.round(performance.now() - since);
+    await new Promise((r) => setTimeout(r, 1));
+  }
+  return null;
+}
+
+async function startServer({ env, readyPath = '/healthz', dbEnv } = {}) {
+  const server = await spawnApp({ env, dbEnv });
+  const { child } = server;
   for (let i = 0; i < 100; i++) {
     try {
       const res = await fetch(server.base + readyPath);
@@ -158,4 +185,4 @@ class Client {
   }
 }
 
-module.exports = { startServer, serverEnv, Client, root };
+module.exports = { startServer, spawnApp, firstAccept, hasExited, freePort, serverEnv, Client, root };
