@@ -375,3 +375,73 @@ the host name, so the new `db.js` can reach production without a CA file.
 What this doesn't prove: that Render's Node build has the same CA store. Node
 ships its own copy of Mozilla's CA list, so it should, but the deploy is the
 real test.
+
+## 8. Startup ordering: listen only after the database check (2026-12-11)
+
+**Problem.** `bin/www` calls `server.listen` as soon as `app.js` has loaded,
+while `db.js`'s startup check (connect and run one query) is still in flight.
+An instance that can't reach the database (certificate refused, Neon down,
+wrong password) therefore accepts connections until the check fails and the
+process exits. Render's docs say that without an HTTP health check a new
+deploy counts as live once its port accepts a TCP connection, so a broken
+instance could go live and then crash, instead of failing the deploy and
+leaving the previous one serving.
+
+**Fix decided.** `db.js` exposes the startup check as a promise
+(`pool.ready`) and `bin/www` listens only after it resolves. On failure
+`db.js` logs the reason and exits 1 as before, so the process exits without
+ever listening. Render's Health Check Path becomes `/livez`.
+
+**Why `/livez` and not `/healthz` for Render.** Render probes every few
+seconds for the life of the service.
+
+- `/healthz` runs `SELECT 1`, so Neon would never reach its 5 idle minutes and
+  would run 24 hours a day: the free plan's 100 compute-hours would last about
+  4 days (100 / 24 = 4.2).
+- In a database outage, Render would see every instance fail. Its docs say a
+  failing instance stops getting traffic after 15 s and is restarted after
+  60 s. Restarting the web process doesn't fix a database, and with this fix a
+  restarted instance wouldn't listen again until the database is back, so a
+  database outage would become a restart loop.
+- With this fix, `/livez` answering means the process is up and the database
+  was reachable when it started, which is what a deploy needs to know.
+  `/healthz` stays for the less frequent external monitor.
+
+**Test design.** `test/startup.check.js` and `test/db-tls.check.js` start
+`node bin/www` on a known port and try to connect to it every 1 ms, from spawn
+until the process exits (failure cases) or until the first connection is
+accepted (slow case). New cases:
+
+- (d) nothing is listening on the database port;
+- (e) a database that accepts the TCP connection and never answers (pg gives
+  up after the pool's 10 s connection timeout);
+- (f) a healthy database behind a proxy that holds each new connection for
+  1.5 s;
+- `db-tls` (a), (b) and (c): untrusted certificate, wrong host name, and the
+  trusted control, which also fails (after its startup packet), must never
+  listen.
+
+`test/healthz.check.js` case 2 has to change. It started the app against a
+database that never answered and expected `/livez` to work, which relied on
+this race. It becomes a database that goes silent after startup, via a
+proxy. A probe can miss a listening window shorter than its interval, so the
+cases whose old window is long, (e) and (f), are the real evidence.
+
+**Predictions (written before running).**
+
+1. Old code, (e): listens within about 300 ms of spawn and accepts
+   connections until it exits about 10 s later. Fails 3 of 3 runs.
+2. Old code, (f): first accepted connection 150 to 400 ms after spawn, well
+   before 1,500 ms. Fails 3 of 3 runs.
+3. Old code, (d) and the TLS cases: the window between listening and exiting
+   is only a few ms (the refusal or failed handshake arrives just after
+   `listen`). The probe catches it in at least 1 of 3 runs of (d), but not
+   necessarily every run.
+4. New code: no connection accepted in (a) to (e), 3 of 3 runs, exit 1; (d)
+   logs `[db] Connection test failed: ECONNREFUSED` at once and (e) logs
+   `timeout exceeded when trying to connect` after about 10 s. (f): first
+   accepted connection 1,500 to 2,500 ms after spawn, then `/healthz` 200
+   with `db: ok`.
+5. The new `healthz` test passes on old and new code; the old `healthz` test
+   fails on the new code, because the app never starts against a silent
+   database.
