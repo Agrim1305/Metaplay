@@ -621,3 +621,79 @@ raises it exactly when the service is busiest. For passkeys a bigger
 budget doesn't make signatures guessable; what it gives away is resource
 protection: every options call writes a challenge and a session row.
 Severity: low for account takeover, medium for abuse of the database.
+
+## 9. Production latency (E9), the connection budget (E6) and the latency side of Redis sessions (E5): prediction
+
+**Question.** Production's app (Singapore) is 95 ms from its database
+(Sydney), entry 1. Does the query count from E0 predict what users wait,
+and what does that latency do to how many sign-ins one instance can carry?
+
+**Setup.** The app reaches Postgres through toxiproxy (`--env
+APP_PGHOST=toxiproxy`), which delays every message from the app to
+Postgres by `--db-latency` ms, so each query round trip grows by that
+amount. Redis, when used, is not delayed: it stands for a Redis in the
+same region as the app, which is an assumption, not a measurement. One
+instance, `PG_POOL_MAX` 10 unless stated, 3 runs per configuration.
+
+From E0, per request (Postgres queries on the critical path):
+
+| Request | Postgres sessions | Redis sessions |
+|---|---|---|
+| passkey `/login/options` | 2 (challenge insert, session save) | 1 |
+| passkey `/login/verify` | 6 (session read, challenge delete, credential read, counter update, old-session delete, new-session save) | 3 |
+| whole sign-in | **8** | **4** |
+| signed-in cached `/rawg/games/:id` | **2** (session read, touch) | **0** |
+
+**E9: sign-in at 5/s and cached reads at 20/s, latency 0 ms and 95 ms.**
+Low enough that pool waits are negligible (about 4 of 10 connections busy).
+
+    node scripts/scale/run.js --name e9-<load>-<store>-<ms>ms --instances 1 \
+      --rates <5 | 20,20> --runs 3 --duration 30 --warmup 5 \
+      --env APP_PGHOST=toxiproxy --db-latency <0|95> [--env SESSION_STORE=redis] \
+      [--load read --load-args "--sessions 200 --ids 50"]
+
+For reads the first step fills the cache; only the second (warm) step is
+used.
+
+1. Postgres sessions, sign-in: p50 at 95 ms minus p50 at 0 ms is
+   **760 ms ± 25 ms** (8 round trips) in every run.
+2. Postgres sessions, cached read: the difference is **190 ms ± 10 ms**
+   (2 round trips), even though the data comes from memory.
+3. Redis sessions, sign-in: **380 ms ± 20 ms** (4 round trips).
+4. Redis sessions, cached read: **under 5 ms**: the request never reaches
+   Postgres.
+5. At 95 ms, p99 is within 100 ms of p50 in every one of these steps (no
+   queueing at these rates).
+
+**E6: the connection budget at 95 ms.** By Little's law, a pool of P
+connections each held about 100 ms per query (95 ms latency plus about 5 ms
+of local work, E0) completes at most P / (Q × 0.1 s) requests per second,
+where Q is the queries per request. For sign-in:
+
+| Configuration | Q | Predicted ceiling (sign-ins/s) |
+|---|---|---|
+| Postgres sessions, pool 10 | 8 | 12.5 |
+| Postgres sessions, pool 40 | 8 | 50 |
+| Redis sessions, pool 10 | 4 | 25 |
+
+Rates: pool 10 Postgres `6,9,11,12,13,14,16,20`; pool 40 `30,40,45,48,50,52,56,60`;
+Redis pool 10 `12,18,22,24,25,26,28,32`. The 500 ms p99 target is
+impossible at this latency (a sign-in is at least 760 ms), so these runs
+use `--slo-p99 1200` (1.5 times the unloaded sign-in).
+
+6. Completed sign-ins/s stop growing at **12.0 to 13.2** (Postgres, pool
+   10), **48 to 53** (Postgres, pool 40) and **24 to 26.5** (Redis, pool
+   10), whatever the offered rate.
+7. Max passing rate (p99 under 1,200 ms) is below the ceiling: **8 to 12**,
+   **36 to 50** and **18 to 25** respectively. Queueing for a connection
+   makes p99 climb before the ceiling is reached.
+8. Past the ceiling, latency climbs to about 10 s (the pool's
+   `connectionTimeoutMillis`) and then requests fail with 500s.
+9. App CPU stays **under 20%** and Postgres CPU under 10% in every E6
+   step: the limit is connections × latency, not CPU.
+
+**Why it matters for capacity (B4).** At 95 ms, one instance with the
+default pool carries about 12 sign-ins/s, against 500 to 600/s when the
+database is next to it (E1b): a 40× gap set by distance, not code. The
+connection budget, `instances × PG_POOL_MAX ≤ the database's connection
+limit minus a reserve`, becomes the binding constraint well before CPU.
