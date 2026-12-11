@@ -582,3 +582,42 @@ rising, not the cause and effect. A sign-in's cost breaks down to about
 **a quarter routing, a fifth session handling (two Postgres queries per
 request), a sixth GC, a seventh signature checking, a seventh the pg
 driver, and 7% logging.**
+
+## 8. E4 rate limits across instances: prediction
+
+**Question.** The passkey sign-in limiter (20 requests per 5 minutes per
+client address, separately for `/login/options` and `/login/verify`)
+keeps its counts in each instance's memory. Behind a load balancer with 4
+instances, how many sign-in attempts does one attacker address get, and
+does `RATE_LIMIT_STORE=redis` bring it back to 20?
+
+**Method.** 4 instances, `PASSKEY_LOGIN_RATE_LIMIT=20` (the production
+value), one simulated attacker address sending 10 full ceremonies/s for
+20 s, all attacks (tampered signature, phishing origin), no warm-up:
+
+    node scripts/scale/run.js --name e4-<store> --instances 4 --rates 10 \
+      --duration 20 --warmup 0 --runs 3 --env PASSKEY_LOGIN_RATE_LIMIT=20 \
+      [--env RATE_LIMIT_STORE=redis] \
+      --load-args "--single-ip 198.51.100.7 --attack-ratio 1"
+
+"Evaluated" = the verify request got past both limiters (an answer other
+than 429). Each run starts a fresh stack, so all counts start at zero.
+
+**Prediction.**
+
+1. Memory store: **between 40 and 80 evaluated attempts** of 200 in every
+   run, 2× to 4× the limit. Each instance allows 20 options and 20
+   verifies. With strict round robin and requests alternating options,
+   verify, options, verify, the options would all land on two instances
+   and the verifies on the other two (40). How nginx's two worker
+   processes interleave decides where between 40 and 80 it ends up.
+2. Redis store: **exactly 20 evaluated attempts** in every run; every
+   later options call gets 429.
+3. No attack is accepted (0 false accepts) with either store.
+
+**The finding, whatever the numbers.** An in-memory limiter's budget is
+per instance, so it grows with the instance count, and an autoscaler
+raises it exactly when the service is busiest. For passkeys a bigger
+budget doesn't make signatures guessable; what it gives away is resource
+protection: every options call writes a challenge and a session row.
+Severity: low for account takeover, medium for abuse of the database.
