@@ -22,7 +22,11 @@ const pool = new Pool({
   password: PGPASSWORD,
   database: PGDATABASE,
   port: PGPORT ? Number(PGPORT) : 5432,
-  ssl: sslDisabled ? false : { rejectUnauthorized: false },
+  // TLS with full verification: the certificate must chain to Node's default
+  // CA store and match PGHOST, so an interceptor can't pose as the database.
+  // Neon's certificate is publicly trusted, so no CA file is needed; a private
+  // CA would go in NODE_EXTRA_CA_CERTS. test/db-tls.check.js proves refusal.
+  ssl: !sslDisabled,
   max: 10,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 10000
