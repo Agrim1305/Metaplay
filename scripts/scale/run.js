@@ -36,6 +36,10 @@ const LOAD_ARGS = arg('load-args', '');
 // E2: run the app under `node --cpu-prof`; after each run the app is stopped
 // gracefully (so Node writes the profile) and the profile is copied here.
 const PROFILE_DIR = arg('profile-dir', '');
+// E6/E9: with --env APP_PGHOST=toxiproxy the app reaches Postgres through
+// toxiproxy, which adds --db-latency ms to every message from the app.
+const DB_LATENCY = arg('db-latency', 0);
+const VIA_TOXIPROXY = ENV.APP_PGHOST === 'toxiproxy';
 const ENV = Object.fromEntries(argv.flatMap((a, i) => (a === '--env' ? [argv[i + 1].split(/=(.*)/s).slice(0, 2)] : [])));
 if (!NAME) throw new Error('--name is required');
 
@@ -66,6 +70,22 @@ const composeAsync = (args) => new Promise((resolve, reject) => {
   p.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(`docker compose ${args.join(' ')} failed:\n${err.slice(-2000)}`))));
 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function toxiproxySetup() {
+  const api = 'http://127.0.0.1:8474';
+  for (let i = 0; i < 60; i++) {
+    try { if ((await fetch(`${api}/version`)).ok) break; } catch { /* starting */ }
+    await sleep(500);
+  }
+  const post = async (url, body) => {
+    const res = await fetch(api + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error(`toxiproxy ${url}: ${res.status} ${await res.text()}`);
+  };
+  await post('/proxies', { name: 'postgres', listen: '0.0.0.0:5432', upstream: 'postgres:5432', enabled: true });
+  if (DB_LATENCY > 0) {
+    await post('/proxies/postgres/toxics', { name: 'latency', type: 'latency', stream: 'upstream', toxicity: 1, attributes: { latency: DB_LATENCY, jitter: 0 } });
+  }
+}
 
 async function waitHealthy() {
   for (let i = 0; i < 120; i++) {
@@ -186,14 +206,18 @@ function printStep(s) {
     docker: `Docker ${docker[0]}, VM ${docker[1]} CPUs, ${Math.round(Number(docker[2]) / 2 ** 30)} GB`,
     cpu_limits: { postgres: 2, loadgen: 2, app_each: 1, nginx: 1, redis: 1, 'rawg-mock': 1, toxiproxy: 1 },
     instances: INSTANCES, rates: RATES, duration_s: DURATION, warmup_s: WARMUP, users: USERS, workers: WORKERS,
-    load: LOAD, load_args: LOAD_ARGS, env: ENV, slo: SLO
+    load: LOAD, load_args: LOAD_ARGS, env: ENV, slo: SLO, db_latency_ms: VIA_TOXIPROXY ? DB_LATENCY : null
   });
   const runs = [];
   compose(['--profile', 'load', 'build', '-q']);
   for (let r = 1; r <= RUNS; r++) {
     console.log(`\n${NAME} run ${r}/${RUNS}: ${INSTANCES} instance(s) ${JSON.stringify(ENV)}`);
     compose(['--profile', 'e9', '--profile', 'load', 'down', '-v', '--remove-orphans'], { allowFail: true });
-    compose(['up', '-d', '--scale', `app=${INSTANCES}`, 'postgres', 'redis', 'rawg-mock', 'app', 'nginx', ...(ENV.APP_PGHOST === 'toxiproxy' ? ['toxiproxy'] : [])]);
+    if (VIA_TOXIPROXY) {
+      compose(['up', '-d', '--wait', 'postgres', 'toxiproxy']);
+      await toxiproxySetup();
+    }
+    compose(['up', '-d', '--scale', `app=${INSTANCES}`, 'postgres', 'redis', 'rawg-mock', 'app', 'nginx']);
     compose(['run', '--rm', '-T', 'loadgen', 'node', 'scripts/scale/seed.js', '--users', String(USERS)]);
     await waitHealthy();
     const steps = [];
