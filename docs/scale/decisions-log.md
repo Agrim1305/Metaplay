@@ -125,3 +125,94 @@ RAWG mock (`RAWG_BASE_URL`, opt-in; default is the real API).
 **Predictions for the measurement.** Counts exactly as in the table, in
 every request of every run. Times to headers and to the end are the counts
 above × 95 ms, plus under 10 ms.
+
+**Actual (E0).** `node scripts/scale/count-queries.js --runs 3 --repeats 5
+--latency 95` at commit 8bc5254 (uncommitted: only `.gitignore`, unrelated),
+2026-12-11, Node v24.14.0, Apple M4 (10 cores, 16 GB), macOS 27.0 arm64,
+local PostgreSQL 16.11. 15 measured requests per type (3 runs × 5); results
+in `docs/scale/results/e0-query-counts.json`. An identical 3-run set made
+just before the code was committed gave the same counts in every sample and
+times within 5 ms; it was replaced so the result names a commit.
+
+Every request of every run gave the same counts, so the count columns are
+exact. Times are the min to max of all 15 requests.
+
+| Request | Queries before headers / total (predicted) | Actual | Client ms to headers | Client ms to end |
+|---|---|---|---|---|
+| static file | 0 / 0 | 0 / 0 | 3.1 to 4.6 | 3.3 to 5.0 |
+| `GET /livez` | 0 / 0 | 0 / 0 | 1.1 to 2.4 | 1.2 to 2.7 |
+| `GET /healthz` | 1 / 1 | 1 / 1 | 99.2 to 101.1 | 99.5 to 101.5 |
+| signed out, no cookie, `/get-user` 401 | 0 / 0 | 0 / 0 | 2.9 to 3.7 | 3.1 to 3.9 |
+| signed out, stale cookie, `/get-user` 401 | 1 / 1 | 1 / 1 | 99.2 to 101.0 | 99.3 to 101.2 |
+| first request after sign-in, `/get-user` | 2 / 3 | 2 / 3 | 194.7 to 201.5 | 292.5 to 300.3 |
+| signed in, cached, `/get-user` | 1 / 2 | 1 / 2 | 99.3 to 101.6 | 196.1 to 200.6 |
+| signed in, cached `/rawg/games/:id` | 1 / 2 | 1 / 2 | 100.0 to 102.7 | 198.3 to 200.8 |
+| signed in, `/user-games` | 2 / 3 | 2 / 3 | 196.9 to 200.7 | 295.3 to 301.2 |
+| signed in, `/user-review` | 2 / 3 | 2 / 3 | 197.7 to 200.2 | 296.6 to 299.3 |
+| signed in, `/pages/dashboard.html` | 1 / 2 | **1 / 1, then 1 after the body** | 100.6 to 103.6 | 100.8 to 103.8 |
+| passkey `/login/options`, no cookie | 1 / 2 | 1 / 2 | 101.6 to 103.7 | 199.9 to 203.1 |
+| passkey `/login/verify` | 5 / 6 | 5 / 6 | 493.5 to 498.3 | 591.7 to 597.4 |
+| password `POST /auth`, no cookie | 2 / 3 | 2 / 3 | 273.3 to 278.6 | 371.9 to 378.2 |
+
+The RAWG mock was called once per run (the warm-up that filled the cache).
+
+**Where the prediction was wrong, and why.**
+
+1. *Protected pages:* predicted the client waits for the touch; it doesn't.
+   `/pages/dashboard.html` is sent with `res.sendFile`, which writes the body
+   with `res.write` and then calls `res.end()` with nothing left to send.
+   express-session can only hold the response back by keeping the last byte
+   of the chunk passed to `res.end`; with no chunk, the client has the whole
+   file (Content-Length is met) while the touch is still running. The touch
+   still costs the database a query, but the page load doesn't wait for it.
+   JSON responses (`res.json` passes the body to `res.end`) do wait.
+2. *Times:* predicted counts × 95 ms plus under 10 ms. That held for
+   one-query requests (+4.2 to 6.5 ms) and missed for the rest: three-query
+   requests took +7.5 to 16.2 ms, `/login/verify` +21.7 to 27.4 ms, and
+   password sign-in +86.9 to 93.2 ms. The local overhead is per query (about
+   4 to 5 ms each: the local query, the proxy's timer, Node scheduling), not
+   per request; password sign-in adds `bcrypt.compare`. Production's 95 ms
+   already includes its own per-query overhead, since `/healthz` times the
+   whole `SELECT 1` inside the app, so the model below uses 95 ms per query
+   with nothing added.
+
+**What this means for production (the model E5 and E9 use).** Time a request
+spends at the app ≈ queries × 95 ms + CPU (bcrypt; 4.5 ms for the passkey
+signature). Network time to and from the user is extra.
+
+| Request | morgan shows: before-headers queries × 95 | Owner saw | User waits at the app: total × 95 |
+|---|---|---|---|
+| signed in, `/get-user` | 95 | 95 | 190 |
+| signed in, cached `/rawg/games` | 95 | 96 | 190 |
+| `/user-games`, `/user-review` | 190 | about 190 | 285 |
+| signed out with a stale cookie, 401 | 95 | 95 | 95 |
+| protected page | 95 | not reported | 95 |
+| passkey `/login/verify` (audit `duration_ms` covers 4 of its queries) | 4 × 95 + 4.5 = 384.5 | 394 | 6 × 95 + 4.5 = 574.5 |
+| whole passkey sign-in, options + verify | | | 8 × 95 + 4.5 = 764.5 |
+
+All five production readings the owner gave are matched by the
+before-headers count to within 10 ms. So:
+
+- **The hypothesis is right.** A signed-in request reads the session from
+  Postgres before any route runs (95 ms), even when the answer is cached in
+  memory. The user-data middleware queries only once per session, so it is
+  not the per-request cost; the session store is.
+- **Production logs understate user-visible latency.** Every signed-in JSON
+  response also waits for the session touch (rolling sessions), which happens
+  after morgan stops its clock: signed-in `/get-user` is 190 ms at the app,
+  not the 95 ms the log shows. An SRE reading the logs would be off by half.
+- **The signed-out 401 in 95 ms** means that browser sent a cookie for a
+  session that no longer exists (logout deletes the row but leaves the
+  cookie), so it paid a session read for nothing. With no cookie it takes 0
+  queries.
+
+**Levers, for E5 and E9 to measure (none applied to production):**
+
+- Database in the app's region: every query drops from 95 ms to the local
+  figure. This is the biggest lever; it means moving Neon's region or the
+  app's.
+- Sessions in Redis in the app's region (E5): signed-in `/get-user` and
+  cached RAWG go from 2 database round trips to 0, `/user-games` from 3 to 1.
+- No touch (`disableTouch`, or `rolling: false`): removes one round trip,
+  but sessions would then expire 24 h after sign-in instead of 24 h after
+  last use. That is a security and usability decision, not a speed tweak.
