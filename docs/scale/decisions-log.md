@@ -830,3 +830,68 @@ instances at high load on this laptop measures the laptop. E4 (10
 requests/s) and E8's cache behaviour are unaffected; E5 compares the two
 session stores at a fixed, light rate across 4 instances (cost per sign-in
 and latency), not at maximum throughput.
+
+**E4 actual.** The two commands from section 8 (`--name e4-memory`, then
+`--name e4-redis --env RATE_LIMIT_STORE=redis`), started 04:19:39Z and
+04:21:00Z at commit 7db147e (uncommitted: only `.gitignore`). Results:
+`docs/scale/results/e4-memory.json`, `e4-redis.json`. Every ceremony came
+from the one address 198.51.100.7 (the app's audit lines saw 1 distinct
+client address in every run), 200 attack ceremonies per run.
+
+| Store, run | Options refused (429) | Verify refused (429) | **Evaluated** (verify answered 401) | Accepted |
+|---|---|---|---|---|
+| memory, 1 | 120 | 4 | **76** | 0 |
+| memory, 2 | 120 | 5 | **75** | 0 |
+| memory, 3 | 120 | 0 | **80** | 0 |
+| Redis, 1 | 180 | 0 | **20** | 0 |
+| Redis, 2 | 180 | 0 | **20** | 0 |
+| Redis, 3 | 180 | 0 | **20** | 0 |
+
+1. *Memory store, 40 to 80 evaluated:* **held**, at the top: 75 to 80,
+   3.75 to 4 times the limit. Exactly 80 options got through in every run
+   (20 per instance), and the verifies spread over all four instances (17
+   to 24 each), so nginx's two workers mix the traffic enough that the
+   2-instance case I described doesn't happen.
+2. *Redis store, exactly 20:* **held** in every run.
+3. *No attack accepted:* **held.**
+
+**Security finding: rate limit multiplies with the instance count.**
+
+- *What:* the passkey sign-in limiter counts in each instance's memory. An
+  attacker behind a load balancer gets the limit once per instance: 4
+  instances gave one address 75 to 80 attempts in 5 minutes against a
+  limit of 20.
+- *Exposure today:* none. Production runs one instance. It becomes real
+  as soon as a second instance runs, and with autoscaling the budget grows
+  exactly when the service is under load.
+- *Impact:* low for account takeover: a passkey signature can't be
+  guessed, and no attack was accepted in any experiment. Medium for
+  abuse: every options call writes a challenge row and a session row to
+  the database, so the limiter is what protects the database.
+- *Fix:* `RATE_LIMIT_STORE=redis` keeps one shared count (exactly 20 in
+  3 of 3 runs here, and in `test/redis-stores.check.js`, which CI runs).
+  Opt-in; the default stays as today. **Not tested:** what the limiter
+  does if Redis fails after startup (at startup the app refuses to start).
+
+## 11. E5 Postgres vs Redis sessions at 4 instances: prediction
+
+**Question.** What does moving sessions out of Postgres change, at
+4 instances? Section 9 covers latency at production's 95 ms; this covers
+the CPU cost. E3 showed maximum throughput at 4 instances measures the
+laptop, so this compares the two stores at a fixed light rate.
+
+    node scripts/scale/run.js --name e5-<postgres|redis> --instances 4 \
+      --rates 600 --runs 3 --duration 30 --warmup 5 [--env SESSION_STORE=redis]
+
+Total demand at 600/s is about 2 CPUs, within the 4 performance cores.
+Cost per ceremony = mean CPU% × 10 / 600 (ms), apps summed. A sign-in
+makes 8 Postgres queries with Postgres sessions and 4 with Redis sessions
+(section 9).
+
+1. Postgres CPU per ceremony is **0.45 to 0.75 ms** with Postgres
+   sessions, and **35 to 60% of that** with Redis sessions.
+2. App CPU per ceremony (4 apps summed) is **5 to 25% lower** with Redis
+   sessions.
+3. Redis uses under **0.15 ms** of CPU per ceremony.
+4. Both pass the SLO in every run with p50 under 10 ms.
+5. 0 false accepts and 0 false rejects.
