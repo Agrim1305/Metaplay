@@ -445,3 +445,27 @@ cases whose old window is long, (e) and (f), are the real evidence.
 5. The new `healthz` test passes on old and new code; the old `healthz` test
    fails on the new code, because the app never starts against a silent
    database.
+
+### Actuals
+
+Machine: Apple M4, macOS, Node v24.14.0, local Postgres 16.11. "Old" is
+`bin/www` and `db.js` as in a06ace0; "new" is ca12ccd. Old-code runs used
+throwaway copies of the tests that report every assertion instead of stopping
+at the first failure. Times are ms after spawn.
+
+| # | Prediction | Actual | Verdict |
+|---|---|---|---|
+| 1 | old (e): listens within about 300 ms, accepts until it exits about 10 s later | first connection accepted at 122 / 109 / 107 ms; exited at 10,054 / 10,052 / 10,047 ms | as predicted |
+| 2 | old (f): first connection 150 to 400 ms after spawn, fails 3 of 3 | 134 / 250 / 138 ms; fails 3 of 3 | fails as predicted; two runs were faster than my 150 ms floor (the app loads faster than I guessed) |
+| 3 | old (d) and TLS cases: window of a few ms, caught in at least 1 of 3 runs of (d) | (d): accepted at 304 / 134 / 126 ms, exited at 307 / 137 / 129 ms, so a window of about 3 ms, caught 3 of 3. TLS (a), (b), (c): accepted at 137, 121, 132 / 127, 116, 113 / 116, 113, 113 ms, caught 9 of 9 | window as predicted; caught every time, more reliably than I expected |
+| 4 | new: nothing accepted in (a) to (e), exit 1; (d) `ECONNREFUSED`; (e) `timeout exceeded when trying to connect` after about 10 s; (f) 1,500 to 2,500 ms, then `/healthz` `db: ok` | nothing accepted in any failure case in 6 of 6 runs (3 test runs, 3 instrumented), exit 1. (d) `ECONNREFUSED`, exited at 243 / 130 / 132 ms. (e) exited at 10,048 / 10,050 / 10,050 ms, logging `Connection terminated due to connection timeout`. (f) 1,650 / 1,774 / 1,648 ms (test runs) and 1,650 / 1,662 / 1,731 ms (instrumented), then `/healthz` 200 `db: ok` | as predicted except (e)'s message: I had read pg-pool's message for waiting on a busy pool, not the one for a new connection that times out. The test checks the real message |
+| 5 | new `healthz` test passes on old and new code; old `healthz` test fails on new code | new test: 3 of 3 on old code, 3 of 3 on new; old test on new code: "server did not start" 3 of 3 | as predicted |
+
+CI reproduced locally with `.env` moved aside: `npm test` (8 checks) and the
+e2e test (local Chrome) exit 0; `.env` sha256 identical afterwards.
+
+**Not covered.** The probe can miss a listening window shorter than about
+1 ms, though every old-code window here was caught. A SIGTERM that arrives
+before the database check finishes goes through the normal shutdown path and
+isn't tested. Setting Render's Health Check Path to `/livez` is a dashboard
+change the owner makes; this commit doesn't change Render.
