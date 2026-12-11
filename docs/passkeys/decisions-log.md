@@ -320,3 +320,39 @@ test checks the ID it deletes through the browser.
 6. Neon, one read-only `SELECT 1` through the real `db.js` pool from my
    machine (approved by the owner for this check only): the certificate
    verifies (`authorized: true`) over TLS 1.3, and the query returns 1.
+
+### Actuals (predictions 1 to 5)
+
+Machine: Apple M4, macOS, Node v24.14.0, Postgres 16.11 (Homebrew). "Old"
+means `db.js`/`app.js` as at aaa760e (the predictions commit); "new" means
+09b5870 (TLS) and the commit after it (log redaction).
+
+| # | Prediction | Actual | Verdict |
+|---|---|---|---|
+| 1 | old `db.js` fails (a) and (b), passes (c) | 2 runs, identical: in (a) and (b) the startup packet with the user name reached the fake server, then the app logged `[db] Connection test failed: Connection terminated unexpectedly` (the fake server hangs up) and exited 1; (c) passed | as predicted |
+| 2 | new `db.js`: (a) `DEPTH_ZERO_SELF_SIGNED_CERT`, (b) `ERR_TLS_CERT_ALTNAME_INVALID`, no startup packet; (c) handshake completes | exactly that; `node test/db-tls.check.js` exit 0 in 3 of 3 runs | as predicted |
+| 3 | real Postgres with a self-signed cert: old connects, new refuses, new + `NODE_EXTRA_CA_CERTS` connects | 3 runs each. Old: started, `/healthz` 200 `db: ok`, server side `pg_stat_ssl` showed the app's connections on TLSv1.3. New: did not start, `DEPTH_ZERO_SELF_SIGNED_CERT`. New + CA: started, `/healthz` 200 `db: ok`, TLSv1.3 | as predicted |
+| 4 | today's code fails the extended secrets check, the new delete case and e2e | new case failed (morgan printed `DELETE /auth/passkey/<raw ID> 200`); e2e failed at step 9; the secrets check, isolated by running a copy of the suite without the new case, failed with "a raw credential ID appears in the server output" | as predicted |
+| 5 | with the token everything passes; lines read `[redacted]`; other lines unchanged | attack suite 25 / 25 in 3 of 3 runs; e2e exit 0 in 3 of 3 runs; the new case asserts the exact lines `DELETE /auth/passkey/[redacted] 200`, `DELETE /AUTH/Passkey/[redacted] 200`, `DELETE /auth/passkey/[redacted]?again=1 404` and that all four register/login paths are still logged in full | as predicted |
+
+Commands: `node test/db-tls.check.js`; `node test/passkeys.attacks.check.js`;
+`PW_CHANNEL=chrome npm run test:e2e` (Playwright's own Chromium isn't
+installed on this machine; CI uses it). For 1 and 4 the runs used throwaway
+copies of the tests that report every assertion, or skip the new case,
+instead of stopping at the first failure. For 3: a temporary cluster
+(`initdb -A trust`, `pg_ctl ... -c ssl=on -c ssl_cert_file=... -c
+ssl_key_file=...` on port 55432, started with `LC_ALL=C` because macOS
+refused the default locale) and the app started through
+`test/helpers/server.js` with `PGHOST=localhost PGPORT=55432` and no
+`PGSSLMODE`.
+
+**Things I noticed but have not confirmed.**
+
+- In 3, the app held 1 or 2 connections when `/healthz` answered (old: 1, 2,
+  1; new + CA: 1, 1, 2). A guess: the session store's create-table check at
+  startup sometimes opens a second pool connection. It doesn't change the
+  result.
+- My own mistake on the way: the secrets check first required more than 10
+  credential IDs; the suite makes 6 (8 with the new case), so it failed on
+  the count, not on a leak. I changed it to at least 6 before the isolated
+  run that counts for prediction 4.

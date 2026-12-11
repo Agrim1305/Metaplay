@@ -101,7 +101,7 @@ Tests and the benchmark use a **local throwaway Postgres, never production**:
 - `db.js` refuses to start against Neon without SSL.
 - Tests don't read `.env`: they run with `NODE_ENV=test`, which stops the app loading it, and set every variable themselves.
 
-Needs Node.js 20+ and PostgreSQL 16.
+Needs Node.js 20+, PostgreSQL 16 and `openssl` (the database TLS test makes its certificates with it).
 
 1. Start Postgres. With Homebrew, `services run` starts it now without adding a login item:
    ```bash
