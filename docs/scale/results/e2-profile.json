@@ -1,0 +1,662 @@
+{
+  "meta": {
+    "command": "node scripts/scale/run.js --name e2-profile --instances 1 --rates 600 --runs 3 --duration 30 --warmup 5 --profile-dir /private/tmp/claude-502/s/774439828002/scratchpad/prof-e2",
+    "commit": "24bb682c5321b6a49c875550f79ba04c2df0024b",
+    "dirty": [
+      "gitignore"
+    ],
+    "date": "2026-12-11T03:46:11.418Z",
+    "node": "v24.14.0",
+    "machine": "Apple M4, 10 cores, 16 GB RAM, Darwin 27.0.0 arm64",
+    "docker": "Docker 29.1.3, VM 10 CPUs, 8 GB",
+    "cpu_limits": {
+      "postgres": 2,
+      "loadgen": 2,
+      "app_each": 1,
+      "nginx": 1,
+      "redis": 1,
+      "rawg-mock": 1,
+      "toxiproxy": 1
+    },
+    "instances": 1,
+    "rates": [
+      600
+    ],
+    "duration_s": 30,
+    "warmup_s": 5,
+    "users": 2000,
+    "workers": 2,
+    "load": "signin",
+    "load_args": "",
+    "env": {},
+    "slo": {
+      "p99_ms": 500,
+      "error_rate": 0.001
+    }
+  },
+  "runs": [
+    {
+      "run": 1,
+      "max_passing_rate": null,
+      "requests": {
+        "app-1": 16110
+      },
+      "client_ips": {
+        "distinct": 16110,
+        "not_simulated": [],
+        "sample": [
+          "10.1.0.15",
+          "10.1.0.7",
+          "10.1.0.17"
+        ]
+      },
+      "profiles": [
+        {
+          "file": "/private/tmp/claude-502/s/774439828002/scratchpad/prof-e2/run-1/metaplay-scale-app-1/CPU.20261211.034613.1.0.001.cpuprofile",
+          "duration_s": 40.8,
+          "samples": 14258,
+          "busy_share_of_samples": 84.6,
+          "groups": {
+            "V8 garbage collector": 25.2,
+            "V8 builtins": 16.9,
+            "node:crypto": 10.6,
+            "express": 4.9,
+            "express-session": 4.2,
+            "node:_http_outgoing": 2.7,
+            "pg": 2.5,
+            "native, unattributed": 2.2,
+            "node:streams": 2.2,
+            "pg-pool": 2,
+            "passport": 1.8,
+            "morgan": 1.7,
+            "node:_http_server": 1.6,
+            "@simplewebauthn/server": 1.6,
+            "app: routes/passkeys.js": 1.6,
+            "node:events": 1.4,
+            "express-rate-limit": 1.4,
+            "body-parser": 1.1,
+            "pg-protocol": 1.1,
+            "node:net": 0.9,
+            "node:buffer": 0.8,
+            "asn1js": 0.8,
+            "node:stream_base_commons": 0.7,
+            "node:_http_incoming": 0.6,
+            "node:_http_common": 0.6,
+            "on-finished": 0.5,
+            "raw-body": 0.5,
+            "node:timers": 0.4,
+            "app: app.js": 0.4,
+            "connect-pg-simple": 0.4,
+            "@hexagon/base64": 0.4,
+            "node:process": 0.4,
+            "content-type": 0.4,
+            "node:util": 0.4,
+            "on-headers": 0.4,
+            "ee-first": 0.4,
+            "cookie": 0.3,
+            "@peculiar/asn1-schema": 0.3,
+            "parseurl": 0.3,
+            "forwarded": 0.3
+          },
+          "top_functions": {
+            "(garbage collector)": 25.2,
+            "writev": 11.1,
+            "(anonymous) node:internal/crypto/util:461": 4,
+            "ecImportKey node:internal/crypto/ec:147": 2.3,
+            "(program)": 2.2,
+            "writeUtf8String": 1.8,
+            "initialize passport/lib/middleware/initialize.js:51": 1.3,
+            "randomFillSync node:internal/crypto/random:127": 1,
+            "_pulseQueue pg-pool/index.js:127": 0.9,
+            "logger morgan/index.js:103": 0.9,
+            "consoleCall": 0.8,
+            "runMicrotasks": 0.8,
+            "(anonymous) express-rate-limit/dist/index.cjs:929": 0.8,
+            "session express-session/index.js:185": 0.8,
+            "next express/lib/router/index.js:177": 0.7,
+            "addFields pg/lib/result.js:82": 0.6,
+            "prepareObject pg/lib/utils.js:72": 0.6,
+            "write_ node:_http_outgoing:945": 0.6,
+            "handle express/lib/router/layer.js:86": 0.6,
+            "writeHead node:_http_server:353": 0.5
+          },
+          "inclusive": {
+            "verifyAuthenticationResponse": 3.1,
+            "generateAuthenticationOptions": 0.2,
+            "session": 4.9,
+            "logger": 4.6,
+            "audit": 2,
+            "jsonParser": 2.2
+          }
+        }
+      ],
+      "steps": [
+        {
+          "rate": 600,
+          "pass": false,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 600,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 18000,
+          "legit": 17100,
+          "attacks": 900,
+          "signins_ok": 12458,
+          "signins_per_s": 415.3,
+          "p50_ms": 5446.9,
+          "p95_ms": 9267.2,
+          "p99_ms": 9598,
+          "max_ms": 9665.5,
+          "errors": 4890,
+          "error_rate": 0.27166666666666667,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 652,
+            "legit options 502": 967,
+            "legit options network:UND_ERR_SOCKET": 2375,
+            "attack options 502": 50,
+            "attack options network:UND_ERR_SOCKET": 123,
+            "legit verify network:UND_ERR_SOCKET": 439,
+            "attack verify network:UND_ERR_SOCKET": 27,
+            "legit verify 502": 186,
+            "legit options network:ECONNRESET": 154,
+            "legit verify network:ECONNRESET": 48,
+            "attack verify 502": 10,
+            "legit options 500": 416,
+            "legit verify 500": 57,
+            "attack verify 500": 5,
+            "attack verify network:ECONNRESET": 1,
+            "attack options 500": 29,
+            "attack options network:ECONNRESET": 3
+          },
+          "send_lag_p50_ms": 0.2,
+          "send_lag_p99_ms": 56.5,
+          "send_lag_max_ms": 204,
+          "cpu": {
+            "loadgen": {
+              "mean": 79,
+              "max": 202,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 19,
+              "max": 29,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 95,
+              "max": 119,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 47,
+              "max": 62,
+              "n": 15
+            },
+            "redis": {
+              "mean": 1,
+              "max": 9,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "throttling": {
+            "app-1": {
+              "periods": 393,
+              "throttled": 366,
+              "throttled_ms": 38831
+            },
+            "nginx-1": {
+              "periods": 377,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "postgres-1": {
+              "periods": 378,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "rawg-mock-1": {
+              "periods": 4,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "redis-1": {
+              "periods": 178,
+              "throttled": 0,
+              "throttled_ms": 0
+            }
+          },
+          "wall_s": 38
+        }
+      ]
+    },
+    {
+      "run": 2,
+      "max_passing_rate": null,
+      "requests": {
+        "app-1": 16970
+      },
+      "client_ips": {
+        "distinct": 16970,
+        "not_simulated": [],
+        "sample": [
+          "10.0.0.0",
+          "10.1.0.39",
+          "10.0.0.3"
+        ]
+      },
+      "profiles": [
+        {
+          "file": "/private/tmp/claude-502/s/774439828002/scratchpad/prof-e2/run-2/metaplay-scale-app-1/CPU.20261211.034658.1.0.001.cpuprofile",
+          "duration_s": 40.4,
+          "samples": 14453,
+          "busy_share_of_samples": 85.1,
+          "groups": {
+            "V8 garbage collector": 23.2,
+            "V8 builtins": 16.7,
+            "node:crypto": 12.8,
+            "express": 4.4,
+            "express-session": 4.2,
+            "pg": 2.6,
+            "node:_http_outgoing": 2.6,
+            "pg-pool": 2.4,
+            "node:streams": 2.2,
+            "native, unattributed": 1.9,
+            "passport": 1.8,
+            "@simplewebauthn/server": 1.7,
+            "morgan": 1.6,
+            "app: routes/passkeys.js": 1.6,
+            "node:_http_server": 1.5,
+            "node:events": 1.5,
+            "express-rate-limit": 1.4,
+            "body-parser": 1.3,
+            "pg-protocol": 1.1,
+            "node:buffer": 1,
+            "asn1js": 0.9,
+            "node:net": 0.8,
+            "node:_http_common": 0.7,
+            "node:_http_incoming": 0.7,
+            "on-finished": 0.6,
+            "raw-body": 0.6,
+            "node:stream_base_commons": 0.6,
+            "on-headers": 0.5,
+            "parseurl": 0.5,
+            "content-type": 0.5,
+            "@hexagon/base64": 0.4,
+            "node:process": 0.4,
+            "ee-first": 0.4,
+            "connect-pg-simple": 0.4,
+            "node:util": 0.3,
+            "app: app.js": 0.3,
+            "cookie": 0.3,
+            "@levischuck/tiny-cbor": 0.3,
+            "forwarded": 0.3,
+            "node:timers": 0.3
+          },
+          "top_functions": {
+            "(garbage collector)": 23.2,
+            "writev": 10.6,
+            "(anonymous) node:internal/crypto/util:461": 6.2,
+            "ecImportKey node:internal/crypto/ec:147": 2.1,
+            "(program)": 1.9,
+            "writeUtf8String": 1.8,
+            "initialize passport/lib/middleware/initialize.js:51": 1.3,
+            "_pulseQueue pg-pool/index.js:127": 1.2,
+            "runMicrotasks": 1,
+            "logger morgan/index.js:103": 0.9,
+            "randomFillSync node:internal/crypto/random:127": 0.9,
+            "(anonymous) express-rate-limit/dist/index.cjs:929": 0.9,
+            "consoleCall": 0.8,
+            "session express-session/index.js:185": 0.8,
+            "addFields pg/lib/result.js:82": 0.6,
+            "_addListener node:events:547": 0.6,
+            "write_ node:_http_outgoing:945": 0.5,
+            "prepareObject pg/lib/utils.js:72": 0.5,
+            "next express/lib/router/index.js:177": 0.5,
+            "Hmac node:internal/crypto/hash:161": 0.5
+          },
+          "inclusive": {
+            "verifyAuthenticationResponse": 3.3,
+            "generateAuthenticationOptions": 0.2,
+            "session": 5.3,
+            "logger": 5.4,
+            "audit": 2,
+            "jsonParser": 2.8
+          }
+        }
+      ],
+      "steps": [
+        {
+          "rate": 600,
+          "pass": false,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 600,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 18000,
+          "legit": 17100,
+          "attacks": 900,
+          "signins_ok": 13288,
+          "signins_per_s": 442.9,
+          "p50_ms": 5358.7,
+          "p95_ms": 6752.6,
+          "p99_ms": 6860.9,
+          "max_ms": 7242.3,
+          "errors": 4027,
+          "error_rate": 0.2237222222222222,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "legit verify 502": 260,
+            "legit options network:ECONNRESET": 97,
+            "legit options network:UND_ERR_SOCKET": 1777,
+            "legit verify network:UND_ERR_SOCKET": 294,
+            "legit verify network:ECONNRESET": 53,
+            "legit options 502": 926,
+            "attack options 500": 18,
+            "attack options 502": 51,
+            "legit options 500": 356,
+            "legit verify 500": 49,
+            "attack verify 401": 685,
+            "attack verify network:UND_ERR_SOCKET": 14,
+            "attack verify 500": 4,
+            "attack options network:UND_ERR_SOCKET": 103,
+            "attack verify 502": 14,
+            "attack options network:ECONNRESET": 7,
+            "attack verify network:ECONNRESET": 4
+          },
+          "send_lag_p50_ms": 0.1,
+          "send_lag_p99_ms": 8.5,
+          "send_lag_max_ms": 52.3,
+          "cpu": {
+            "loadgen": {
+              "mean": 62,
+              "max": 120,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 18,
+              "max": 27,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 94,
+              "max": 107,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 49,
+              "max": 60,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 2,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "throttling": {
+            "app-1": {
+              "periods": 389,
+              "throttled": 364,
+              "throttled_ms": 36882
+            },
+            "nginx-1": {
+              "periods": 372,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "postgres-1": {
+              "periods": 376,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "rawg-mock-1": {
+              "periods": 4,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "redis-1": {
+              "periods": 169,
+              "throttled": 0,
+              "throttled_ms": 0
+            }
+          },
+          "wall_s": 38
+        }
+      ]
+    },
+    {
+      "run": 3,
+      "max_passing_rate": null,
+      "requests": {
+        "app-1": 19130
+      },
+      "client_ips": {
+        "distinct": 19130,
+        "not_simulated": [],
+        "sample": [
+          "10.0.0.2",
+          "10.0.0.5",
+          "10.1.0.9"
+        ]
+      },
+      "profiles": [
+        {
+          "file": "/private/tmp/claude-502/s/774439828002/scratchpad/prof-e2/run-3/metaplay-scale-app-1/CPU.20261211.034742.1.0.001.cpuprofile",
+          "duration_s": 40.2,
+          "samples": 14559,
+          "busy_share_of_samples": 87.8,
+          "groups": {
+            "V8 garbage collector": 26.4,
+            "V8 builtins": 16.4,
+            "node:crypto": 11.2,
+            "express": 4.6,
+            "express-session": 4,
+            "pg": 2.7,
+            "node:_http_outgoing": 2.2,
+            "pg-pool": 2.2,
+            "native, unattributed": 2,
+            "node:streams": 2,
+            "passport": 1.9,
+            "app: routes/passkeys.js": 1.6,
+            "morgan": 1.6,
+            "node:_http_server": 1.6,
+            "express-rate-limit": 1.4,
+            "node:events": 1.4,
+            "@simplewebauthn/server": 1.4,
+            "pg-protocol": 1.2,
+            "body-parser": 1.2,
+            "node:buffer": 0.9,
+            "asn1js": 0.8,
+            "node:net": 0.8,
+            "node:stream_base_commons": 0.7,
+            "on-finished": 0.6,
+            "node:_http_incoming": 0.6,
+            "node:_http_common": 0.5,
+            "node:process": 0.5,
+            "content-type": 0.5,
+            "node:util": 0.5,
+            "parseurl": 0.4,
+            "raw-body": 0.4,
+            "app: app.js": 0.4,
+            "on-headers": 0.4,
+            "node:timers": 0.4,
+            "ee-first": 0.4,
+            "connect-pg-simple": 0.4,
+            "@hexagon/base64": 0.3,
+            "@levischuck/tiny-cbor": 0.3,
+            "node:bootstrap": 0.3,
+            "cookie": 0.3
+          },
+          "top_functions": {
+            "(garbage collector)": 26.4,
+            "writev": 10.9,
+            "(anonymous) node:internal/crypto/util:461": 5.2,
+            "ecImportKey node:internal/crypto/ec:147": 2.3,
+            "(program)": 2,
+            "writeUtf8String": 1.7,
+            "initialize passport/lib/middleware/initialize.js:51": 1.4,
+            "_pulseQueue pg-pool/index.js:127": 1.2,
+            "logger morgan/index.js:103": 0.9,
+            "session express-session/index.js:185": 0.8,
+            "(anonymous) express-rate-limit/dist/index.cjs:929": 0.8,
+            "runMicrotasks": 0.8,
+            "randomFillSync node:internal/crypto/random:127": 0.8,
+            "prepareObject pg/lib/utils.js:72": 0.7,
+            "next express/lib/router/index.js:177": 0.6,
+            "addFields pg/lib/result.js:82": 0.6,
+            "consoleCall": 0.6,
+            "writeHead node:_http_server:353": 0.6,
+            "Hmac node:internal/crypto/hash:161": 0.5,
+            "_addListener node:events:547": 0.5
+          },
+          "inclusive": {
+            "verifyAuthenticationResponse": 2.8,
+            "generateAuthenticationOptions": 0.1,
+            "session": 4.7,
+            "logger": 4.3,
+            "audit": 1.8,
+            "jsonParser": 1.9
+          }
+        }
+      ],
+      "steps": [
+        {
+          "rate": 600,
+          "pass": false,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 600,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 18000,
+          "legit": 17100,
+          "attacks": 900,
+          "signins_ok": 15327,
+          "signins_per_s": 510.9,
+          "p50_ms": 4880.7,
+          "p95_ms": 6177.6,
+          "p99_ms": 6330.7,
+          "max_ms": 6396,
+          "errors": 1870,
+          "error_rate": 0.10388888888888889,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 803,
+            "legit options network:UND_ERR_SOCKET": 787,
+            "legit options 502": 423,
+            "legit verify 502": 125,
+            "legit options network:ECONNRESET": 39,
+            "legit verify network:UND_ERR_SOCKET": 188,
+            "legit verify network:ECONNRESET": 29,
+            "attack options 502": 19,
+            "legit verify 500": 26,
+            "legit options 500": 156,
+            "attack verify network:UND_ERR_SOCKET": 16,
+            "attack options network:UND_ERR_SOCKET": 38,
+            "attack options 500": 11,
+            "attack options network:ECONNRESET": 3,
+            "attack verify 502": 7,
+            "attack verify 500": 3
+          },
+          "send_lag_p50_ms": 0.1,
+          "send_lag_p99_ms": 3.8,
+          "send_lag_max_ms": 83.9,
+          "cpu": {
+            "loadgen": {
+              "mean": 52,
+              "max": 83,
+              "n": 13
+            },
+            "nginx": {
+              "mean": 17,
+              "max": 20,
+              "n": 14
+            },
+            "app-1": {
+              "mean": 98,
+              "max": 106,
+              "n": 14
+            },
+            "postgres": {
+              "mean": 48,
+              "max": 59,
+              "n": 14
+            },
+            "redis": {
+              "mean": 0,
+              "max": 0,
+              "n": 14
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 14
+            }
+          },
+          "throttling": {
+            "app-1": {
+              "periods": 387,
+              "throttled": 372,
+              "throttled_ms": 39722
+            },
+            "nginx-1": {
+              "periods": 380,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "postgres-1": {
+              "periods": 381,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "rawg-mock-1": {
+              "periods": 2,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "redis-1": {
+              "periods": 156,
+              "throttled": 0,
+              "throttled_ms": 0
+            }
+          },
+          "wall_s": 38
+        }
+      ]
+    }
+  ]
+}

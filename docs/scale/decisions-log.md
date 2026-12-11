@@ -477,3 +477,74 @@ the laptop's or the harness's, not the design's.
    says nothing about 8 real instances against a bigger database.
 4. Round robin stays even: requests per instance within 2% of the mean.
 5. 0 false accepts and 0 false rejects at every step.
+
+**E2 actual.** `node scripts/scale/run.js --name e2-profile --instances 1
+--rates 600 --runs 3 --duration 30 --warmup 5 --profile-dir <scratch>`,
+started 2026-12-11T03:46Z at commit 24bb682 (uncommitted: only
+`.gitignore`), the app under `node --cpu-prof` (1 ms sampling). Raw
+profiles: `docs/scale/results/profiles/e2-run-{1,2,3}.cpuprofile.gz`;
+summary: `node scripts/scale/profile-summary.js
+docs/scale/results/profiles/e2-run-{1,2,3}.cpuprofile.gz`, saved as
+`docs/scale/results/e2-profile-summary.json` (the summariser gained
+inclusive group shares and write attribution after the run; it reads the
+same raw files). Load results: `docs/scale/results/e2-profile.json`.
+
+**All three runs collapsed at 600/s under the profiler**: p50 4.9 to 5.4 s,
+10.4 to 27.2% errors, app CPU 94 to 98%. Without the profiler, 600/s passed
+in 2 of 3 E1b runs, so the profiler's own cost tipped it over. These
+profiles therefore show the instance in its overloaded state.
+
+Shares of busy CPU (84.6 to 87.8% of samples were busy), runs 1 / 2 / 3.
+Self time is time in the function itself. Inclusive means the group is
+anywhere on the stack, so inclusive shares overlap and miss work after an
+await (a lower bound).
+
+| Where the CPU goes | Self | Inclusive |
+|---|---|---|
+| V8 garbage collector | 25.2 / 23.2 / 26.4 | same |
+| express (routing, middleware chain) | 4.9 / 4.4 / 4.6 | 22.4 / 22.9 / 21.5 |
+| express-session (session read, touch, save; includes connect-pg-simple) | 4.2 / 4.2 / 4.0 | 21.0 / 20.6 / 19.6 |
+| pg, pg-pool, pg-protocol | 5.6 / 6.1 / 6.1 | 13.9 / 13.7 / 13.9 (pg) |
+| @simplewebauthn/server (signature check and options) | 1.6 / 1.7 / 1.4 | 12.6 / 15.0 / 13.2 |
+| node:crypto (WebCrypto jobs, key import, random bytes) | 10.6 / 12.8 / 11.2 | 11.1 / 13.4 / 11.9 |
+| morgan and audit logging | | 6.6 / 7.4 / 6.1 (`logger` + `audit`) |
+
+Native socket writes take 12.9 / 12.4 / 12.7% self time: to the Postgres
+socket 6.4 / 6.1 / 6.3% (one `writev` per query), HTTP responses 4.8 / 4.5
+/ 4.7%, logging to stdout 1.8 / 1.8 / 1.7%. In the crypto share, most of
+the time is WebCrypto's async job wrapper (`jobPromise`) around SHA-256
+digests and the verify, plus importing the public key on every sign-in
+(`ecImportKey`, 2.1 to 2.3%), not the elliptic-curve math.
+
+Prediction 5:
+
+- *No single package over 35%:* **held.** The largest npm package is
+  express at about 22% inclusive.
+- *Signature check under 15%:* **held only just:** 12.6 / 15.0 / 13.2%
+  inclusive for @simplewebauthn (run 2 is exactly at the line).
+- *The bottleneck is per-request framework work spread over many small
+  functions, not cryptography:* **held, with a gap.** I didn't predict the
+  biggest single item: **garbage collection, a quarter of the CPU.**
+
+**The bottleneck, named.** One instance's single CPU, spent on per-request
+plumbing. Each sign-in is two HTTP requests and eight database queries,
+and every one costs routing, session handling, protocol encoding,
+syscalls and allocations. The garbage those allocations leave costs a
+quarter of the CPU. No one function is worth optimising; making a sign-in
+cheaper means fewer queries and fewer round trips per sign-in, which is
+what E5 (sessions out of Postgres) tests.
+
+**Open question:** is GC a quarter of the CPU only because the instance was
+overloaded (a backlog keeps more objects alive), or always? E2b answers it.
+
+## 7. E2b, a profile below the knee: prediction
+
+Same as E2 at 450/s (`--rates 450`), below the knee even with the
+profiler's cost.
+
+1. All three runs pass the SLO.
+2. GC's share of busy CPU is **12 to 20%**, lower than in the overloaded
+   E2 profiles (23 to 26%), because no backlog keeps requests alive.
+3. Apart from GC, the order of the groups is the same as in E2: express
+   and express-session each about a fifth inclusive, then pg, then
+   @simplewebauthn at 11 to 16%.
