@@ -10,6 +10,8 @@
 //   (a) a self-signed certificate nobody trusts        -> refused
 //   (b) a trusted certificate for another host name    -> refused
 //   (c) the certificate from (a), trusted, right name  -> handshake completes
+// In every case the app must never listen on its own port, because its
+// startup check never succeeds (test/startup.check.js).
 // (c) is the control: it shows the test can see a successful handshake, so
 // (a) and (b) can't pass just because nothing worked.
 // Run: node test/db-tls.check.js
@@ -19,8 +21,8 @@ const os = require('os');
 const net = require('net');
 const tls = require('tls');
 const path = require('path');
-const { spawn, execFileSync } = require('child_process');
-const { serverEnv, root } = require('./helpers/server');
+const { execFileSync } = require('child_process');
+const { spawnApp, firstAccept, hasExited } = require('./helpers/server');
 
 const USER = 'tls_check_user';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'metaplay-tls-'));
@@ -54,25 +56,22 @@ async function fakeDatabase({ key, cert }) {
   return { seen, port: server.address().port, close: () => server.close() };
 }
 
-// Starts the app against the fake database and resolves when it exits.
-function runApp(port, extra = {}) {
-  const env = serverEnv({
-    port: 0,
+// Starts the app against the fake database and resolves when it exits,
+// trying to connect to the app's own port the whole time (it must never
+// listen: test/startup.check.js).
+async function runApp(port, extra = {}) {
+  const app = await spawnApp({
     // No PGSSLMODE: TLS on, as in production. "localhost" is a DNS name, so
     // pg sends it as SNI and Node checks it against the certificate, as for
     // Neon's host name.
     dbEnv: { PGHOST: 'localhost', PGPORT: String(port), PGUSER: USER, PGPASSWORD: 'tls-check-password', PGDATABASE: 'metaplay_test' },
-    extra
+    env: extra
   });
-  const child = spawn('node', ['bin/www'], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  let output = '';
-  child.stdout.on('data', (d) => { output += d; });
-  child.stderr.on('data', (d) => { output += d; });
-  const timer = setTimeout(() => child.kill('SIGKILL'), 15000);
-  return new Promise((resolve) => child.on('exit', (code) => {
-    clearTimeout(timer);
-    resolve({ code, output });
-  }));
+  const timer = setTimeout(() => app.child.kill('SIGKILL'), 15000);
+  const accepted = await firstAccept(app.port, () => hasExited(app.child), app.started);
+  const code = await app.exited;
+  clearTimeout(timer);
+  return { code, output: app.output, accepted };
 }
 
 async function attempt(cert, extra) {
@@ -98,6 +97,7 @@ async function attempt(cert, extra) {
     assert.strictEqual(last.code, 1);
     assert.match(last.output, /\[db\] Connection test failed: DEPTH_ZERO_SELF_SIGNED_CERT\n/);
     assert.strictEqual(last.startup, '', 'nothing may be sent to a server whose certificate is untrusted');
+    assert.strictEqual(last.accepted, null, 'the app must never listen');
 
     step = '(b) a trusted certificate for another host name is refused';
     last = await attempt(wrongName, { NODE_EXTRA_CA_CERTS: wrongName.file });
@@ -105,11 +105,13 @@ async function attempt(cert, extra) {
     assert.strictEqual(last.code, 1);
     assert.match(last.output, /\[db\] Connection test failed: ERR_TLS_CERT_ALTNAME_INVALID\n/);
     assert.strictEqual(last.startup, '', 'nothing may be sent to a server with the wrong host name');
+    assert.strictEqual(last.accepted, null, 'the app must never listen');
 
     step = '(c) control: the same certificate as (a), trusted, completes the handshake';
     last = await attempt(good, { NODE_EXTRA_CA_CERTS: good.file });
     assert.ok(last.startup.includes(USER), 'the startup packet must arrive over the verified connection');
     assert.doesNotMatch(last.output, /CERT/, 'the app must not have failed on the certificate');
+    assert.strictEqual(last.accepted, null, 'the fake database never finishes the startup check, so the app must never listen');
 
     fs.rmSync(dir, { recursive: true });
     console.log('database TLS checks passed');

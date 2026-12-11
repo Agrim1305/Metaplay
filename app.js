@@ -29,10 +29,13 @@ console.log(`[app] trust proxy hops: ${config.trustProxyHops}`);
 // store and work while signed out.
 //
 // Liveness only: proves the web process is up without touching Postgres.
-// Monitored often (keeps the free Render instance warm). /healthz below
-// also checks the database and is monitored less often, because Neon's
-// free plan has 100 compute-hours a month and a 5-minute DB ping would
-// keep it awake around the clock and exhaust them.
+// Render's Health Check Path is /livez. bin/www listens only after the
+// startup database check passes, so an instance answering here also reached
+// the database when it started. Render probes every few seconds; /healthz
+// there would run a query each time and keep Neon awake around the clock
+// (decisions log, entry 8). /healthz below also checks the database and is
+// monitored less often, because Neon's free plan has 100 compute-hours a
+// month and a 5-minute DB ping would keep it awake and exhaust them.
 app.get('/livez', (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.status(200).json({ status: 'ok', uptime_s: Math.round(process.uptime()) });

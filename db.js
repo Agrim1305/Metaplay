@@ -32,7 +32,10 @@ const pool = new Pool({
   connectionTimeoutMillis: 10000
 });
 
-(async () => {
+// Startup check. bin/www starts listening only once this resolves, so an
+// instance that can't reach the database never accepts a connection; on
+// failure the process exits 1 without ever listening (test/startup.check.js).
+pool.ready = (async () => {
   try {
     const client = await pool.connect();
     const { rows } = await client.query('SELECT current_database() as db, current_user as "user"');
