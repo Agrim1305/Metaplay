@@ -131,9 +131,26 @@ function perInstance() {
   return { requests, client_ips: { distinct: ips.size, not_simulated: other.slice(0, 10), sample: [...ips].slice(0, 3) } };
 }
 
+// CPU throttling per container from its cgroup (cpu.stat): how many 100 ms
+// periods the container hit its CPU limit in, and for how long it was paused.
+function cgroupStats() {
+  const names = compose(['ps', '--format', '{{.Name}}']).split('\n').filter(Boolean);
+  return Object.fromEntries(names.map((n) => {
+    const r = spawnSync('docker', ['exec', n, 'cat', '/sys/fs/cgroup/cpu.stat'], { env, encoding: 'utf8' });
+    const stat = Object.fromEntries(r.stdout.trim().split('\n').map((l) => l.split(' ')).map(([k, v]) => [k, Number(v)]));
+    return [n.replace(/^metaplay-scale-/, ''), stat];
+  }));
+}
+const throttleDelta = (a, b) => Object.fromEntries(Object.keys(b).filter((k) => a[k]).map((k) => [k, {
+  periods: b[k].nr_periods - a[k].nr_periods,
+  throttled: b[k].nr_throttled - a[k].nr_throttled,
+  throttled_ms: Math.round((b[k].throttled_usec - a[k].throttled_usec) / 1000)
+}]));
+
 async function step(rate) {
   compose(['exec', '-T', 'postgres', 'psql', '-U', 'postgres', '-d', 'metaplay_scale', '-qc', 'TRUNCATE session, passkey_challenges']);
   const script = LOAD === 'read' ? 'scripts/load/read-load.js' : 'scripts/load/signin-load.js';
+  const cg0 = cgroupStats();
   const stats = statsSampler();
   const started = Date.now();
   const out = await composeAsync(['run', '--rm', '-T', 'loadgen', 'node', script, '--target', 'http://nginx:8080',
@@ -141,20 +158,22 @@ async function step(rate) {
     '--users', String(USERS), '--workers', String(WORKERS), ...LOAD_ARGS.split(' ').filter(Boolean)]);
   const ended = Date.now();
   const samples = await stats.stop();
+  const throttling = throttleDelta(cg0, cgroupStats());
   const line = out.split('\n').find((l) => l.startsWith('RESULT '));
   if (!line) throw new Error(`no RESULT from load generator:\n${out.slice(-2000)}`);
   const result = JSON.parse(line.slice(7));
   // Container start takes about a second; measure CPU over the last DURATION s.
   const cpu = cpuSummary(samples, ended - DURATION * 1000, ended);
   const pass = result.p99_ms !== null && result.p99_ms < SLO.p99_ms && result.error_rate < SLO.error_rate;
-  return { rate, pass, ...result, cpu, wall_s: Math.round((ended - started) / 1000) };
+  return { rate, pass, ...result, cpu, throttling, wall_s: Math.round((ended - started) / 1000) };
 }
 
 function printStep(s) {
   const apps = Object.entries(s.cpu).filter(([k]) => k.startsWith('app-')).map(([, v]) => v.mean);
   const c = (k) => (s.cpu[k] ? `${s.cpu[k].mean}%` : '-');
+  const thr = Object.entries(s.throttling).filter(([k]) => k.startsWith('app-')).map(([, v]) => `${v.throttled}/${v.throttled_ms}ms`);
   console.log(`  rate ${String(s.rate).padStart(5)}  ok/s ${String(s.signins_per_s ?? s.requests_per_s).padStart(7)}  p50 ${s.p50_ms}  p95 ${s.p95_ms}  p99 ${s.p99_ms}  err ${(s.error_rate * 100).toFixed(3)}%`
-    + `  FA ${s.false_accepts ?? '-'} FR ${s.false_rejects ?? '-'}  lag99 ${s.send_lag_p99_ms}  cpu app ${apps.join('/')}% pg ${c('postgres')} lg ${c('loadgen')} nginx ${c('nginx')} redis ${c('redis')}  ${s.pass ? 'PASS' : 'FAIL'}`);
+    + `  FA ${s.false_accepts ?? '-'} FR ${s.false_rejects ?? '-'}  lag99 ${s.send_lag_p99_ms}  cpu app ${apps.join('/')}% pg ${c('postgres')} lg ${c('loadgen')} nginx ${c('nginx')} redis ${c('redis')}  throttled app ${thr.join(' ')} pg ${s.throttling.postgres ? s.throttling.postgres.throttled : '-'}  ${s.pass ? 'PASS' : 'FAIL'}`);
 }
 
 (async () => {

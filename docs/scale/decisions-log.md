@@ -280,3 +280,85 @@ logging, Node HTTP and JSON).
    per-request framework work on one event loop (HTTP parsing, middleware,
    session cookie signing, pg protocol, JSON, logging), spread across many
    small functions, not cryptography.
+
+**E1 actual.** `node scripts/scale/run.js --name e1-baseline --instances 1
+--rates 50,100,125,150,175,200,225,250,300,350 --runs 3 --duration 30
+--warmup 5`, started 2026-12-11T03:11Z at commit aaa5508 (uncommitted: only
+`.gitignore`), image node:22-slim, Docker 29.1.3 (VM 10 CPUs, 8 GB), host
+Apple M4, macOS 27.0, host Node v24.14.0. Results:
+`docs/scale/results/e1-baseline.json`. During the runs I edited source files
+(the image was already built, so the containers didn't see them) and ran
+`node test/guards.check.js` once on the host, a burst of about 2 s that may
+have landed in one step of run 1 or 2.
+
+All three runs passed every step: **max passing rate 350/s, the top of the
+ladder, so one instance's limit was not found.** Per run: 54,856 legitimate
+sign-ins, all 200; 2,888 attacks (tampered, phishing, replayed), all 401; 0
+errors. 67,372 verify requests per run, all on the one instance; the audit
+lines held 12,250 distinct client addresses per run, all simulated.
+
+| Run | p99 (ms) at 50 / 100 / 125 / 150 / 175 / 200 / 225 / 250 / 300 / 350 per s |
+|---|---|
+| 1 | 19.5 / 13.7 / 15.2 / 12.6 / 113 / 10.7 / 17.3 / 36.1 / 8.6 / 22.7 |
+| 2 | 18.4 / 10.5 / 73.5 / 60.6 / 9.9 / 11.7 / 265.9 / 9.3 / 178.2 / 112.9 |
+| 3 | 17.9 / 108.1 / 12.6 / 91.4 / 201.6 / 9.4 / 9.4 / 239.2 / 96.5 / 198.5 |
+
+At 350/s (runs 1, 2, 3): p50 2.8 / 2.7 / 2.9 ms, p95 5.4 / 5.6 / 8.3 ms, max
+210.6 / 233.3 / 368 ms; app CPU mean 39 / 40 / 42% (max 46 / 67 / 63%),
+Postgres 18 / 18 / 19%, load generator 30 / 28 / 30%, nginx 7%, send-lag p99
+1.9 / 2.0 / 2.4 ms. Two single sign-ins took over 500 ms: 563.2 ms (run 2,
+225/s) and 526.8 ms (run 3, 250/s).
+
+Predictions:
+
+1. *140 to 200/s:* **wrong**, by at least 1.75×. My estimate came from the
+   smoke run, where 2 instances at 10 sign-ins/s each used 6% CPU; I took
+   that as 0.6% per sign-in/s, about 6 ms of CPU per sign-in. Most of that 6%
+   was fixed idle overhead. E1's slope from 50/s (16%) to 350/s (39 to 42%) is
+   about 0.08% per sign-in/s: **about 0.8 ms of CPU per sign-in**, both
+   requests included.
+2. *CPU at 90% or more at the highest passing step:* **wrong** for the same
+   reason (39 to 42%). The parts about Postgres (under 60%), the load
+   generator (under 100%) and send lag (under 10 ms) held: neither was close
+   to a limit.
+3. *p99 jumps more than 10× past saturation:* **not tested**, saturation was
+   not reached. Carried to E1b.
+4. *0 false accepts, 0 false rejects:* **held**, 8,664 attacks and 164,568
+   legitimate sign-ins over the three runs.
+
+**Surprises.**
+
+- *p99 is noisy and doesn't follow load:* 8.6 to 265.9 ms with no trend,
+  while p95 stays at 15.9 ms or under. The steps with high p99 are the ones
+  where the app's CPU *max* sample jumps (62 to 82%) while the mean doesn't.
+  Hypothesis, to test in E1b: CFS throttling. The container's limit is
+  100 ms of CPU per 100 ms period. Node's GC and libuv threads run alongside
+  the main thread, so a burst can use up a period's quota early, and then the
+  whole container waits for the next period: a stall of up to about 100 ms,
+  more if it repeats. `run.js` now records each container's cgroup throttle
+  counters (`nr_throttled`, `throttled_usec`) per step.
+- *p50 falls as load rises:* 10.4 to 10.5 ms at 50/s, 2.7 to 2.9 ms at
+  350/s, in all three runs. Likely the CPUs idling or clocking down between
+  requests at low rates (each request then pays a wake-up), but that is not
+  verified. It means low-rate latency on this laptop overstates per-request
+  cost.
+
+## 5. E1b, the baseline continued: prediction
+
+Same as E1 with `--rates 400,500,600,700,800,900,1000,1100,1200,1400`
+(stops after 2 failing steps in a row), 3 runs, now with cgroup throttle
+counters per step.
+
+1. Max passing rate **700 to 1,000/s** in every run, within 15% across
+   runs. Extrapolating E1 (CPU ≈ 12% + 0.08% per sign-in/s) puts 100% of
+   one CPU at about 1,100/s; queueing and throttling should break the p99
+   SLO before that.
+2. At the first failing step: app CPU mean at least 85%; Postgres at most
+   70% (of 200%); load generator at most 120% (of 200%) with send-lag p99
+   under 10 ms; nginx under 50%. So the limit is the instance's one CPU,
+   and neither the generator nor Postgres.
+3. From E1: past saturation p99 rises above 500 ms within one step.
+4. Throttling: the app container is throttled in every step (more than 0
+   throttled periods), and in each run the steps with p99 over 100 ms have
+   more throttled time than that run's median step.
+5. 0 false accepts and 0 false rejects at every step, failing ones included.
