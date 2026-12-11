@@ -231,3 +231,32 @@ substring of stderr, so it could not tell "refused for the right reason" from
 - Reproduced CI locally: with `.env` moved aside, the old commit fails with
   the same `passport-oauth2` crash; the new code passes `npm test` (exit 0) and
   the e2e test (exit 0).
+
+## 6. Client IP: trust proxy hop count measured in production (2026-12-11)
+
+**Problem.** With `trust proxy 1`, production audit lines recorded Render proxy
+addresses (`10.24.162.131` at 10:05, `10.27.69.11` at 10:24 ACDT) instead of
+the user. The rate limit was keyed on a proxy, so it was shared between users
+and changed between requests.
+
+**Measurement, not a guess.** A temporary admin-only `/debug/client-ip` route
+behind `DEBUG_CLIENT_IP=1` (commit 3a72ade) showed the chain. From a home
+network, public IP `210.5.32.x`:
+
+- with 1 hop: `X-Forwarded-For` was `210.5.32.x, 104.22.66.73, 10.27.69.11`,
+  the connection came from `::1`, and `req.ip` was `10.27.69.11`;
+- `TRUST_PROXY_HOPS=3` set on Render; at 10:29 the chain was
+  `210.5.32.x, 104.22.66.4, 10.24.162.131` (different Cloudflare and Render
+  nodes, client still 3 hops back) and `req.ip` was `210.5.32.x`;
+- a `signin_success` audit line at 10:29:39 recorded `210.5.32.x`;
+- `DEBUG_CLIENT_IP` removed from Render; the route returned 404 at 10:31.
+
+**Decision.** Keep `TRUST_PROXY_HOPS` as configuration, set to 3 on Render,
+default 1 in code. Remove the diagnostic route and its flag. Use the hop count
+rather than `True-Client-IP`, although that header was present and correct: a
+client can send the header itself, and whether every path replaces it wasn't
+tested. With the hop count, a client's own entries sit to the left of what
+the proxies add and are skipped, which the local test proves. The reasoning is
+in the design doc, "Client IP behind Render's proxies".
+
+**Still to do.** Repeat the check from a second network (phone hotspot).

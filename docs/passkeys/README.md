@@ -95,7 +95,7 @@ sequenceDiagram
 | Session fixation | Session ID regenerated on sign-in; old ID is dead | session fixation test |
 | Probing which credential IDs exist | Every verification failure returns the same 401 and message | unknown-credential test |
 | Flooding sign-in to fill Neon with rows | Per-IP rate limit on both public routes | rate limit tests |
-| Spoofing `X-Forwarded-For` to dodge the limit | Only the proxy-added address is trusted (`trust proxy 1`) | rate limit key test (locally; see below) |
+| Spoofing `X-Forwarded-For` to dodge the limit | Only addresses added by the 3 measured proxies are trusted (`TRUST_PROXY_HOPS=3`) | client-IP test; verified in production (see below) |
 | Secrets leaking into logs | Audit log holds hashes and codes, never secrets | audit log test |
 | Database leak | Only public keys are stored | none: follows from the schema |
 | Tests wiping production | Guards refuse Neon hosts and `NODE_ENV=production`; `db.js` refuses to run Neon without SSL | `test/guards.check.js` |
@@ -157,21 +157,70 @@ more instances each would count separately, so an attacker would get N times
 the limit; that would need a shared store (Redis, or a Postgres table).
 Restarting or deploying the instance resets the counters.
 
-**`trust proxy 1` is unverified in production [Not verified].** The limiter
-and the audit log use `req.ip`. With `trust proxy 1` that is the last address
-in `X-Forwarded-For`, which is correct only if exactly one proxy sits in front
-of the app. Locally the test proves a spoofed left-hand entry is ignored. I
-have not confirmed Render's hop count. If there are more hops, every user
-would share the proxy's IP, and one busy minute could rate-limit everyone.
-**To verify after deploy:**
+**Client IP behind Render's proxies [Verified 11 Dec 2026].** The rate
+limiter and the audit log key on `req.ip`. Express takes it from
+`X-Forwarded-For`, skipping a configured number of proxy hops counted from the
+right, where the connection to the app itself is hop 1. That number is the
+`TRUST_PROXY_HOPS` setting (default 1, validated at startup); production sets
+it to **3**.
 
-1. Look up your public IP (for example `curl https://ifconfig.me`).
-2. Sign in on the live site with a passkey.
-3. In Render's logs, find the `"passkey_audit"` `signin_success` line and
-   compare its `ip` with yours.
+What happened. The app shipped with `trust proxy 1`. In production the audit
+log showed Render proxy addresses, not the user: `10.24.162.131` at 10:05 and
+`10.27.69.11` at 10:24 for the same user. So the rate-limit key was a proxy,
+shared by everyone who came through it, and it changed between requests.
 
-They should match. If the line shows a proxy's address instead,
-`trust proxy` needs a different value.
+How the hop count was measured, not guessed. A temporary admin-only route
+(`/debug/client-ip`, behind a `DEBUG_CLIENT_IP` flag, removed in the commit
+that added this section) showed how a request reached the app. Measured on
+11 Dec 2026 (ACDT) from a home network with no VPN, public IP `210.5.32.x`
+according to api.ipify.org:
+
+| | Hops | `X-Forwarded-For` (left = farthest) | `req.ip` |
+|---|---|---|---|
+| Before, 10:26 | 1 | `210.5.32.x`, `104.22.66.73`, `10.27.69.11` | `10.27.69.11` |
+| After, 10:29 | 3 | `210.5.32.x`, `104.22.66.4`, `10.24.162.131` | `210.5.32.x` |
+
+- The app's own connection came from `::1`: the nearest proxy runs on the
+  same machine. That is hop 1; `10.x` (Render's network) is hop 2, `104.22.x`
+  (Cloudflare) is hop 3, and the client is the next entry.
+- The two requests went through different Cloudflare and Render nodes, and the
+  client was still 3 hops back, so the count held across nodes.
+- After setting 3, a passkey `signin_success` audit line at 10:29:39 recorded
+  ip `210.5.32.x`.
+- `DEBUG_CLIENT_IP` was then removed from Render; `/debug/client-ip` returned
+  404 at 10:31.
+- `True-Client-IP` and `CF-Connecting-IP` were present and equal to the
+  public IP; `X-Real-IP` was absent.
+- **Not yet done:** repeating the measurement from a second network (a phone
+  hotspot).
+
+`test/client-ip.check.js` replays this chain locally: with 3 hops the client
+IP is recorded, and a left-most value the client sends itself is ignored; with
+1 hop the proxy is recorded and one client's traffic rate-limits another; with
+4 hops the client's own made-up value is used.
+
+**Why count hops instead of trusting `True-Client-IP`.** Cloudflare's header
+held the right address, and reading it would have been one line. I chose the
+hop count because:
+
+- A client can send `True-Client-IP` itself. The header is only trustworthy if
+  every path to the app replaces it, and nothing in the app can check that. I
+  didn't test whether a client-sent value survives Cloudflare and Render, so
+  trusting it would be another guess.
+- In `X-Forwarded-For`, each proxy appends to the right, so anything the
+  client sends ends up to the left of the entries our proxies add, and the hop
+  count skips past them. This is Express's built-in mechanism, and the test
+  above shows a spoofed entry being ignored.
+- When the hop count is wrong by being too low, it fails towards a proxy
+  address: users share a rate-limit key, which shows up in the audit log as
+  `10.x` addresses. If `True-Client-IP` stops being replaced, the IP becomes
+  whatever the attacker wants, with nothing in the logs to show it.
+
+The hop count is not risk-free. It is correct only while Render's chain stays
+at 3 proxies. If Render removed one, the client could choose its own IP again
+(the 4-hop case in the test). So after infrastructure changes, or if audit
+lines start showing `10.x` or `104.22.x` addresses, compare an audit line with
+your public IP again.
 
 **Audit log to stdout, not a database table [Implemented].** Each event
 (register, sign-in, delete) writes one JSON line with:
@@ -250,6 +299,8 @@ Caveats:
 - **Device and risk signals [Not implemented].** The app doesn't yet score
   new-device sign-ins, impossible travel or IP reputation; the audit log has
   the raw fields to start with.
+- **Client IP from a second network [Not verified].** The 3-hop count was
+  measured from one home network. Repeat the check from a phone hotspot.
 - **Shared rate-limit store [Not implemented].** Needed before running more
   than one instance (see above).
 - **Log retention and integrity [Not implemented].** Ship audit lines to a
