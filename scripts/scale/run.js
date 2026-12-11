@@ -33,6 +33,9 @@ const WORKERS = arg('workers', 2);
 const STOP_AFTER = arg('stop-after', 2);
 const LOAD = arg('load', 'signin');
 const LOAD_ARGS = arg('load-args', '');
+// E2: run the app under `node --cpu-prof`; after each run the app is stopped
+// gracefully (so Node writes the profile) and the profile is copied here.
+const PROFILE_DIR = arg('profile-dir', '');
 const ENV = Object.fromEntries(argv.flatMap((a, i) => (a === '--env' ? [argv[i + 1].split(/=(.*)/s).slice(0, 2)] : [])));
 if (!NAME) throw new Error('--name is required');
 
@@ -44,7 +47,8 @@ const env = {
   PATH: process.env.PATH,
   HOME: process.env.HOME,
   ...(process.env.DOCKER_HOST ? { DOCKER_HOST: process.env.DOCKER_HOST } : {}),
-  ...ENV
+  ...ENV,
+  ...(PROFILE_DIR ? { APP_NODE_OPTIONS: '--cpu-prof --cpu-prof-dir=/tmp/prof' } : {})
 };
 const compose = (args, opts = {}) => {
   const r = spawnSync('docker', ['compose', '-f', FILE, '--env-file', path.join(root, 'scripts/scale/compose.env'), ...args],
@@ -202,10 +206,26 @@ function printStep(s) {
       if (fails >= STOP_AFTER) break;
     }
     const passed = steps.filter((s) => s.pass);
+    const instances = perInstance();
+    let profiles;
+    if (PROFILE_DIR) {
+      const names = compose(['ps', '--format', '{{.Name}}', 'app']).split('\n').filter(Boolean);
+      compose(['stop', '-t', '20', 'app']);
+      const { summarise } = require('./profile-summary');
+      profiles = names.map((n) => {
+        const dir = path.join(PROFILE_DIR, `run-${r}`, n);
+        fs.mkdirSync(dir, { recursive: true });
+        spawnSync('docker', ['cp', `${n}:/tmp/prof/.`, dir], { env });
+        const files = fs.readdirSync(dir).filter((f) => f.endsWith('.cpuprofile'));
+        if (files.length !== 1) throw new Error(`expected one profile from ${n}, found ${files.length}`);
+        return summarise(path.join(dir, files[0]));
+      });
+    }
     runs.push({
       run: r,
       max_passing_rate: passed.length ? Math.max(...passed.map((s) => s.rate)) : null,
-      ...perInstance(),
+      ...instances,
+      ...(profiles ? { profiles } : {}),
       steps
     });
     const last = runs[runs.length - 1];
