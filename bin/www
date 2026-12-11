@@ -29,7 +29,7 @@ var server = http.createServer(app);
  * entry 8).
  */
 
-require('../db').ready.then(function () { server.listen(port); });
+Promise.all([require('../db').ready, require('../utils/redis').ready]).then(function () { server.listen(port); });
 server.on('error', onError);
 server.on('listening', onListening);
 
@@ -61,6 +61,8 @@ function shutdown(signal) {
       var store = app.get('sessionStore');
       if (store && typeof store.close === 'function') await store.close();
       await require('../db').end();
+      var redis = require('../utils/redis').client;
+      if (redis) await redis.close();
       console.log('[shutdown] clean exit');
       process.exit(err ? 1 : 0);
     } catch (closeErr) {

@@ -79,6 +79,24 @@ app.get('/healthz', async (req, res) => {
 logger.token('url', (req) => (req.originalUrl || req.url)
   .replace(/^(\/auth\/passkey\/)(?!(?:register|login)\/)[^?]+/i, '$1[redacted]'));
 app.use(logger('dev'));
+
+// Admission control, opt-in (ADMISSION_MAX_INFLIGHT, default 0 = off). Past
+// that many requests in progress, answer 503 with Retry-After at once instead
+// of queueing work that would finish too late to be useful. It sits after
+// /livez and /healthz, so health checks are never refused, and before the
+// session, so a refused request costs no database query.
+if (config.admissionMaxInflight > 0) {
+  let inflight = 0;
+  app.use((req, res, next) => {
+    if (inflight >= config.admissionMaxInflight) {
+      res.set('Retry-After', '1');
+      return res.status(503).json({ error: 'Server busy. Try again shortly.' });
+    }
+    inflight += 1;
+    res.once('close', () => { inflight -= 1; });
+    return next();
+  });
+}
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
@@ -156,13 +174,17 @@ app.use((req, res, next) => {
 // across deploys and free-tier restarts. Expired rows are pruned once a day
 // rather than the default 15 minutes: each prune is a query, and a query
 // every 15 minutes would keep Neon's free compute awake around the clock.
-const sessionStore = new PgSession({
-  pool,
-  tableName: 'session',
-  createTableIfMissing: true,
-  pruneSessionInterval: 60 * 60 * 24,
-  errorLog: (...args) => console.error('[session-store]', ...args)
-});
+// SESSION_STORE=redis (opt-in, docs/scale/README.md) keeps sessions in Redis
+// instead; Redis expires them itself, so there is nothing to prune.
+const sessionStore = config.sessionStore === 'redis'
+  ? new (require('./utils/redis-session-store').RedisSessionStore)({ client: require('./utils/redis').client })
+  : new PgSession({
+    pool,
+    tableName: 'session',
+    createTableIfMissing: true,
+    pruneSessionInterval: 60 * 60 * 24,
+    errorLog: (...args) => console.error('[session-store]', ...args)
+  });
 app.set('sessionStore', sessionStore);
 
 app.use(

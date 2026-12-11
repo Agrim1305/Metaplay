@@ -161,13 +161,23 @@ function reasonFor(err) {
 // row and a challenge in Postgres, so both sign-in routes are limited per
 // client IP. req.ip depends on TRUST_PROXY_HOPS in app.js, which must match
 // the number of proxies in front of the app, or every user shares one key
-// (too low) or clients can spoof theirs (too high). The store is in memory: fine
-// for one instance; several instances would each count separately and need
-// a shared store. PASSKEY_LOGIN_RATE_LIMIT raises the limit for the
-// benchmark only. Reasoning: docs/passkeys/decisions-log.md.
+// (too low) or clients can spoof theirs (too high). The default store is in
+// memory: fine for one instance, but each of several instances counts
+// separately, so N instances allow N times the limit (docs/scale, E4).
+// RATE_LIMIT_STORE=redis (opt-in) shares one count across instances.
+// PASSKEY_LOGIN_RATE_LIMIT raises the limit for the benchmark only.
+// Reasoning: docs/passkeys/decisions-log.md.
 const LOGIN_WINDOW_MS = 5 * 60 * 1000;
 const LOGIN_LIMIT = Number(process.env.PASSKEY_LOGIN_RATE_LIMIT) || 20;
-const loginLimiter = () => rateLimit({
+const { rateLimitStore } = require('../config');
+const sharedStore = (name) => {
+  if (rateLimitStore !== 'redis') return {};
+  const { RedisStore } = require('rate-limit-redis');
+  const { client } = require('../utils/redis');
+  return { store: new RedisStore({ prefix: `rl:${name}:`, sendCommand: (...args) => client.sendCommand(args) }) };
+};
+const loginLimiter = (name) => rateLimit({
+  ...sharedStore(name),
   windowMs: LOGIN_WINDOW_MS,
   limit: LOGIN_LIMIT,
   standardHeaders: 'draft-8',
@@ -177,8 +187,8 @@ const loginLimiter = () => rateLimit({
     res.status(options.statusCode).json({ error: 'Too many sign-in attempts. Try again later.' });
   }
 });
-const optionsLimiter = loginLimiter();
-const verifyLimiter = loginLimiter();
+const optionsLimiter = loginLimiter('options');
+const verifyLimiter = loginLimiter('verify');
 
 // ── Registration (signed in) ────────────────────────────────────────────
 
