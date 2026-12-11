@@ -11,6 +11,7 @@
 //   6. user 2 can't see or delete user 1's passkey
 //   7. user 1 removes it
 //   8. the removed passkey can no longer sign in
+//   9. the server output never contains the raw credential ID
 // Screenshots go to docs/passkeys/screenshots/.
 //
 // Run (from the repo root): npm run test:e2e
@@ -167,6 +168,10 @@ const PASSWORD = 'correct horse battery staple';
     await shot('08-removed-passkey-refused');
     const refused = server.audit().filter((a) => a.event === 'signin_failure');
     assert.strictEqual(refused[refused.length - 1].reason, 'unknown_credential');
+
+    step = '9. the request log redacts the credential ID';
+    assert.match(server.output, /DELETE \/auth\/passkey\/\[redacted\] \S*200/);
+    assert.ok(!server.output.includes(mine.id), 'raw credential ID in the server output');
 
     console.log('passkey e2e checks passed (screenshots in docs/passkeys/screenshots/)');
     await browser.close();

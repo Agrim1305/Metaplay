@@ -40,7 +40,12 @@ function newClient(ip) {
   clients.push(c);
   return c;
 }
-const newAuthenticator = (opts) => new SoftAuthenticator({ rpId: RP_ID, origin: ORIGIN, ...opts });
+const authenticators = []; // every one made, so the log check can look for each credential ID
+const newAuthenticator = (opts) => {
+  const auth = new SoftAuthenticator({ rpId: RP_ID, origin: ORIGIN, ...opts });
+  authenticators.push(auth);
+  return auth;
+};
 const sha16 = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
 
 async function waitAudit(mark, match) {
@@ -403,6 +408,47 @@ test('rate limit: keys on the client IP the proxy saw, not a spoofable one', asy
 
 // ── Logs ───────────────────────────────────────────────────────────────────
 
+// Request-log (morgan) lines written since output offset `mark` that match
+// `re`, without colour codes, once there are `n` (morgan writes after the
+// response is sent).
+async function requestLines(mark, re, n) {
+  const deadline = Date.now() + 3000;
+  for (;;) {
+    const lines = server.output.slice(mark).split('\n')
+      .map((l) => l.replace(/\x1b\[\d+m/g, '')) // eslint-disable-line no-control-regex
+      .filter((l) => re.test(l));
+    if (lines.length >= n || Date.now() > deadline) return lines;
+    await new Promise((r) => setTimeout(r, 20));
+  }
+}
+
+test('request log: DELETE /auth/passkey/:id never logs the credential ID', async () => {
+  const c = newClient();
+  await c.signUpAndSignIn('carol');
+  const [one, two] = [newAuthenticator(), newAuthenticator()];
+  for (const auth of [one, two]) assert.strictEqual((await c.registerPasskey(auth)).status, 200);
+
+  const mark = server.output.length;
+  assert.strictEqual((await c.del(`/auth/passkey/${one.id}`)).status, 200);
+  // Express routes match case-insensitively and ignore a trailing slash, so
+  // this deletes too and must be redacted as well.
+  assert.strictEqual((await c.del(`/AUTH/Passkey/${two.id}/`)).status, 200);
+  assert.strictEqual((await c.del(`/auth/passkey/${one.id}?again=1`)).status, 404);
+
+  const lines = await requestLines(mark, /^DELETE /, 3);
+  assert.deepStrictEqual(lines.map((l) => l.split(' ').slice(0, 3).join(' ')), [
+    'DELETE /auth/passkey/[redacted] 200',
+    'DELETE /AUTH/Passkey/[redacted] 200',
+    'DELETE /auth/passkey/[redacted]?again=1 404'
+  ]);
+  for (const auth of [one, two]) assert.ok(!server.output.includes(auth.id), 'raw credential ID in the server output');
+
+  // Paths that carry no ID are logged as before.
+  const others = await requestLines(0, /^POST \/auth\/passkey\/(register|login)\/(options|verify) \d/, 4);
+  assert.deepStrictEqual(new Set(others.map((l) => l.split(' ')[1])), new Set(['/auth/passkey/register/options',
+    '/auth/passkey/register/verify', '/auth/passkey/login/options', '/auth/passkey/login/verify']));
+});
+
 test('audit log: one well-formed line per event, and no secrets anywhere in the output', async () => {
   const lines = server.audit();
   assert.ok(lines.length > 50, `expected many audit lines, got ${lines.length}`);
@@ -444,9 +490,12 @@ test('audit log: one well-formed line per event, and no secrets anywhere in the 
   for (const [kind, value] of secrets) {
     assert.ok(!server.output.includes(value), `a ${kind} appears in the server output`);
   }
-  // Audit lines never carry a raw credential ID.
-  const auditText = lines.map((l) => JSON.stringify(l)).join('\n');
-  for (const { auth } of [fx.alice, fx.bob]) assert.ok(!auditText.includes(auth.id), 'raw credential ID in audit log');
+  // Nor any raw credential ID (a stable per-user identifier): not in audit
+  // lines, request-log lines or errors. Attack test 8 deletes alice's by URL.
+  assert.ok(authenticators.length >= 6, `expected many credential IDs to check, got ${authenticators.length}`);
+  for (const auth of authenticators) {
+    assert.ok(!server.output.includes(auth.id), 'a raw credential ID appears in the server output');
+  }
 });
 
 // ── Runner ─────────────────────────────────────────────────────────────────
