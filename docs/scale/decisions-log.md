@@ -431,3 +431,49 @@ Predictions:
   E7's admission control is for.
 - **Why the failures take about 5 s** (500s and 502s, not timeouts) is not
   yet known; E7 will capture the app and nginx error logs during overload.
+
+## 6. E3 scale-out: prediction
+
+**Question.** Does sign-in throughput grow with instances, and where does
+it stop growing: at something in the design (one database) or at
+something in this laptop (10 CPUs shared by everything, and the fixed
+limits I gave the load generator, Postgres and nginx)?
+
+**Method.** 1 instance is E1b. Then 2, 4 and 8 instances, 3 runs each,
+same limits (each instance 1 CPU, Postgres 2, load generator 2, nginx 1),
+rate ladders:
+
+- 2 instances: `--rates 800,1000,1100,1200,1300,1400,1600`
+- 4 instances: `--rates 1600,2000,2200,2400,2600,2800,3200`
+- 8 instances: `--rates 2400,2800,3200,3600,4000,4400,4800`
+
+**Stop rule (fixed before measuring).** After each level, look at its
+first failing step in each run. The sweep stops, and the next level is not
+run, if in 2 of 3 runs either the containers' mean CPU adds up to 900% or
+more (90% of the VM's 10 CPUs), or the load generator, Postgres or nginx is
+at 85% or more of its own limit. A limit reached that way is reported as
+the laptop's or the harness's, not the design's.
+
+**CPU budget from E1b** (per 1,000 sign-ins/s: each instance's share about
+125%, Postgres about 53%, load generator about 63%, nginx about 20%):
+
+| Instances | Rate if linear (600/s each) | Apps | Postgres (limit 200%) | Load gen (limit 200%) | nginx (limit 100%) | Total (VM 1,000%) |
+|---|---|---|---|---|---|---|
+| 4 | 2,400 | 300% | 127% | 151% | 48% | about 626% |
+| 8 | 4,800 | 600% | 254% | 302% | 96% | about 1,252% |
+
+**Prediction.**
+
+1. 2 instances: max passing **1,000 to 1,200/s** in every run (1.7 to 2.0×
+   one instance).
+2. 4 instances: max passing **1,800 to 2,400/s** (3.0 to 4.0×); at the
+   first failing step the app instances are the busiest (90% or more
+   each), not the fixed-limit containers, so the stop rule does not fire
+   and 8 instances run.
+3. 8 instances: max passing **2,400 to 3,600/s**, well short of 8×. At the
+   first failing step the stop rule fires: Postgres or the load generator
+   is at 85% or more of its limit, or the total is 900% or more. **This
+   limit is the laptop's (and the limits I chose), not the design's**: it
+   says nothing about 8 real instances against a bigger database.
+4. Round robin stays even: requests per instance within 2% of the mean.
+5. 0 false accepts and 0 false rejects at every step.
