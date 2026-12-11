@@ -741,3 +741,92 @@ CPU per sign-in = app mean CPU% × 10 / sign-ins per second (ms).
 If 2 holds, one instance's capacity on this laptop depends on what else is
 running, and E3's scale-out limit is at least partly the laptop's, not the
 design's.
+
+**E3 actual (clean re-run).** `/private/tmp/.../e3-chain.sh` ran, in order and
+with nothing else on the host, the two E3 commands from section 6 and the
+two E3b commands from section 10, from 04:01:32Z to 04:17:40Z at commit
+db903d9 (uncommitted: only `.gitignore`). Results:
+`docs/scale/results/e3-2-instances.json`, `e3-4-instances.json`,
+`e3b-alone.json`, `e3b-noise.json`; the first attempt is
+`e3-2-instances-attempt1.json`. Mean CPU is in % of one CPU (limits: each
+app 100, Postgres 200, load generator 200, nginx 100).
+
+| Level, run | Passing steps | First failing step | Apps | Postgres | Load gen (lag p99) | nginx | Max passing |
+|---|---|---|---|---|---|---|---|
+| 2, run 1 | 800 (p99 477.0), 1,000 (p99 445.5) | 1,100: p50 2,846.9, 26.3% errors | 88 / 76 | 89 | 95 (4.3 ms) | 30 | **1,000** |
+| 2, run 2 | none | 800: p99 554.3, 0 errors | 72 / 74 | 69 | 56 (1.6 ms) | 23 | **none** |
+| 2, run 3 | none | 800: p50 4,175.9, 23.2% errors | 94 / 69 | 85 | 103 (57.7 ms) | 28 | **none** |
+| 4, run 1 | none | 1,600: 604 ok/s, 60.2% errors | 80 / 78 / 81 / 82 | 176 | 178 (1,283 ms) | 46 | **none** |
+| 4, run 2 | none | 1,600: 775 ok/s, 49.0% errors | 75 / 83 / 68 / 84 | 175 | 162 (1,230 ms) | 42 | **none** |
+| 4, run 3 | none | 1,600: 419 ok/s, 72.5% errors | 73 / 73 / 73 / 71 | 179 | 185 (827 ms) | 42 | **none** |
+
+The first, contaminated attempt at 2 instances gave 1,000 / 800 / none,
+the same picture.
+
+1. *2 instances, 1,000 to 1,200/s in every run:* **wrong.** 1,000 in one
+   run; the other two failed at 800/s (400 per instance, below what one
+   instance carries alone).
+2. *4 instances, 1,800 to 2,400/s, apps busiest, stop rule silent:*
+   **wrong on every count.** Every run collapsed at 1,600/s, completing
+   fewer sign-ins (419 to 775/s) than one instance alone.
+3. *8 instances:* **not run.** The stop rule fired at 4: Postgres was at
+   175 to 179% of its 200% (over 85%) in 3 of 3 runs, and the load
+   generator at 162 to 185% with send-lag p99 of 0.8 to 1.3 s, so at 4
+   instances the generator could no longer keep its schedule and the
+   numbers partly measure it.
+4. *Round robin within 2%:* **held at 4 instances** (within 0.5% in every
+   run), **wrong at 2** (2.6%, 0.5% and 6.7%). Unverified guess: nginx's
+   default passive health check (`max_fails=1`, `fail_timeout=10s`) takes
+   an erroring instance out of rotation for 10 s.
+5. *0 false accepts and 0 false rejects:* **held**, every step.
+
+**E3b actual.** Same instance, same 300/s:
+
+| Run | Alone: app CPU, ms per ceremony, p50 / p99 | Next to 6 busy CPUs: app CPU, ms per ceremony, p50 / p99, errors |
+|---|---|---|
+| 1 | 41%, 1.37 ms, 3.8 / 108.0 ms | 86%, 2.87 ms, 56.5 / 2,788.1 ms, 0 |
+| 2 | 44%, 1.47 ms, 4.0 / 270.2 ms | 91%, 3.03 ms, 1,116.7 / 2,786.2 ms, 0 |
+| 3 | 40%, 1.33 ms, 3.4 / 369.2 ms | 96%, 3.20 ms, 9,241.2 / 13,888.3 ms, 40.0% |
+
+The busy container got 576 to 600% CPU (six `docker stats` samples).
+
+1. *Alone, 0.7 to 0.9 ms per sign-in:* **wrong**, 1.33 to 1.47 ms per
+   ceremony. **Correction to section 10:** its "0.8 ms in E1" was E1's
+   marginal slope, while the other figures there are averages. E1's
+   average at 300 to 350/s is 1.11 to 1.30 ms per ceremony, so on one
+   instance the average is flat at about 1.2 to 1.5 ms from 300 to 600/s;
+   it rises to 1.5 to 2.0 ms only once 2 or more instances run.
+2. *At least 25% more CPU per sign-in next to the busy container:*
+   **held, by far more:** 2.1 to 2.4 times as much. All three runs failed
+   the SLO at 300/s, half of what the instance carries alone, and run 3
+   collapsed.
+3. *Busy container not starved:* **held** (576 to 600%).
+
+The app and its load were identical; only the rest of the machine
+changed. The mechanism is either the macOS scheduler moving the VM's CPU
+threads onto the 6 efficiency cores, or the host time-slicing the VM's CPU
+threads (time a guest can't see, so it shows as CPU use). These runs can't
+tell which.
+
+**Answer: design or laptop?** **The scale-out limit in E3 is the
+laptop's.** Two instances already put about 4.5 to 5 CPUs of demand on a
+machine with 4 performance cores, and E3b shows that busy neighbours alone
+halve one instance's capacity. What E3 does not show is how the design
+scales; that needs separate machines. What carries over to the design:
+
+- **Per instance**: 500 to 600 sign-ins/s per CPU with a database next to
+  it (E1b), measured while the rest of the machine was mostly idle.
+- **Per sign-in on the shared database**: about 0.5 ms of Postgres CPU
+  (0.50 to 0.57 ms per ceremony at E1b's passing steps, 8 queries), 0.71
+  to 0.77 ms on the busier host of E3. A linear estimate, not a
+  measurement: one Postgres core would carry roughly 1,300 to 2,000
+  sign-ins/s.
+- **The load generator** costs about as much CPU per sign-in as Postgres
+  (0.55 to 0.87 ms), so on one machine the harness competes with what it
+  measures; that is why the 4-instance level is unusable.
+
+**What this changes for the rest of Stage B.** Anything over about 2
+instances at high load on this laptop measures the laptop. E4 (10
+requests/s) and E8's cache behaviour are unaffected; E5 compares the two
+session stores at a fixed, light rate across 4 instances (cost per sign-in
+and latency), not at maximum throughput.
