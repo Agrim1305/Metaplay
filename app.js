@@ -68,6 +68,13 @@ app.get('/healthz', async (req, res) => {
   }
 });
 
+// Request log. DELETE /auth/passkey/:id carries a raw credential ID, a stable
+// per-user identifier, so every path under /auth/passkey/ except the
+// register/ and login/ routes is logged as /auth/passkey/[redacted] (any case,
+// trailing slash or not, as Express routes them). Redefining morgan's own :url
+// token, not adding one to a single format, keeps it out of any format.
+logger.token('url', (req) => (req.originalUrl || req.url)
+  .replace(/^(\/auth\/passkey\/)(?!(?:register|login)\/)[^?]+/i, '$1[redacted]'));
 app.use(logger('dev'));
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));

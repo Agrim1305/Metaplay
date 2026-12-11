@@ -96,7 +96,8 @@ sequenceDiagram
 | Probing which credential IDs exist | Every verification failure returns the same 401 and message | unknown-credential test |
 | Flooding sign-in to fill Neon with rows | Per-IP rate limit on both public routes | rate limit tests |
 | Spoofing `X-Forwarded-For` to dodge the limit | Only addresses added by the 3 measured proxies are trusted (`TRUST_PROXY_HOPS=3`) | client-IP test; verified in production (see below) |
-| Secrets leaking into logs | Audit log holds hashes and codes, never secrets | audit log test |
+| Secrets leaking into logs | Audit log holds hashes and codes, never secrets; the request log prints `/auth/passkey/[redacted]` instead of a credential ID | audit log test, request-log test, e2e step 9 |
+| Someone intercepting the database connection and posing as Neon | TLS certificate must chain to Node's CA store and match `PGHOST` | `test/db-tls.check.js` |
 | Database leak | Only public keys are stored | none: follows from the schema |
 | Tests wiping production | Guards refuse Neon hosts and `NODE_ENV=production`; `db.js` refuses to run Neon without SSL | `test/guards.check.js` |
 
@@ -279,6 +280,34 @@ Caveats:
   detect the concurrency bug when run against the old code, but only some of
   the time; the deterministic proof is the attack test.
 
+## Fixed
+
+Both were known weaknesses; the reasoning, predictions and measurements are
+in the decisions log, entry 7.
+
+- **Database TLS without certificate checks [Fixed].** `db.js` connected to
+  Neon with `rejectUnauthorized: false`: encrypted, but any certificate was
+  accepted, so someone able to intercept the connection could pose as the
+  database and receive the password and every query. It now uses
+  `ssl: true`: the certificate must chain to Node's default CA store and
+  match `PGHOST`. Neon's certificate is publicly trusted, so no CA file is
+  needed. `test/db-tls.check.js` runs the app against a local TLS server: an
+  untrusted self-signed certificate and a trusted one for another host name
+  are both refused before the app sends anything, and the same certificate,
+  trusted, completes the handshake. On the old code the first two sent the
+  startup packet. A one-off run against a real Postgres 16 with a
+  self-signed certificate gave the same answers. `PGSSLMODE=disable` is
+  still for local and CI databases only, behind the same guard.
+- **Raw credential IDs in request logs [Fixed].** The `morgan` request log
+  printed the URL of `DELETE /auth/passkey/:id`, which contains the raw
+  credential ID (not a secret, but a stable per-user identifier). morgan's
+  `:url` token now logs every path under `/auth/passkey/` except the
+  `register/` and `login/` routes as `/auth/passkey/[redacted]`, in any case
+  and with or without a trailing slash, because Express routes all of those.
+  Redefining the token rather than one format keeps it out of any format.
+  The attack suite searches the server's whole output for every credential
+  ID it created, and the e2e test checks the one it deletes in the browser.
+
 ## Known limitations and what I'd do next at a payments company
 
 - **Step-up verification [Not implemented].** Re-check a passkey with UV
@@ -306,15 +335,6 @@ Caveats:
 - **Log retention and integrity [Not implemented].** Ship audit lines to a
   store with fixed retention and write-once storage, and alert on bursts of
   `counter_regression` or `origin_mismatch`.
-- **Raw credential IDs in request logs [Known].** The `morgan` request log
-  prints the URL of `DELETE /auth/passkey/:id`, which contains the raw
-  credential ID. The audit log doesn't. Credential IDs aren't secrets, but
-  they are stable per-user identifiers.
-- **Database TLS without certificate checks [Known, pre-existing].** `db.js`
-  connects to Neon with `rejectUnauthorized: false`: encrypted, but not
-  protected against an attacker who can intercept the connection. Fixing it
-  means supplying Neon's CA and changing production behaviour, so I've left
-  it for a separate change.
 - **Deleted passkeys stay on the device [Not implemented].** After removal,
   the browser still offers the passkey and the server refuses it (e2e step 8).
   The WebAuthn Signal API could tell the browser to hide it.

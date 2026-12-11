@@ -260,3 +260,118 @@ the proxies add and are skipped, which the local test proves. The reasoning is
 in the design doc, "Client IP behind Render's proxies".
 
 **Still to do.** Repeat the check from a second network (phone hotspot).
+
+## 7. Database TLS verification and credential IDs in the request log (2026-12-11)
+
+**Problem 1.** `db.js` connects to Neon with `ssl: { rejectUnauthorized:
+false }`. The connection is encrypted, but the app accepts any certificate, so
+anyone who can intercept the connection (a compromised network path, a
+hijacked DNS answer) can present their own certificate, read the database
+password and every query, and answer as if they were Neon.
+
+**Fix decided.** `ssl: true`: Node's default CA store plus a hostname check.
+Neon's certificate is publicly trusted, so no CA file is needed, and pg already
+sends the host name as SNI. `PGSSLMODE=disable` stays for local and CI only,
+behind the existing guard. A private CA, if ever needed, goes in Node's own
+`NODE_EXTRA_CA_CERTS`, not a new setting.
+
+**Problem 2.** morgan's request log prints the URL of
+`DELETE /auth/passkey/:id`, which contains the raw credential ID. The audit log
+already hashes it.
+
+**Fix decided.** Redefine morgan's `:url` token so any path under
+`/auth/passkey/` other than `register/` and `login/` is logged as
+`/auth/passkey/[redacted]`. Redacting at the token rather than in one log
+format means a later format change can't bring the ID back.
+
+**Test design.** `test/db-tls.check.js` starts the real app (`node bin/www`)
+against a local TLS server that answers Postgres's SSLRequest with a
+certificate made by `openssl` when the test runs, and records whether the app
+completed the handshake and sent its startup packet (which carries the user
+name). Cases: (a) a self-signed certificate nobody trusts; (b) a certificate
+the app trusts (via `NODE_EXTRA_CA_CERTS`) but for another host name; (c) the
+same certificate as (a), trusted and for the right name, as a control that the
+test can see a successful handshake. For the logs, the attack suite's
+whole-output secrets check also looks for every raw credential ID, a new case
+deletes a passkey (200, 404, trailing slash, upper-case path), and the e2e
+test checks the ID it deletes through the browser.
+
+**Predictions (written before running).**
+
+1. Today's `db.js` fails (a) and (b): with `rejectUnauthorized: false` Node
+   skips both the chain check and the host name check, so the handshake
+   completes and the startup packet reaches the impostor. (c) passes.
+2. With `ssl: true`: (a) is refused with `DEPTH_ZERO_SELF_SIGNED_CERT`, (b)
+   with `ERR_TLS_CERT_ALTNAME_INVALID`. In both the app logs
+   `[db] Connection test failed: <code>`, exits 1, and the TLS server receives
+   no startup packet. (c) completes the handshake and the server receives a
+   startup packet containing the test user name.
+3. One-off, not in CI: a real local Postgres 16 with `ssl=on` and a
+   self-signed certificate. Today's `db.js` connects and `/healthz` returns
+   `db: ok`; the new `db.js` exits 1 with `DEPTH_ZERO_SELF_SIGNED_CERT`; the
+   new `db.js` with that certificate in `NODE_EXTRA_CA_CERTS` connects and
+   `/healthz` returns `db: ok`.
+4. Today's code fails the extended secrets check, because attack test 8's 404
+   `DELETE` puts alice's credential ID in a morgan line; the new delete case
+   and the e2e check also fail.
+5. With the token: all of them pass, the morgan lines read
+   `DELETE /auth/passkey/[redacted] 200` (or 404), and every other request
+   line is unchanged (`POST /auth/passkey/login/verify` still logged in full).
+6. Neon, one read-only `SELECT 1` through the real `db.js` pool from my
+   machine (approved by the owner for this check only): the certificate
+   verifies (`authorized: true`) over TLS 1.3, and the query returns 1.
+
+### Actuals (predictions 1 to 5)
+
+Machine: Apple M4, macOS, Node v24.14.0, Postgres 16.11 (Homebrew). "Old"
+means `db.js`/`app.js` as at aaa760e (the predictions commit); "new" means
+09b5870 (TLS) and the commit after it (log redaction).
+
+| # | Prediction | Actual | Verdict |
+|---|---|---|---|
+| 1 | old `db.js` fails (a) and (b), passes (c) | 2 runs, identical: in (a) and (b) the startup packet with the user name reached the fake server, then the app logged `[db] Connection test failed: Connection terminated unexpectedly` (the fake server hangs up) and exited 1; (c) passed | as predicted |
+| 2 | new `db.js`: (a) `DEPTH_ZERO_SELF_SIGNED_CERT`, (b) `ERR_TLS_CERT_ALTNAME_INVALID`, no startup packet; (c) handshake completes | exactly that; `node test/db-tls.check.js` exit 0 in 3 of 3 runs | as predicted |
+| 3 | real Postgres with a self-signed cert: old connects, new refuses, new + `NODE_EXTRA_CA_CERTS` connects | 3 runs each. Old: started, `/healthz` 200 `db: ok`, server side `pg_stat_ssl` showed the app's connections on TLSv1.3. New: did not start, `DEPTH_ZERO_SELF_SIGNED_CERT`. New + CA: started, `/healthz` 200 `db: ok`, TLSv1.3 | as predicted |
+| 4 | today's code fails the extended secrets check, the new delete case and e2e | new case failed (morgan printed `DELETE /auth/passkey/<raw ID> 200`); e2e failed at step 9; the secrets check, isolated by running a copy of the suite without the new case, failed with "a raw credential ID appears in the server output" | as predicted |
+| 5 | with the token everything passes; lines read `[redacted]`; other lines unchanged | attack suite 25 / 25 in 3 of 3 runs; e2e exit 0 in 3 of 3 runs; the new case asserts the exact lines `DELETE /auth/passkey/[redacted] 200`, `DELETE /AUTH/Passkey/[redacted] 200`, `DELETE /auth/passkey/[redacted]?again=1 404` and that all four register/login paths are still logged in full | as predicted |
+
+Commands: `node test/db-tls.check.js`; `node test/passkeys.attacks.check.js`;
+`PW_CHANNEL=chrome npm run test:e2e` (Playwright's own Chromium isn't
+installed on this machine; CI uses it). For 1 and 4 the runs used throwaway
+copies of the tests that report every assertion, or skip the new case,
+instead of stopping at the first failure. For 3: a temporary cluster
+(`initdb -A trust`, `pg_ctl ... -c ssl=on -c ssl_cert_file=... -c
+ssl_key_file=...` on port 55432, started with `LC_ALL=C` because macOS
+refused the default locale) and the app started through
+`test/helpers/server.js` with `PGHOST=localhost PGPORT=55432` and no
+`PGSSLMODE`.
+
+**Things I noticed but have not confirmed.**
+
+- In 3, the app held 1 or 2 connections when `/healthz` answered (old: 1, 2,
+  1; new + CA: 1, 1, 2). A guess: the session store's create-table check at
+  startup sometimes opens a second pool connection. It doesn't change the
+  result.
+- My own mistake on the way: the secrets check first required more than 10
+  credential IDs; the suite makes 6 (8 with the new case), so it failed on
+  the count, not on a leak. I changed it to at least 6 before the isolated
+  run that counts for prediction 4.
+
+### Actual (prediction 6, Neon)
+
+One run, by design: the owner approved a single read-only check, run on
+2026-12-11 at 10:51:22 ACDT from my machine (Apple M4, Node v24.14.0) at
+commit 7d0cfe8. The script required the real `db.js` (so the pool config is
+production's, with `ssl: true`) outside test mode, so `config.js` loaded
+`.env` the way production loads Render's settings. All app logging was
+silenced, because `db.js` logs the database and user names on connect.
+Requiring `db.js` also runs its own read-only startup check
+(`SELECT current_database(), current_user`), so Neon received that as well as
+`SELECT 1`; the owner was told before the run.
+
+Output, in full: `{"ok":true,"result":1,"tls_protocol":"TLSv1.3","certificate_verified":true}`.
+As predicted. Neon's certificate chains to Node's default CA store and matches
+the host name, so the new `db.js` can reach production without a CA file.
+What this doesn't prove: that Render's Node build has the same CA store. Node
+ships its own copy of Mozilla's CA list, so it should, but the deploy is the
+real test.
