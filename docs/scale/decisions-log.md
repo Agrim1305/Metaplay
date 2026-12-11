@@ -362,3 +362,72 @@ counters per step.
    throttled periods), and in each run the steps with p99 over 100 ms have
    more throttled time than that run's median step.
 5. 0 false accepts and 0 false rejects at every step, failing ones included.
+
+**E1b actual.** `node scripts/scale/run.js --name e1b-baseline --instances 1
+--rates 400,500,600,700,800,900,1000,1100,1200,1400 --runs 3 --duration 30
+--warmup 5`, started 2026-12-11T03:33Z at commit f638fb6 (uncommitted: only
+`.gitignore`), same machine and Docker as E1. Results:
+`docs/scale/results/e1b-baseline.json`. Nothing else ran on the host.
+
+| Run | 400/s | 500/s | 600/s | 700/s | 800/s | Max passing |
+|---|---|---|---|---|---|---|
+| 1 | pass, p99 143.2 | pass, p99 128.7 | **fail**, p50 1,343.9, p99 2,862.2, 0 errors | fail, p99 5,177.4, 19.3% errors | (stopped) | **500** |
+| 2 | **fail**, p99 908.5, 0 errors | pass, p99 176.2 | pass, p99 20.5 | fail, p99 10,029.9, 32.7% errors | fail, 38.5% errors | **600** |
+| 3 | pass, p99 93.3 | pass, p99 281.5 | pass, p99 272.4 | fail, p99 5,255, 12.0% errors | fail, 34.5% errors | **600** |
+
+App CPU mean at 600/s: 90% in run 1 (the collapsed step), 71% in runs 2 and
+3; at 700/s 93% in every run. Postgres 45 to 55% (of 200%) at 700 and 800;
+nginx 16 to 21%; load generator mean 47 to 81% (of 200%). Send-lag p99 was
+1.6 to 2.7 ms in every step but one: 313 ms in run 2 at 700/s, where the
+generator's CPU peaked at 171%. Past saturation, successful sign-ins took
+4.3 to 5.1 s (p50), and failures were 500s from the app, 502s from nginx and
+connections closed mid-request; no request reached the generator's 10 s
+timeout. Over the three runs: 233,700 legitimate sign-ins and 12,300
+attacks; **0 false accepts and 0 false rejects**, overloaded steps
+included.
+
+Predictions:
+
+1. *700 to 1,000/s, within 15% across runs:* **wrong.** 500, 600 and
+   600/s, and 500 is 17% below 600. The straight-line extrapolation from E1
+   (100% CPU at about 1,100/s) was too optimistic: CPU per sign-in grows
+   with load (71% at 570 ok/s means about 1.25 ms per sign-in, against the
+   0.8 ms slope below 350/s).
+2. *Limit is the app's CPU:* **held**, with one exception. At every
+   saturated step the app was at 90 to 95% mean CPU (its limit is 100%)
+   while Postgres was under 55% of its 200% and nginx under 21%. The
+   exception is the generator in run 2 at 700/s (send-lag p99 313 ms, CPU
+   peak 171%): that step's numbers partly measure the generator, so I don't
+   use them. The 700/s steps in runs 1 and 3 (lag p99 1.6 and 1.9 ms) show
+   the same failure without it.
+3. *p99 above 500 ms within one step past saturation:* **held** in every
+   run (for example 272.4 to 5,255 ms in run 3).
+4. *Throttling:* first part **held**: the app was throttled in every step,
+   8 to 61 of about 355 periods below saturation, and 236 to 369 of about
+   375 at saturation (nearly every period). Second part **wrong**: below
+   saturation, throttling doesn't predict the p99 spikes. Run 1 at 500/s
+   had p99 128.7 ms with only 8 throttled periods; at 600/s, run 2 had 22
+   throttled periods and p99 20.5 ms, run 3 28 periods and p99 272.4 ms. So
+   the sub-saturation p99 spikes are still unexplained. GC pauses and the
+   Docker VM's scheduling across performance and efficiency cores are the
+   remaining suspects; the E2 profile includes GC time.
+5. *0 false accepts and 0 false rejects:* **held.**
+
+**What this means.**
+
+- **One instance with one CPU on this laptop serves 500 to 600 passkey
+  sign-ins/s within the SLO** (database next to it). That is the per-instance
+  supply figure for the capacity plan, with the caveat that the laptop's
+  core is not a Render core.
+- **The knee is sharp and the failure is not graceful.** A step over the
+  limit doesn't just get slower: one in five to one in three sign-ins fails
+  and the rest wait about 5 s.
+- **The same rate can go either way.** At 600/s, run 1 collapsed (CPU 90%,
+  p50 1.3 s) while runs 2 and 3 were fine (71%, p50 2.6 to 2.7 ms). Once a
+  backlog formed it didn't drain, and each sign-in cost more CPU while it
+  lasted. That is a metastable failure: a burst at a rate the system
+  normally handles can tip it into a state it doesn't leave. Running close
+  to the knee is therefore unsafe even if the average fits; this is what
+  E7's admission control is for.
+- **Why the failures take about 5 s** (500s and 502s, not timeouts) is not
+  yet known; E7 will capture the app and nginx error logs during overload.
