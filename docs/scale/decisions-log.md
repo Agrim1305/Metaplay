@@ -697,3 +697,47 @@ default pool carries about 12 sign-ins/s, against 500 to 600/s when the
 database is next to it (E1b): a 40× gap set by distance, not code. The
 connection budget, `instances × PG_POOL_MAX ≤ the database's connection
 limit minus a reserve`, becomes the binding constraint well before CPU.
+
+## 10. E3, first attempt at 2 instances: what went wrong, and E3b prediction
+
+**First attempt not clean.** The 2-instance level ran from 03:53:10Z
+(14:23:10 local) to about 14:29 at commit ad0c103. While it ran, I
+committed three times (14:23:42, 14:24:37, 14:26:44). Each commit starts a
+graphify rebuild of the code graph on the host, so these runs shared the
+host's CPU with work I didn't account for. The results are kept, unedited,
+in `docs/scale/results/e3-2-instances-attempt1.json` and reported with the
+actuals, but the conclusion uses a re-run with nothing else running. The
+4-instance level of that attempt never started: my toxiproxy change used a
+variable before defining it (fixed in the next commit; `node --check` only
+checks syntax). From now on nothing else runs on the host during a
+measurement.
+
+**A second confound the stop rule ignores.** The Docker VM has 10 CPUs, but
+the M4 has **4 performance cores and 6 efficiency cores**
+(`sysctl hw.perflevel0.physicalcpu` = 4, `hw.perflevel1.physicalcpu` = 6),
+so "1 CPU" for a container is not a fixed amount of work. App CPU time per
+sign-in has grown with total load: about 0.8 ms in E1 (350/s, 1 instance),
+1.25 ms in E1b (600/s), and 1.55 to 1.72 ms in the first E3 attempt (2
+instances at 800 and 1,000/s). That could be the laptop (work landing on
+efficiency cores once the 4 performance cores are busy) or the app (more
+GC under load).
+
+**E3b: prediction.** One instance at 300/s, far below its knee, 3 runs
+alone and 3 runs next to a separate container running 6 busy threads
+(`--cpus 6`, `node:22-slim`), so total demand exceeds the 4 performance
+cores while the VM still has spare CPUs. The app's own load is the same in
+both, so any change comes from the host.
+
+    node scripts/scale/run.js --name e3b-<alone|noise> --instances 1 --rates 300 \
+      --runs 3 --duration 30 --warmup 5
+
+CPU per sign-in = app mean CPU% × 10 / sign-ins per second (ms).
+
+1. Alone: **0.7 to 0.9 ms** per sign-in, p50 under 5 ms.
+2. With the busy container: CPU per sign-in **at least 25% higher** than
+   alone in every run, and p50 higher.
+3. The busy container gets at least 550% CPU (it isn't starved).
+
+If 2 holds, one instance's capacity on this laptop depends on what else is
+running, and E3's scale-out limit is at least partly the laptop's, not the
+design's.

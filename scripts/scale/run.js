@@ -39,11 +39,13 @@ const PROFILE_DIR = arg('profile-dir', '');
 // E6/E9: with --env APP_PGHOST=toxiproxy the app reaches Postgres through
 // toxiproxy, which adds --db-latency ms to every message from the app.
 const DB_LATENCY = arg('db-latency', 0);
-const VIA_TOXIPROXY = ENV.APP_PGHOST === 'toxiproxy';
 const ENV = Object.fromEntries(argv.flatMap((a, i) => (a === '--env' ? [argv[i + 1].split(/=(.*)/s).slice(0, 2)] : [])));
+const VIA_TOXIPROXY = ENV.APP_PGHOST === 'toxiproxy';
 if (!NAME) throw new Error('--name is required');
 
-const SLO = { p99_ms: 500, error_rate: 0.001 };
+// E6: at production latency a sign-in can't finish in 500 ms, so the p99
+// target can be raised for those runs (--slo-p99 1200).
+const SLO = { p99_ms: arg('slo-p99', 500), error_rate: 0.001 };
 const FILE = path.join(root, 'docker-compose.scale.yml');
 // Only what docker needs, plus the experiment's settings: nothing from the
 // user's shell or the repo .env reaches the containers.
