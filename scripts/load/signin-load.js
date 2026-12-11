@@ -1,0 +1,166 @@
+// Open-loop passkey sign-in load (docs/scale/README.md).
+//
+// Each of --workers threads starts ceremonies on a fixed schedule (--rate /
+// workers per second) whether or not earlier ones have finished, so a slow
+// server can't slow the generator down and hide its own latency (coordinated
+// omission). A ceremony is POST /auth/passkey/login/options, a real ES256
+// signature from scripts/scale/users.js, then POST /login/verify, all from one
+// simulated client address (X-Sim-Client-IP, see scripts/scale/nginx.conf).
+// Latency runs from the scheduled start to the end of /login/verify.
+//
+// --attack-ratio of ceremonies are attacks, in turn: tampered signature,
+// phishing origin, replayed assertion. A 200 for an attack is a false accept;
+// a 400/401/403 for a legitimate sign-in is a false reject. Both must be 0.
+// Send lag (actual start minus scheduled start) shows whether the generator
+// itself kept up.
+//
+// Prints one line: RESULT {json}
+// Run: node scripts/load/signin-load.js --target http://nginx:8080 --rate 100 --duration 30 --warmup 5
+const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
+const { setTimeout: sleep } = require('timers/promises');
+
+const ATTACKS = ['tampered', 'phishing', 'replay'];
+
+if (isMainThread) {
+  const arg = (name, def) => {
+    const i = process.argv.indexOf(`--${name}`);
+    if (i === -1) return def;
+    return typeof def === 'number' ? Number(process.argv[i + 1]) : process.argv[i + 1];
+  };
+  const cfg = {
+    target: arg('target', 'http://nginx:8080'),
+    rate: arg('rate', 50),
+    durationS: arg('duration', 30),
+    warmupS: arg('warmup', 5),
+    users: arg('users', 2000),
+    workers: arg('workers', 2),
+    attackRatio: arg('attack-ratio', 0.05),
+    timeoutMs: arg('timeout-ms', 10000),
+    singleIp: arg('single-ip', '')
+  };
+  const parts = Array.from({ length: cfg.workers }, (_, w) => new Promise((resolve, reject) => {
+    const worker = new Worker(__filename, { workerData: { ...cfg, w } });
+    worker.once('message', resolve);
+    worker.once('error', reject);
+  }));
+  Promise.all(parts).then((all) => {
+    const rows = all.flat().filter((r) => r.s >= cfg.warmupS * 1000);
+    console.log(`RESULT ${JSON.stringify({ config: cfg, ...summarise(rows, cfg) })}`);
+  }).catch((err) => {
+    console.error('signin-load failed:', err);
+    process.exit(1);
+  });
+} else {
+  runWorker(workerData).then((rows) => parentPort.postMessage(rows));
+}
+
+// Nearest-rank percentile, as in scripts/passkey-benchmark.js.
+function pct(sorted, p) {
+  if (!sorted.length) return null;
+  return sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)];
+}
+const r1 = (x) => (x === null ? null : Math.round(x * 10) / 10);
+
+function summarise(rows, cfg) {
+  const legit = rows.filter((r) => r.kind === 'legit');
+  const attacks = rows.filter((r) => r.kind !== 'legit');
+  const ok = legit.filter((r) => r.status === 200);
+  const falseRejects = new Set(legit.filter((r) => [400, 401, 403].includes(r.status)));
+  const falseAccepts = attacks.filter((r) => r.status === 200);
+  // Errors: anything that isn't the right answer for its kind, other than a
+  // false reject (counted on its own): 429, 5xx, 503 shed, timeouts, resets.
+  const isError = (r) => (r.kind === 'legit'
+    ? r.status !== 200 && !falseRejects.has(r)
+    : r.status !== 200 && !(r.status >= 400 && r.status < 500 && r.status !== 429));
+  const errors = rows.filter(isError);
+  const byStatus = {};
+  for (const r of rows.filter((x) => x.status !== 200 || x.kind !== 'legit')) {
+    const key = `${r.kind === 'legit' ? 'legit' : 'attack'} ${r.step || ''} ${r.status}`.replace(/\s+/g, ' ');
+    byStatus[key] = (byStatus[key] || 0) + 1;
+  }
+  const lat = ok.map((r) => r.ms).sort((a, b) => a - b);
+  const lag = rows.map((r) => r.lag).sort((a, b) => a - b);
+  return {
+    ceremonies: rows.length,
+    legit: legit.length,
+    attacks: attacks.length,
+    signins_ok: ok.length,
+    signins_per_s: r1(ok.length / cfg.durationS),
+    p50_ms: r1(pct(lat, 50)),
+    p95_ms: r1(pct(lat, 95)),
+    p99_ms: r1(pct(lat, 99)),
+    max_ms: r1(lat[lat.length - 1] ?? null),
+    errors: errors.length,
+    error_rate: rows.length ? errors.length / rows.length : 0,
+    false_accepts: falseAccepts.length,
+    false_rejects: falseRejects.size,
+    outcomes: byStatus,
+    send_lag_p50_ms: r1(pct(lag, 50)),
+    send_lag_p99_ms: r1(pct(lag, 99)),
+    send_lag_max_ms: r1(lag[lag.length - 1] ?? null)
+  };
+}
+
+async function runWorker(c) {
+  const { scaleUser } = require('../scale/users');
+  const mine = [];
+  for (let i = c.w; i < c.users; i += c.workers) mine.push(scaleUser(i));
+  const interval = (1000 * c.workers) / c.rate;
+  const total = Math.floor(((c.warmupS + c.durationS) * c.rate) / c.workers);
+  const attackEvery = c.attackRatio > 0 ? Math.round(1 / c.attackRatio) : 0;
+  const rows = [];
+  const inflight = new Set();
+  let lastLegit = null;
+
+  async function post(path, body, cookie, ip) {
+    const res = await fetch(c.target + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Sim-Client-IP': ip, ...(cookie ? { Cookie: cookie } : {}) },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(c.timeoutMs)
+    });
+    const json = await res.json().catch(() => null);
+    const set = res.headers.get('set-cookie');
+    return { status: res.status, json, cookie: set ? set.split(';')[0] : cookie };
+  }
+
+  async function ceremony(j, scheduled, t0) {
+    const lag = performance.now() - scheduled;
+    let kind = attackEvery && j % attackEvery === attackEvery - 1 ? ATTACKS[Math.floor(j / attackEvery) % ATTACKS.length] : 'legit';
+    if (kind === 'replay' && !lastLegit) kind = 'tampered';
+    const ip = c.singleIp || `10.${c.w}.${(j >> 8) & 255}.${j & 255}`;
+    const user = mine[j % mine.length];
+    let status;
+    let step = 'options';
+    try {
+      const o = await post('/auth/passkey/login/options', {}, null, ip);
+      status = o.status;
+      if (o.status === 200) {
+        step = 'verify';
+        let response;
+        if (kind === 'replay') response = lastLegit;
+        else if (kind === 'tampered') response = user.signIn(o.json, { tamperSignature: true });
+        else if (kind === 'phishing') response = user.signIn(o.json, { origin: 'https://metap1ay.test' });
+        else response = user.signIn(o.json);
+        const v = await post('/auth/passkey/login/verify', { response }, o.cookie, ip);
+        status = v.status;
+        if (kind === 'legit' && v.status === 200) lastLegit = response;
+      }
+    } catch (err) {
+      status = err.name === 'TimeoutError' ? 'timeout' : `network:${err.cause?.code || err.name}`;
+    }
+    rows.push({ s: scheduled - t0, lag, ms: performance.now() - scheduled, kind, status, step });
+  }
+
+  const t0 = performance.now() + 100;
+  for (let j = 0; j < total; j++) {
+    const due = t0 + j * interval;
+    const wait = due - performance.now();
+    if (wait > 0) await sleep(wait);
+    const p = ceremony(j, due, t0);
+    inflight.add(p);
+    p.finally(() => inflight.delete(p));
+  }
+  await Promise.all(inflight);
+  return rows;
+}

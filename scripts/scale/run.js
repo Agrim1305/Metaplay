@@ -1,0 +1,202 @@
+// Runs one scale experiment on the local compose harness and saves every
+// run to docs/scale/results/<name>.json.
+//
+// Per run: a fresh stack (down -v, up with --instances app replicas), seed,
+// then each rate in --rates in turn: the load generator in its own container
+// (fixed CPU limit), docker stats sampled about once a second the whole time,
+// and the session table emptied between steps. A step passes the SLO when
+// p99 < 500 ms and errors < 0.1%; the run stops after --stop-after failing
+// steps in a row. Requests per app instance come from each instance's log.
+//
+// Run: node scripts/scale/run.js --name e1-baseline --instances 1 --rates 50,100,150 \
+//        [--runs 3] [--duration 30] [--warmup 5] [--users 2000] [--workers 2] \
+//        [--env SESSION_STORE=redis] [--stop-after 2] [--load signin|read]
+const fs = require('fs');
+const path = require('path');
+const { spawn, spawnSync } = require('child_process');
+const { runMeta, root } = require('./meta');
+
+const argv = process.argv.slice(2);
+const arg = (name, def) => {
+  const i = argv.indexOf(`--${name}`);
+  if (i === -1) return def;
+  return typeof def === 'number' ? Number(argv[i + 1]) : argv[i + 1];
+};
+const NAME = arg('name', '');
+const INSTANCES = arg('instances', 1);
+const RATES = String(arg('rates', '50')).split(',').map(Number);
+const RUNS = arg('runs', 3);
+const DURATION = arg('duration', 30);
+const WARMUP = arg('warmup', 5);
+const USERS = arg('users', 2000);
+const WORKERS = arg('workers', 2);
+const STOP_AFTER = arg('stop-after', 2);
+const LOAD = arg('load', 'signin');
+const LOAD_ARGS = arg('load-args', '');
+const ENV = Object.fromEntries(argv.flatMap((a, i) => (a === '--env' ? [argv[i + 1].split(/=(.*)/s).slice(0, 2)] : [])));
+if (!NAME) throw new Error('--name is required');
+
+const SLO = { p99_ms: 500, error_rate: 0.001 };
+const FILE = path.join(root, 'docker-compose.scale.yml');
+// Only what docker needs, plus the experiment's settings: nothing from the
+// user's shell or the repo .env reaches the containers.
+const env = {
+  PATH: process.env.PATH,
+  HOME: process.env.HOME,
+  ...(process.env.DOCKER_HOST ? { DOCKER_HOST: process.env.DOCKER_HOST } : {}),
+  ...ENV
+};
+const compose = (args, opts = {}) => {
+  const r = spawnSync('docker', ['compose', '-f', FILE, '--env-file', path.join(root, 'scripts/scale/compose.env'), ...args],
+    { cwd: root, env, encoding: 'utf8', maxBuffer: 1 << 28, ...opts });
+  if (r.status !== 0 && !opts.allowFail) throw new Error(`docker compose ${args.join(' ')} failed:\n${r.stderr}`);
+  return r.stdout;
+};
+// Async version for the load step, so the stats sampler keeps running.
+const composeAsync = (args) => new Promise((resolve, reject) => {
+  const p = spawn('docker', ['compose', '-f', FILE, '--env-file', path.join(root, 'scripts/scale/compose.env'), ...args], { cwd: root, env });
+  let out = '';
+  let err = '';
+  p.stdout.on('data', (d) => { out += d; });
+  p.stderr.on('data', (d) => { err += d; });
+  p.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(`docker compose ${args.join(' ')} failed:\n${err.slice(-2000)}`))));
+});
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function waitHealthy() {
+  for (let i = 0; i < 120; i++) {
+    try {
+      const res = await fetch('http://127.0.0.1:8080/healthz');
+      if (res.status === 200) return;
+    } catch { /* not up yet */ }
+    await sleep(500);
+  }
+  throw new Error('stack never became healthy');
+}
+
+// docker stats, sampled until stop(); each sample is one --no-stream call.
+function statsSampler() {
+  const samples = [];
+  let running = true;
+  const loop = (async () => {
+    while (running) {
+      const t = Date.now();
+      const r = await new Promise((resolve) => {
+        const p = spawn('docker', ['stats', '--no-stream', '--format', '{{json .}}'], { env });
+        let out = '';
+        p.stdout.on('data', (d) => { out += d; });
+        p.on('close', () => resolve(out));
+      });
+      for (const line of r.split('\n').filter(Boolean)) {
+        const s = JSON.parse(line);
+        if (!s.Name.startsWith('metaplay-scale')) continue;
+        samples.push({ t, name: s.Name.replace(/^metaplay-scale-/, ''), cpu: parseFloat(s.CPUPerc), mem: s.MemUsage.split(' / ')[0] });
+      }
+    }
+  })();
+  return { stop: async () => { running = false; await loop; return samples; } };
+}
+
+function cpuSummary(samples, from, to) {
+  const by = {};
+  for (const s of samples.filter((x) => x.t >= from && x.t <= to)) {
+    let key = s.name.replace(/-1$/, '');
+    if (s.name.startsWith('loadgen-run')) key = 'loadgen';
+    if (s.name.startsWith('app-')) key = s.name;
+    (by[key] ||= []).push(s.cpu);
+  }
+  const out = {};
+  for (const [k, v] of Object.entries(by)) {
+    out[k] = { mean: Math.round(v.reduce((a, b) => a + b, 0) / v.length), max: Math.round(Math.max(...v)), n: v.length };
+  }
+  return out;
+}
+
+// From each instance's log: requests it served (sign-in verifies and read
+// requests) and the client addresses its passkey audit lines recorded. The
+// load generator only uses 10.x.y.z addresses, so any other address means
+// the proxy chain or TRUST_PROXY_HOPS picked a proxy instead of the client.
+function perInstance() {
+  const names = compose(['ps', '--format', '{{.Name}}', 'app']).split('\n').filter(Boolean).sort();
+  const requests = {};
+  const ips = new Set();
+  for (const n of names) {
+    const r = spawnSync('docker', ['logs', n], { env, encoding: 'utf8', maxBuffer: 1 << 30 });
+    const log = r.stdout + r.stderr;
+    requests[n.replace(/^metaplay-scale-/, '')] = (log.match(/POST \/auth\/passkey\/login\/verify/g) || []).length
+      + (log.match(/GET \/(get-user|rawg\/games)/g) || []).length;
+    for (const m of log.matchAll(/"log":"passkey_audit".*?"ip":"([^"]*)"/g)) ips.add(m[1]);
+  }
+  const other = [...ips].filter((ip) => !/^10\.\d+\.\d+\.\d+$/.test(ip));
+  return { requests, client_ips: { distinct: ips.size, not_simulated: other.slice(0, 10), sample: [...ips].slice(0, 3) } };
+}
+
+async function step(rate) {
+  compose(['exec', '-T', 'postgres', 'psql', '-U', 'postgres', '-d', 'metaplay_scale', '-qc', 'TRUNCATE session, passkey_challenges']);
+  const script = LOAD === 'read' ? 'scripts/load/read-load.js' : 'scripts/load/signin-load.js';
+  const stats = statsSampler();
+  const started = Date.now();
+  const out = await composeAsync(['run', '--rm', '-T', 'loadgen', 'node', script, '--target', 'http://nginx:8080',
+    '--rate', String(rate), '--duration', String(DURATION), '--warmup', String(WARMUP),
+    '--users', String(USERS), '--workers', String(WORKERS), ...LOAD_ARGS.split(' ').filter(Boolean)]);
+  const ended = Date.now();
+  const samples = await stats.stop();
+  const line = out.split('\n').find((l) => l.startsWith('RESULT '));
+  if (!line) throw new Error(`no RESULT from load generator:\n${out.slice(-2000)}`);
+  const result = JSON.parse(line.slice(7));
+  // Container start takes about a second; measure CPU over the last DURATION s.
+  const cpu = cpuSummary(samples, ended - DURATION * 1000, ended);
+  const pass = result.p99_ms !== null && result.p99_ms < SLO.p99_ms && result.error_rate < SLO.error_rate;
+  return { rate, pass, ...result, cpu, wall_s: Math.round((ended - started) / 1000) };
+}
+
+function printStep(s) {
+  const apps = Object.entries(s.cpu).filter(([k]) => k.startsWith('app-')).map(([, v]) => v.mean);
+  const c = (k) => (s.cpu[k] ? `${s.cpu[k].mean}%` : '-');
+  console.log(`  rate ${String(s.rate).padStart(5)}  ok/s ${String(s.signins_per_s ?? s.requests_per_s).padStart(7)}  p50 ${s.p50_ms}  p95 ${s.p95_ms}  p99 ${s.p99_ms}  err ${(s.error_rate * 100).toFixed(3)}%`
+    + `  FA ${s.false_accepts ?? '-'} FR ${s.false_rejects ?? '-'}  lag99 ${s.send_lag_p99_ms}  cpu app ${apps.join('/')}% pg ${c('postgres')} lg ${c('loadgen')} nginx ${c('nginx')} redis ${c('redis')}  ${s.pass ? 'PASS' : 'FAIL'}`);
+}
+
+(async () => {
+  const docker = spawnSync('docker', ['info', '--format', '{{.ServerVersion}} {{.NCPU}} {{.MemTotal}}'], { env, encoding: 'utf8' }).stdout.trim().split(' ');
+  const meta = runMeta({
+    docker: `Docker ${docker[0]}, VM ${docker[1]} CPUs, ${Math.round(Number(docker[2]) / 2 ** 30)} GB`,
+    cpu_limits: { postgres: 2, loadgen: 2, app_each: 1, nginx: 1, redis: 1, 'rawg-mock': 1, toxiproxy: 1 },
+    instances: INSTANCES, rates: RATES, duration_s: DURATION, warmup_s: WARMUP, users: USERS, workers: WORKERS,
+    load: LOAD, load_args: LOAD_ARGS, env: ENV, slo: SLO
+  });
+  const runs = [];
+  compose(['--profile', 'load', 'build', '-q']);
+  for (let r = 1; r <= RUNS; r++) {
+    console.log(`\n${NAME} run ${r}/${RUNS}: ${INSTANCES} instance(s) ${JSON.stringify(ENV)}`);
+    compose(['--profile', 'e9', '--profile', 'load', 'down', '-v', '--remove-orphans'], { allowFail: true });
+    compose(['up', '-d', '--scale', `app=${INSTANCES}`, 'postgres', 'redis', 'rawg-mock', 'app', 'nginx', ...(ENV.APP_PGHOST === 'toxiproxy' ? ['toxiproxy'] : [])]);
+    compose(['run', '--rm', '-T', 'loadgen', 'node', 'scripts/scale/seed.js', '--users', String(USERS)]);
+    await waitHealthy();
+    const steps = [];
+    let fails = 0;
+    for (const rate of RATES) {
+      const s = await step(rate);
+      steps.push(s);
+      printStep(s);
+      fails = s.pass ? 0 : fails + 1;
+      if (fails >= STOP_AFTER) break;
+    }
+    const passed = steps.filter((s) => s.pass);
+    runs.push({
+      run: r,
+      max_passing_rate: passed.length ? Math.max(...passed.map((s) => s.rate)) : null,
+      ...perInstance(),
+      steps
+    });
+    const last = runs[runs.length - 1];
+    console.log(`  max passing rate: ${last.max_passing_rate}; requests per instance ${JSON.stringify(last.requests)}; client IPs ${JSON.stringify(last.client_ips)}`);
+  }
+  compose(['--profile', 'e9', '--profile', 'load', 'down', '-v', '--remove-orphans'], { allowFail: true });
+  const out = path.join(root, 'docs', 'scale', 'results', `${NAME}.json`);
+  fs.writeFileSync(out, `${JSON.stringify({ meta, runs }, null, 2)}\n`);
+  console.log(`\nwrote ${path.relative(root, out)}`);
+})().catch((err) => {
+  console.error('run failed:', err.message);
+  process.exit(1);
+});

@@ -1,0 +1,90 @@
+# Local scale harness (docs/scale/README.md). Never points at production:
+# the database is the postgres service below, the app runs with
+# NODE_ENV=test (no .env is loaded, and the config guard refuses Neon), and
+# the image contains no .env (scripts/scale/Dockerfile.dockerignore).
+#
+#   docker compose -f docker-compose.scale.yml up -d --build --scale app=4
+#   node scripts/scale/run.js ...   (what the experiments use)
+#
+# CPU limits are fixed so runs are comparable and a bottleneck can be pinned
+# to a container: Postgres 2, load generator 2, each app instance 1, nginx 1.
+name: metaplay-scale
+
+x-app-env: &app-env
+  NODE_ENV: test
+  PORT: "3000"
+  PGHOST: ${APP_PGHOST:-postgres}
+  PGPORT: ${APP_PGPORT:-5432}
+  PGUSER: postgres
+  PGPASSWORD: scale-local-only
+  PGDATABASE: metaplay_scale
+  PGSSLMODE: disable
+  SESSION_SECRET: scale-local-only-session-secret
+  GOOGLE_CLIENT_ID: unused
+  GOOGLE_CLIENT_SECRET: unused
+  GOOGLE_CALLBACK_URL: https://metaplay.test/auth/google/callback
+  TRUST_PROXY_HOPS: "3"
+  PASSKEY_LOGIN_RATE_LIMIT: ${PASSKEY_LOGIN_RATE_LIMIT:-1000000}
+  RAWG_API_KEY: unused
+  RAWG_BASE_URL: http://rawg-mock:4000/api
+  SESSION_STORE: ${SESSION_STORE:-postgres}
+  RATE_LIMIT_STORE: ${RATE_LIMIT_STORE:-memory}
+  REDIS_URL: redis://redis:6379
+  PG_POOL_MAX: ${PG_POOL_MAX:-10}
+  ADMISSION_MAX_INFLIGHT: ${ADMISSION_MAX_INFLIGHT:-0}
+
+services:
+  postgres:
+    image: postgres:16
+    cpus: 2
+    environment:
+      POSTGRES_PASSWORD: scale-local-only
+      POSTGRES_DB: metaplay_scale
+    command: ["postgres", "-c", "max_connections=${PG_MAX_CONNECTIONS:-100}"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 1s
+      retries: 60
+
+  redis:
+    image: redis:7-alpine
+    cpus: 1
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.12.0
+    cpus: 1
+    profiles: ["e9"]
+
+  rawg-mock:
+    build: { context: ., dockerfile: scripts/scale/Dockerfile }
+    image: metaplay-scale
+    cpus: 1
+    command: ["node", "scripts/scale/rawg-mock.js", "--port", "4000", "--latency", "${RAWG_LATENCY_MS:-0}"]
+
+  app:
+    image: metaplay-scale
+    cpus: 1
+    mem_limit: 512m
+    environment: *app-env
+    command: ["node", "bin/www"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      rawg-mock: { condition: service_started }
+
+  nginx:
+    image: nginx:1.27-alpine
+    cpus: 1
+    volumes: ["./scripts/scale/nginx.conf:/etc/nginx/nginx.conf:ro"]
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on: [app]
+
+  loadgen:
+    image: metaplay-scale
+    cpus: 2
+    profiles: ["load"]
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: scale-local-only
+      PGDATABASE: metaplay_scale
