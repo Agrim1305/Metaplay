@@ -356,3 +356,22 @@ refused the default locale) and the app started through
   credential IDs; the suite makes 6 (8 with the new case), so it failed on
   the count, not on a leak. I changed it to at least 6 before the isolated
   run that counts for prediction 4.
+
+### Actual (prediction 6, Neon)
+
+One run, by design: the owner approved a single read-only check, run on
+2026-12-11 at 10:51:22 ACDT from my machine (Apple M4, Node v24.14.0) at
+commit 7d0cfe8. The script required the real `db.js` (so the pool config is
+production's, with `ssl: true`) outside test mode, so `config.js` loaded
+`.env` the way production loads Render's settings. All app logging was
+silenced, because `db.js` logs the database and user names on connect.
+Requiring `db.js` also runs its own read-only startup check
+(`SELECT current_database(), current_user`), so Neon received that as well as
+`SELECT 1`; the owner was told before the run.
+
+Output, in full: `{"ok":true,"result":1,"tls_protocol":"TLSv1.3","certificate_verified":true}`.
+As predicted. Neon's certificate chains to Node's default CA store and matches
+the host name, so the new `db.js` can reach production without a CA file.
+What this doesn't prove: that Render's Node build has the same CA store. Node
+ships its own copy of Mozilla's CA list, so it should, but the deploy is the
+real test.
