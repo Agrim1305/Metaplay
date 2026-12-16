@@ -1747,3 +1747,178 @@ answers 503 within 1 s. With it reopened, a sign-in succeeds within 5 s.
 - *Losing Redis's data:* a toxiproxy cut keeps Redis's data. A free Key
   Value restart loses it, so everyone is signed out and every limiter
   count starts again from zero.
+
+## 17. Comparing fixes: actuals
+
+Chain started 2026-12-16 11:03:31Z, ended 11:52:27Z, under `caffeinate
+-ims`, commit `9668587` (only `.gitignore` modified, not used by the
+runs), Apple M4, 10 cores, 16 GB RAM, Darwin 27.0.0, Node v24.14.0. CPU
+limits: app 1, Postgres 2, load generator 2, nginx 1, toxiproxy 1. No step
+was flagged SUSPECT (every step took 35 to 45 s). Commands as in the
+prediction.
+
+**Calibration at 2 ms** (`rtt-calibrate-2.json`). The 12 p50 readings were
+3.06 to 4.82 ms (back to back 3.06 to 3.94, paced 4.63 to 4.82).
+Prediction **2.1 to 6 ms: held**. The median of the extended back-to-back
+p50s was 3.71 ms, outside 1 to 3, so the pre-set rule chose **0 ms**:
+`e17-same-region` ran with toxiproxy in the path and no added latency.
+Section 13 measured that path at 0.12 to 0.13 ms back to back and 1.37 to
+1.46 ms paced. "Same region" below therefore means about 0.1 to 1.5 ms
+per round trip, not 2.
+
+**Pool 20** (`e17-pool20.json`), runs 1 / 2 / 3:
+
+| Rate /s | Completed /s | Verify p50 / p99 ms | Postgres connections |
+|---|---|---|---|
+| 13 | 13 / 13 / 13 | 571 to 573 / 588 to 596 | 12 / 12 / 12 |
+| 20 | 20 / 20 / 20 | 568 to 571 / 582 to 606 | 16 / 16 / 18 |
+| 24 | 24 / 24 / 24 | 566 to 567 / 582 to 596 | 20 / 20 / 20 |
+| 26 | 25.9 / 25.9 / 26 | 565 to 569 / 591 to 607 | 20 / 20 / 20 |
+| 28 | 25.0 / 25.0 / 24.8 | 2,298 to 2,313 / 3,431 to 3,520 | 20 / 20 / 20 |
+| 32 | 22.1 / 22.1 / 22.3 | 6,562 to 6,630 / 9,259 to 9,506 | 20 / 20 / 20 |
+
+- Throughput ceiling **26/26/26/s**: prediction 1 (24 or 26) **held**.
+- SLO ceiling **none** (verify p99 over 500 at every rate): **held**.
+- Connections 12 at 13/s (predicted 10 to 15), 16 to 18 at 20/s (15 to
+  20), 20 from 24/s (20): **held**.
+- Past the ceiling, completions fall as in E9b: 25.0 at 28/s and 22.1 to
+  22.3 at 32/s.
+- App CPU 12 to 17%, Postgres 8 to 12% at every step.
+
+**Redis sessions, pool 10** (`e17-redis.json`):
+
+| Rate /s | Completed /s | Verify p50 / p99 ms | Postgres connections |
+|---|---|---|---|
+| 13 | 13 / 13 / 13 | 294 to 295 / 304 to 306 | 6 / 6 / 6 |
+| 20 | 20 / 20.1 / 20 | 291 to 295 / 302 to 311 | 8 / 10 / 8 |
+| 24 | 24 / 24 / 24 | 286 to 288 / 296 to 303 | 10 / 10 / 10 |
+| 26 | 26 / 26 / 26 | 289 to 292 / 301 to 326 | 10 / 10 / 10 |
+| 28 | 25.4 / 25.2 / 25.3 | 1,821 to 2,000 / 2,872 to 2,974 | 10 / 10 / 10 |
+| 32 | 20.3 / 23.1 / 22.9 | 5,808 to 7,540 / 8,304 to 9,985 | 10 / 10 / 10 |
+
+- Throughput ceiling **26/26/26/s**: prediction 2 (24 or 26) **held**.
+- SLO ceiling **26/26/26/s**: predicted 20 or 24, **wrong** by one step.
+  At 26/s (98.5% of the 4-query capacity) verify's p99 was 301, 304 and
+  326 ms, no higher than at 13/s, and options' p99 was 129 to 169 ms. I
+  expected queueing like E9b's from 12 to 13/s, which is the same share of
+  capacity, where verify's p99 rose by 372 to 584 ms. Pool 20 at 26/s
+  (also 98.5%) didn't rise either. I don't know why pool 10 at 13/s
+  queued and these didn't. The load starts sign-ins on a fixed schedule,
+  not at random times, which keeps queues short below capacity. The
+  decision doesn't depend on it: the SLO ceiling is the throughput ceiling
+  or one step below it.
+- Connections 6 at 13/s (predicted 5 to 9), 8 to 10 at 20/s (8 to 10), 10
+  from 24/s (10): **held**.
+- Run 1 at 32/s: 16.0% errors, and the load generator fell behind (send
+  lag p99 752 ms). This is past the ceiling and changes nothing.
+- App CPU 10 to 16%, Postgres 6 to 8%.
+
+**Same region, 0 ms added** (`e17-same-region.json`):
+
+| Rate /s | SLO runs 1 / 2 / 3 | Completed /s | Verify p50 / p99 ms | App CPU % |
+|---|---|---|---|---|
+| 5 | pass / pass / pass | 4.9 | 9.4 to 10.5 / 14.1 to 16.5 | 4 |
+| 100 | pass / pass / pass | 100 | 3.1 to 3.3 / 6.2 to 18.4 | 21 to 25 |
+| 200 | pass / pass / pass | 200 | 2.2 / 6.1 to 221 | 27 to 32 |
+| 300 | pass / pass / pass | 300 | 1.8 to 1.9 / 5.4 to 81 | 35 to 37 |
+| 400 | pass / pass / pass | 400 | 1.7 to 1.8 / 5.5 to 137 | 44 to 50 |
+| 500 | pass / **fail** / pass | 500 | 1.7 to 2.3 / 9.6 to 2,898 | 58 to 74 |
+| 600 | pass / pass / **fail** | 612 / 600 / 439 | 1.7 to 3,138 / 15.5 to 5,072 | 68 to 98 |
+
+- Verify at 5/s: p50 9.4 to 10.5 ms (predicted under 40), p99 14.1 to
+  16.5 (under 80): **held**. That is about 10 ms at 5/s against 2 ms at
+  100/s: the low-rate penalty again (open question, section 15).
+- SLO ceiling: **at least 600** (not reached), **400** and **500/s**.
+  Predicted 300 to 500: **held in runs 2 and 3, wrong in run 1** (above,
+  by at least 20%). Throughput ceiling: at least 600, at least 600, 500.
+- The limit is the app's one CPU, not the pool. At 500 and 600/s the app
+  used 58 to 98% and the kernel throttled it in up to 296 of 382 periods.
+  Prediction 3 assumed 2.5 ms per query, which made the pool the limit at
+  500/s; at 0 ms added a query takes about 0.1 to 1.5 ms.
+- Connections: 2 at 5/s; 4 to 10 at 100/s; 8 to 10 at 200/s; 10 from 300/s
+  (predicted 1 to 10): **held**.
+
+**Ranking** (prediction 4: **held** in order, partly wrong in size):
+
+1. **Same region:** verify p99 at 5/s 14 to 17 ms, against 590 to 654 in
+   E9a (36 to 46 times lower; predicted at least 7). Ceiling 500 to at
+   least 600/s, against 12 to 13 (38 to at least 50 times; predicted 23 to
+   42, wrong because this ran at about 0.1 ms, not 2, and the CPU, not the
+   pool, ran out). The only fix to both latency and capacity.
+2. **Redis sessions:** the only fix at 95 ms that meets the SLO, with
+   verify's p99 at 296 to 326 ms (about half of today's) up to 26/s, and
+   twice the ceiling. Costs: a second stateful service, $0 (in memory
+   only, sessions lost on restart) or $10/month, and a new failure mode
+   (section 18).
+3. **Pool 20:** twice the ceiling (26/s), no change to latency (verify
+   p99 582 to 607, still over 500). $0, one variable, 20 of Neon's
+   about 105 connections per instance.
+
+**Recommendation: move the database to the app's region, and change
+nothing else.** Production load is far below 12 to 13 sign-ins/s, so
+capacity isn't today's problem. Latency is: verify takes about 575 ms of
+server time at any load (E9a, E9c), over the 500 ms SLO, and 98% of that is
+round trips to Sydney (E9c). Same region removes the round trips, costs $0
+and adds no moving parts. Redis sessions also meet the SLO, but add a
+service that can drop every session. Pool 20 doesn't meet it.
+
+What the harness can't show: the round trip between Render Singapore and
+Neon Singapore. This run used about 0.1 ms; a real one is likely 1 to 2 ms,
+which adds about 6 to 12 ms to verify (6 round trips) and leaves the
+decision unchanged. Measure it with one query after the move, not before:
+the rules forbid touching production.
+
+## 18. Redis failure: before the change, actuals
+
+Same chain and setup as section 17's actuals. `e18-a-before.json` (both
+stores on Redis) and `e18-b-before.json` (limiter only), 3 runs each, 10/s,
+Redis cut from 9.9 to 24.9 s of scheduled time (as recorded by the
+generator), so 15 s down.
+
+**All six runs gave the same result**, to within 0.1 s:
+
+| Sent at (s) | Outcome per second (10 sent) | Median time (ms) |
+|---|---|---|
+| 0 to 9 | 10 ok | 17 to 33 |
+| 10 to 19 | 10 × `options 500` | 5,007 to 5,014 |
+| 20 | 10 ok | 4,577 to 4,687 |
+| 21 | 10 ok | 3,568 to 3,684 |
+| 22 | 10 ok | 2,570 to 2,686 |
+| 23 | 10 ok | 1,579 to 1,688 |
+| 24 | 10 ok | 578 to 689 |
+| 25 to 34 | 10 ok | 14 to 27 |
+
+Per run: 100 of 300 sign-ins failed (33.3%), all at `options` with 500,
+none timed out, and none was falsely accepted.
+
+**Against the predictions:**
+
+1. "Hang; the limiter blocks": **wrong**. The limiter **fails closed
+   after 5 s**: every sign-in sent while Redis was down for more than 5 s
+   got a 500 at `options` after 5,007 to 5,014 ms. A and B behaved the
+   same, because the limiter's increment is the first Redis command either
+   makes.
+2. "40 to 75 timeouts per run; 0 to 5 errors of 500; the rest finish
+   within 3 s after Redis returns": **wrong** on timeouts (0) and errors
+   (100 per run); **held** for the rest (those sent in the cut's last 5 s
+   finished 0.1 to 0.7 s after it ended).
+3. No false accepts: **held**.
+4. Normal latency from the first second after Redis returned: **held**
+   (median 14 to 27 ms from 25 s on).
+
+**Why 1 and 2 missed:** node-redis does have a command timeout. Its
+default, `DEFAULT_COMMAND_TIMEOUT = 5000` in
+`node_modules/@redis/client/dist/lib/defaults.js`, is applied to every
+command (`client/index.js` line 488), queued ones included. I had read the
+queue and reconnect code and not the defaults, so "with no timeout" in
+section 18 was wrong. The smoke check cut Redis for 3 s, under the
+timeout, so it didn't show this. The 500 comes from express-rate-limit
+passing the store error to the app's default error handler.
+
+**What this changes:** not the decision (fail fast and closed) or the
+change. Today it fails closed but slowly: each sign-in holds for 5 s and
+then gets a 500 with no `Retry-After`, and the log line doesn't say Redis
+was the cause. Predictions 5 and 6 stand unchanged.
+
+This miss was over 25%, so the advisor was consulted (below, with E7's
+design).
