@@ -972,3 +972,94 @@ no load at all, 3 runs per store, CPU sampled over 30 s after 5 s:
 2. Subtracting each store's mean idle CPU from its E5 figure at 600/s, the
    Redis-session share of the remaining Postgres CPU is **50 to 65%** (the
    advisor's estimate of a fixed 7.5% gives about 59%).
+
+**E5b actual.** The two commands from section 12, started 00:52:04Z and
+00:56:09Z (2026-12-16) at commit 8791026 (uncommitted: only `.gitignore`).
+Results: `docs/scale/results/e5b-postgres.json`, `e5b-redis.json` (each
+run's statements and profile summaries are in the file); raw profiles
+`docs/scale/results/profiles/e5b-<store>-run-<r>-app-<n>.cpuprofile.gz`.
+Timing: no graphify rebuild ran during E5b (its log was last written at
+00:51:58Z). I wrote `scripts/scale/rtt-check.js` and
+`scripts/scale/latency-budget.js` during e5b-postgres (00:53:32Z and
+00:54:28Z), so the e5b-redis image contained them; nothing ran them.
+
+At 600/s (CPU in % of one CPU, apps summed):
+
+| Store, run | Postgres | Apps | Load gen (lag p99) | p99 | SLO |
+|---|---|---|---|---|---|
+| Postgres sessions, 1 | 58 | 159 | 52 (28.6 ms) | 578.9 | fail |
+| Postgres sessions, 2 | 55 | 145 | 49 (37.0 ms) | 830.2 | fail |
+| Postgres sessions, 3 | 42 | 120 | 44 (2.3 ms) | 86.3 | pass |
+| Redis sessions, 1 | 53 | 198 | 78 (35.0 ms) | 408.9 | pass |
+| Redis sessions, 2 | 26 | 120 | 42 (8.0 ms) | 173.7 | pass |
+| Redis sessions, 3 | 21 | 102 | 34 (1.3 ms) | 16.2 | pass |
+
+e5b-postgres also failed at 150/s in run 2 (p99 796 ms, send-lag p99 37
+ms). E5 passed every step at 600/s. In both stores every container got
+cheaper from run 1 to run 3. I can't explain that drift (Docker Desktop had
+been started minutes earlier, which may or may not matter), so **E5b's
+absolute CPU figures are not used**; the E5 figures (2026-12-11, tight
+across runs) stand. What survives the drift is the split between
+statements within each run.
+
+1. *Fixed cost from two points (4 to 12%, equal within 4; slope ratio 45
+   to 60%):* **wrong.** Intercepts −3.3, 12.3 and 8.7 (Postgres sessions)
+   and −4.3, 3.3 and 5.0 (Redis sessions); slope ratios 94, 53 and 48%. A
+   negative intercept means the two-point line is noise here. E5c replaces
+   it.
+2. *Session statements 35 to 50% of execution time; challenge insert the
+   costliest per call:* **held**, at the low edge: 35.4, 37.7 and 35.7%.
+   Per call (µs, runs 1 / 2 / 3, Postgres sessions): challenge insert 73 /
+   94 / 56, session save 22 / 31 / 16, counter update 16 / 21 / 12,
+   credential read 12 / 16 / 10, challenge delete 11 / 16 / 9, session
+   read 10 / 15 / 9, old-session delete 8 / 13 / 7.
+3. *@redis/client 8 to 20% inclusive; pg's share falls only 2 to 6
+   points:* **wrong on both parts.** @redis/client was 6.6 to 7.3%
+   inclusive; pg's inclusive share fell 5.2, 6.7 and 6.5 points.
+4. *App CPU per ceremony 2 to 10% higher with Redis sessions:* **wrong**:
+   +24.5%, −17.4% and −15.0% (paired by run order), drift in both
+   directions.
+
+**E5c actual.** The two commands from the E5c prediction, started
+01:04:23Z and 01:06:34Z at commit 7182073 (uncommitted: only
+`.gitignore`). Results: `docs/scale/results/e5c-idle-postgres.json`,
+`e5c-idle-redis.json`. Postgres at rest: 3, 3 and 4% (Postgres sessions);
+3, 3 and 3% (Redis sessions).
+
+1. *1 to 9%, stores within 2 points:* **held.**
+2. *Idle-subtracted Redis share 50 to 65%:* **held in 2 of 3 runs**: 63%,
+   69% and 65% (E5 runs 1 to 3; Postgres per ceremony 0.528, 0.528 and
+   0.511 ms with Postgres sessions, against 0.333, 0.367 and 0.333 ms).
+   Correction to the prediction's wording: the 7.5% estimate came from the
+   owner's note, not the advisor. It is refuted: Postgres at rest costs 3
+   to 4%, so E1's straight-line intercept (7 to 8%) overstated the fixed
+   cost about twofold.
+
+**Why E5 missed, with the evidence.**
+
+- *Postgres CPU fell by a third, not half.* Not mainly a fixed cost (at
+  rest Postgres uses 3 to 4%, which moves the ratio only from 66 to 72%
+  to 63 to 69%). The session statements are the cheapest per call (7 to 31
+  µs against 39 to 102 µs for the challenge insert, which also deletes
+  expired challenges), so the four of them carry about 36% of execution
+  time. Removing about 36% of the work fits a cut of about a third.
+  Caveat: statement execution time is only about a fifth to a quarter of
+  Postgres's CPU per ceremony (the rest is parsing, protocol, commit and
+  WAL, and waking up for each query), so this supports the explanation
+  rather than proving it.
+- *App CPU went up 5 to 9%, not down.* Profile self time shows a swap of
+  drivers, not a saving: the pg driver's self time falls by 2.3 to 3.5
+  points of busy CPU, and node-redis plus the store add 3.3 to 3.6 (2.35 to
+  2.53 + 0.95 to 1.07). The store's inclusive share (about 16%) is not
+  usable: it calls express-session's callback inside its own promise
+  handler, so the rest of the request is charged to it. E5's +5 to 9% is
+  not explained within today's noise. It is small, and no decision
+  depends on it.
+
+**Conclusion.** On CPU, Redis sessions are a modest win: about a third off
+Postgres's CPU per sign-in (E5), and no clear change in the app. Any real
+case for them is latency, which E9 tests.
+
+**Advisor (consulted because predictions missed by more than 25%):** E5b
+is not re-run, because no decision depends on it. Conclusions come from
+E5, E5c and E5b's statement split.
