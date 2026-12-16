@@ -2148,14 +2148,14 @@ commit `14cbaac` (only `.gitignore` modified, not used by the runs), same
 machine and Node as section 17. Every step took 35 or 36 s; none flagged.
 
 **Section 18, after the change** (`e18-a-after.json`, `e18-b-after.json`;
-same commands as before, new names). Redis was cut from 9.7 to 9.9 s, for
-15 s.
+same commands as before, new names). Redis was cut for 15 s, starting at
+9.7 to 9.9 s.
 
 | Sent at (s) | Outcome per second (10 sent) | Median time (ms), A / B |
 |---|---|---|
 | 0 to 9 | 10 ok | 15.4 to 30.5 / 12.8 to 29.4 |
 | during the cut | 10 × `options 503` | 6.1 to 14.9 / 4.5 to 13.0 |
-| from the end of the cut | 10 ok | 15.4 to 26.0 / 9.7 to 35.2 |
+| from the end of the cut | 10 ok | 17.1 to 26.0 / 9.7 to 35.2 |
 
 All six runs refused 150 sign-ins (50%), every one at `options`, and the
 p99 of a refusal was 7.7 to 8.8 ms (A) and 8.5 to 28.8 ms (B). None timed
@@ -2193,7 +2193,8 @@ to 8%, 10 connections to Postgres after every step.
 2. *Refused at options 7 to 15% at 14/s and 18 to 26% at 16/s, p99 under
    50 ms; 0 at verify:* **wrong** on the share (16.7% and 29.2%, above the
    range by about 2 and 3 points); **held** on the p99 (5.9 to 23.8 ms) and
-   on verify (0 of 690 admitted verifies refused per rate, over 3 runs).
+   on verify (none refused, of 350 admitted verifies per run at 14/s and
+   340 at 16/s).
 3. *Admitted verify p99 under 700 ms, ceremony p99 under 900 ms:*
    **held** (584.8 to 639.3 and 784.6 to 834.4).
 4. *No timeouts, no false accepts:* **held.**
