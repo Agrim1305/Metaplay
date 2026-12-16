@@ -185,6 +185,15 @@ async function step(rate) {
     psql('CREATE EXTENSION IF NOT EXISTS pg_stat_statements');
     psql('SELECT pg_stat_statements_reset()');
   }
+  if (rate === 0) { // no load: what the stack costs at rest
+    const cg0 = cgroupStats();
+    const stats = statsSampler();
+    const started = Date.now();
+    await sleep((WARMUP + DURATION) * 1000);
+    const ended = Date.now();
+    const samples = await stats.stop();
+    return { rate, pass: null, cpu: cpuSummary(samples, ended - DURATION * 1000, ended), throttling: throttleDelta(cg0, cgroupStats()), wall_s: Math.round((ended - started) / 1000) };
+  }
   const script = LOAD === 'read' ? 'scripts/load/read-load.js' : 'scripts/load/signin-load.js';
   const cg0 = cgroupStats();
   const stats = statsSampler();

@@ -958,3 +958,17 @@ challenge insert as the costliest statement per call.
    the apps more than the four queries it replaces.
 4. App CPU per ceremony is again higher with Redis sessions, by **2 to
    10%** (profiler on, so only the direction and rough size compare).
+
+**E5c, Postgres at rest: prediction.** (Asked for by the owner after E5b;
+E5b's actuals are recorded below once the advisor has seen its misses.
+Written after seeing E5b's raw numbers.) The E5 stack (4 instances) with
+no load at all, 3 runs per store, CPU sampled over 30 s after 5 s:
+
+    node scripts/scale/run.js --name e5c-idle-<postgres|redis> --instances 4 \
+      --rates 0 --runs 3 --duration 30 --warmup 5 [--env SESSION_STORE=redis]
+
+1. Postgres at rest uses **1 to 9% of a CPU** in every run, and the two
+   stores are within 2 points of each other.
+2. Subtracting each store's mean idle CPU from its E5 figure at 600/s, the
+   Redis-session share of the remaining Postgres CPU is **50 to 65%** (the
+   advisor's estimate of a fixed 7.5% gives about 59%).
