@@ -2535,3 +2535,69 @@ tracked screenshots; they were restored every time.
 **Not tested.** How often real users hit this in production. Their
 dashboard request has to cross the internet first, which usually gives the
 save time to land. Nothing here measured that.
+
+### 20: runs 2 and 3 for predictions 5 and 7
+
+Predictions 5 and 7 had one run each, so I ran each configuration twice
+more for the standing 3 runs. Chain `c20c.sh`, 2026-12-16 13:37:03Z to
+13:41:25Z, at `1c9b75f`, under `caffeinate -ims`.
+- "No fix" restored both pages from `593d312`.
+- After each run the files were restored with `git checkout -- public/pages`.
+
+| Configuration | Run 1 (c20b) | Run 2 | Run 3 |
+|---|---|---|---|
+| no fix (prediction 5) | step 1 | step 1 | step 1 |
+| `registration.html` undone | step 1 | step 1 | step 1 |
+| `login.html` password undone | step 2 | step 2 | step 2 |
+| `login.html` passkey undone | step 4 | step 4 | step 4 |
+
+- All 12 runs failed at the predicted step and landed on
+  `auth_required.html`. Each took 31 to 36 s, most of it the 30 s
+  `waitForURL` timeout.
+- Predictions 5 and 7 held, 3 of 3 each.
+
+### 20: server-side redirects after a session change
+
+The search under "Other places checked" covered client-side navigation
+only. A server redirect sent after a session change has the same race,
+because the browser follows `Location` as soon as the headers arrive.
+- `git grep res.redirect` in `app.js`, `auth.js` and `routes/` finds one
+  such redirect: the Google OAuth callback.
+- After passport's `authenticate`, it sets `username`, `userId` and
+  `isAdmin`, then redirects to the dashboard. express-session saves those
+  fields after the redirect's headers.
+- **It is safe here; this was read in the code, not run.**
+  - Passport is 0.7.0. Its `logIn` regenerates the session, stores
+    `passport.user`, and calls `req.session.save` before the route
+    handler runs (`node_modules/passport/lib/sessionmanager.js`).
+  - Every auth check falls back to passport's `req.user`: `ensureAuth`,
+    `ensureAdmin`, `isLoggedIn`, `isAdmin` and `getLoggedInUserId`.
+  - So a dashboard request that arrives before the handler's save finds a
+    signed-in user. The extra fields are there one save later.
+- **Not covered by a test.** The e2e can't reach Google's sign-in.
+
+### Advisor consult before section 20
+
+The advisor changed the plan here:
+- **How the race was reproduced.** The owner suggested CPU throttling or a
+  delay before the save. I used the delay: a `BEFORE INSERT` trigger with
+  `pg_sleep` on `session`, which needs no app code change.
+  - Throttling the browser's CPU slows the next request, so the race
+    happens less, not more.
+  - `dbProxy` latency would also slow the dashboard's session `SELECT`,
+    which runs after the save was sent.
+  - A `NODE_OPTIONS` preload would not reach the app, because
+    `serverEnv` passes it only `PATH`.
+- **The failing step.** It was predicted at step 1 (sign-up), not step 6.
+- **The write count came first.** I counted session writes per sign-in
+  before choosing between a server-side and a client-side fix. Two writes
+  decided it for the client.
+- **Where main ran.** `main` ran in its own worktree, leaving the branch
+  checkout untouched.
+- **The final suite** ran on the bundled Chromium, not the installed
+  Chrome.
+- **After the work:** at the review before this report, the advisor asked
+  for:
+  - runs 2 and 3 of predictions 5 and 7;
+  - this section's check of server-side redirects;
+  - this note.
