@@ -895,3 +895,66 @@ makes 8 Postgres queries with Postgres sessions and 4 with Redis sessions
 3. Redis uses under **0.15 ms** of CPU per ceremony.
 4. Both pass the SLO in every run with p50 under 10 ms.
 5. 0 false accepts and 0 false rejects.
+
+**E5 actual.** The two commands from section 11, started 04:23:23Z and
+04:25:33Z (2026-12-11) at commit ea3e319 (uncommitted: only `.gitignore`).
+Results: `docs/scale/results/e5-postgres.json`, `e5-redis.json`. Cost per
+ceremony = mean CPU% × 10 / 600. docker stats reports whole percents, so
+each Postgres figure carries about ±0.01 ms of rounding.
+
+| Run | Postgres CPU per ceremony: Postgres sessions / Redis sessions (ratio) | App CPU per ceremony, 4 apps: Postgres / Redis sessions (change) | Redis | p50 / p99 ms: Postgres / Redis sessions |
+|---|---|---|---|---|
+| 1 | 0.583 / 0.383 ms (66%) | 1.750 / 1.867 ms (+6.7%) | 0.067 ms | 2.9 / 24.1, 2.8 / 18.0 |
+| 2 | 0.583 / 0.417 ms (72%) | 1.817 / 1.900 ms (+4.6%) | 0.067 ms | 3.1 / 15.6, 2.8 / 35.6 |
+| 3 | 0.567 / 0.383 ms (68%) | 1.733 / 1.883 ms (+8.7%) | 0.067 ms | 3.0 / 15.4, 2.8 / 14.2 |
+
+(Runs paired in the order they ran.)
+
+1. *Postgres CPU 35 to 60% of the Postgres-session figure:* **wrong**, 66
+   to 72%. Halving the queries took a third off Postgres's CPU, not half.
+2. *App CPU 5 to 25% lower with Redis sessions:* **wrong, wrong
+   direction**: 4.6 to 8.7% higher in every run.
+3. *Redis under 0.15 ms per ceremony:* **held** (0.067 ms).
+4. *Both pass the SLO, p50 under 10 ms:* **held.**
+5. *0 false accepts, 0 false rejects:* **held.**
+
+**First evidence for miss 1, from data already on file.** A straight line
+through E1's Postgres CPU against rate (10 steps, 50 to 350/s, one
+instance) crosses zero load at 7.0 to 8.3% of a CPU in the three runs, with
+a slope of 0.30 to 0.35 ms per ceremony. So Postgres has a fixed cost (its
+background processes and idle connections) that doesn't shrink when
+sessions leave. If the same 7 to 8 points apply here, the per-ceremony part
+falls from about 27 to about 16 points: close to half. E5b tests this
+directly, along with which statements cost what and what the Redis client
+costs in the app.
+
+## 12. E5b, explaining the E5 misses: prediction
+
+**Method.** 4 instances, two steps (150/s, then 600/s), 3 runs per store,
+with per-statement statistics in Postgres (`pg_stat_statements`) and the
+apps under the CPU profiler (which slows the apps but not Postgres):
+
+    node scripts/scale/run.js --name e5b-<postgres|redis> --instances 4 \
+      --rates 150,600 --runs 3 --duration 30 --warmup 5 \
+      --env PG_PRELOAD=pg_stat_statements --profile-dir <scratch> \
+      [--env SESSION_STORE=redis]
+
+Disclosure: before writing this I ran a 5-second smoke check of the
+statement capture (1 instance, 20/s, Postgres sessions, not kept). It
+showed the session statements at about 42% of execution time and the
+challenge insert as the costliest statement per call.
+
+1. **Fixed cost.** The line through each run's 150/s and 600/s Postgres
+   CPU crosses zero load at **4 to 12% of a CPU** for both stores, within
+   4 points of each other, and the per-ceremony slope with Redis sessions
+   is **45 to 60%** of the slope with Postgres sessions.
+2. **Statements.** With Postgres sessions, at 600/s, the session
+   statements take **35 to 50%** of Postgres execution time, and the
+   challenge insert (which also deletes expired challenges) costs the most
+   per call.
+3. **App side.** With Redis sessions the Redis client (`@redis/client`,
+   inclusive) takes **8 to 20%** of the apps' busy CPU, while the pg
+   driver's share falls by only **2 to 6 points**: the Redis client costs
+   the apps more than the four queries it replaces.
+4. App CPU per ceremony is again higher with Redis sessions, by **2 to
+   10%** (profiler on, so only the direction and rough size compare).

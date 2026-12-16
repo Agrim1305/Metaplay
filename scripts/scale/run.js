@@ -173,8 +173,18 @@ const throttleDelta = (a, b) => Object.fromEntries(Object.keys(b).filter((k) => 
   throttled_ms: Math.round((b[k].throttled_usec - a[k].throttled_usec) / 1000)
 }]));
 
+const psql = (sql) => compose(['exec', '-T', 'postgres', 'psql', '-U', 'postgres', '-d', 'metaplay_scale', '-qAt', '-F', '\t', '-c', sql]);
+// E5b: with --env PG_PRELOAD=pg_stat_statements, each step records calls and
+// execution time per statement (warm-up included; use the shares and the
+// per-call times, not the totals).
+const STATEMENTS = ENV.PG_PRELOAD === 'pg_stat_statements';
+
 async function step(rate) {
-  compose(['exec', '-T', 'postgres', 'psql', '-U', 'postgres', '-d', 'metaplay_scale', '-qc', 'TRUNCATE session, passkey_challenges']);
+  psql('TRUNCATE session, passkey_challenges');
+  if (STATEMENTS) {
+    psql('CREATE EXTENSION IF NOT EXISTS pg_stat_statements');
+    psql('SELECT pg_stat_statements_reset()');
+  }
   const script = LOAD === 'read' ? 'scripts/load/read-load.js' : 'scripts/load/signin-load.js';
   const cg0 = cgroupStats();
   const stats = statsSampler();
@@ -191,7 +201,13 @@ async function step(rate) {
   // Container start takes about a second; measure CPU over the last DURATION s.
   const cpu = cpuSummary(samples, ended - DURATION * 1000, ended);
   const pass = result.p99_ms !== null && result.p99_ms < SLO.p99_ms && result.error_rate < SLO.error_rate;
-  return { rate, pass, ...result, cpu, throttling, wall_s: Math.round((ended - started) / 1000) };
+  const statements = STATEMENTS
+    ? psql(`SELECT calls, round(total_exec_time::numeric, 1), regexp_replace(query, '\\s+', ' ', 'g')
+            FROM pg_stat_statements WHERE dbid = (SELECT oid FROM pg_database WHERE datname = 'metaplay_scale')
+            ORDER BY total_exec_time DESC LIMIT 20`).trim().split('\n').filter(Boolean)
+      .map((l) => { const [calls, ms, query] = l.split('\t'); return { calls: Number(calls), total_exec_ms: Number(ms), query }; })
+    : undefined;
+  return { rate, pass, ...result, cpu, throttling, statements, wall_s: Math.round((ended - started) / 1000) };
 }
 
 function printStep(s) {
