@@ -1409,3 +1409,49 @@ run's check reads 94 to 96 ms at p50.
 - the calibration decision is recorded as a judgment call, not a pass;
 - the finish-time log line is never on in a measured run; the before and
   after lines come from `test/timing.check.js`.
+
+**E9a actual.** The three commands from section 16, 2026-12-16 05:17:07Z to
+05:23:43Z, commit 7079e7c (uncommitted: only `.gitignore`). Results:
+`docs/scale/results/e9a-postgres-95ms.json`, `e9a-redis-0ms.json`,
+`e9a-redis-95ms.json`; the Postgres-session 0 ms baseline is
+`e9-toxi0-5.json`. Every step lasted 35 or 36 s (no sleep; see E9b).
+
+p50 at the 94.8 ms round trip minus p50 at 0 ms, runs 1 / 2 / 3 (paired by
+run):
+
+| | Postgres sessions | predicted | Redis sessions | predicted |
+|---|---|---|---|---|
+| options | 185.0 / 185.2 / 185.4 | 190 ± 10 | 93.0 / 93.3 / 92.8 | 95 ± 8 |
+| verify | 567.5 / 570.8 / 569.2 | 570 ± 20 | 286.9 / 283.9 / 287.1 | 285 ± 15 |
+| ceremony | 751.2 / 753.9 / 753.4 | 760 ± 25 | 375.8 / 374.2 / 378.1 | 380 ± 20 |
+
+1. *The differences hold in every run:* **held**, all 18. Per round trip
+   that is 92.5 to 95.7 ms.
+2. *SLO at 5/s: Postgres sessions fail on verify, Redis sessions pass:*
+   **held.** Postgres sessions: verify p50 578.3 / 581.4 / 579.7, p99
+   654.1 / 640.0 / 590.4 (fail); options p99 256.1 / 234.3 / 206.9 (pass).
+   Redis sessions: verify p50 296.7 / 295.7 / 297.1, p99 307.2 / 321.4 /
+   326.7; options p99 108.0 / 113.2 / 115.0 (pass).
+3. *p99 within 60 ms of p50 for each request type:* **wrong in 2 of 12**:
+   Postgres sessions run 1, options +61.9 and verify +75.8 ms. The other
+   ten were +6.1 to +58.6. With 150 sign-ins per run, p99 is the
+   second-slowest. Cause not identified. It changes no decision: verify
+   fails the SLO at p50.
+
+**E9b, first attempt: discarded (runs 2 and 3).** Same command, 05:23:43Z to
+08:31:06Z. Run 1's 8 steps lasted 36 to 44 s. From 05:29Z the laptop went
+into idle sleep, waking for 20 to 60 s every 2 to 17 minutes (macOS power
+log: 18 sleeps between 15:59 and 18:49 local time). Runs 2 and 3 therefore
+ran in fragments: 12 of their 14 steps lasted 459 to 1,095 s instead of
+about 36 s. They also contained the only failed legitimate sign-ins in
+E9: 4 to 22 per step, all `verify 400`, which fits a challenge that
+expired while the machine slept between options and verify. Kept as
+`e9b-postgres-pool10-attempt1.json`, not used. Run 1 is clean but not used
+either, so all three runs come from the same attempt. E9b is re-run
+unchanged under `caffeinate -ims` (on AC power). `run.js` now marks a step
+SUSPECT if it lasts over a minute longer than warm-up plus duration.
+
+**E9c, first attempt: no data.** The budget makes 21 sign-ins from one IP
+in about a minute, so the 20-per-5-minutes sign-in limit returned 429. It
+now sets `PASSKEY_LOGIN_RATE_LIMIT` (the benchmark knob) for its server.
+Re-run unchanged otherwise.

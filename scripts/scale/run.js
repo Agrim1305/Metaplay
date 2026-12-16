@@ -220,7 +220,12 @@ async function step(rate) {
             ORDER BY total_exec_time DESC LIMIT 20`).trim().split('\n').filter(Boolean)
       .map((l) => { const [calls, ms, query] = l.split('\t'); return { calls: Number(calls), total_exec_ms: Number(ms), query }; })
     : undefined;
-  return { rate, pass, keeps_up: keepsUp, ...result, cpu, throttling, statements, wall_s: Math.round((ended - started) / 1000) };
+  const wallS = Math.round((ended - started) / 1000);
+  // A step lasts warm-up + duration + a few seconds of start-up and drain.
+  // Far longer means the host slept or stalled mid-step (E9b's first
+  // attempt), and the step's numbers can't be trusted.
+  const suspect = wallS > WARMUP + DURATION + 60;
+  return { rate, pass, keeps_up: keepsUp, ...result, cpu, throttling, statements, wall_s: wallS, suspect };
 }
 
 function printStep(s) {
@@ -229,7 +234,7 @@ function printStep(s) {
   const thr = Object.entries(s.throttling).filter(([k]) => k.startsWith('app-')).map(([, v]) => `${v.throttled}/${v.throttled_ms}ms`);
   console.log(`  rate ${String(s.rate).padStart(5)}  ok/s ${String(s.signins_per_s ?? s.requests_per_s).padStart(7)}  done/s ${s.completed_per_s ?? '-'}  p50 ${s.p50_ms}  p95 ${s.p95_ms}  p99 ${s.p99_ms}`
     + `  options p50/p99 ${s.options_p50_ms ?? '-'}/${s.options_p99_ms ?? '-'}  verify p50/p99 ${s.verify_p50_ms ?? '-'}/${s.verify_p99_ms ?? '-'}  err ${(s.error_rate * 100).toFixed(3)}%`
-    + `  FA ${s.false_accepts ?? '-'} FR ${s.false_rejects ?? '-'}  lag99 ${s.send_lag_p99_ms}  cpu app ${apps.join('/')}% pg ${c('postgres')} lg ${c('loadgen')} nginx ${c('nginx')} redis ${c('redis')}  throttled app ${thr.join(' ')} pg ${s.throttling.postgres ? s.throttling.postgres.throttled : '-'}  SLO ${s.pass ? 'PASS' : 'FAIL'}  keeps up ${s.keeps_up === undefined ? '-' : s.keeps_up ? 'yes' : 'no'}`);
+    + `  FA ${s.false_accepts ?? '-'} FR ${s.false_rejects ?? '-'}  lag99 ${s.send_lag_p99_ms}  cpu app ${apps.join('/')}% pg ${c('postgres')} lg ${c('loadgen')} nginx ${c('nginx')} redis ${c('redis')}  throttled app ${thr.join(' ')} pg ${s.throttling.postgres ? s.throttling.postgres.throttled : '-'}  SLO ${s.pass ? 'PASS' : 'FAIL'}  keeps up ${s.keeps_up === undefined ? '-' : s.keeps_up ? 'yes' : 'no'}${s.suspect ? `  SUSPECT: step took ${s.wall_s} s` : ''}`);
 }
 
 (async () => {

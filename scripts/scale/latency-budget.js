@@ -74,7 +74,10 @@ async function oneRun() {
 
   const server = await startServer({
     dbEnv: { ...db, PGHOST: '127.0.0.1', PGPORT: String(proxy.port) },
-    env: { RAWG_BASE_URL: rawg.url, GOOGLE_CALLBACK_URL: `${ORIGIN}/auth/google/callback` }
+    // 21 sign-ins in a few minutes from one IP would hit the 20-per-5-minutes
+    // sign-in limit; the benchmark knob lifts it (one memory-store increment
+    // per request either way).
+    env: { RAWG_BASE_URL: rawg.url, GOOGLE_CALLBACK_URL: `${ORIGIN}/auth/google/callback`, PASSKEY_LOGIN_RATE_LIMIT: '10000' }
   });
   const { base } = server;
   const setup = new Client(base);
