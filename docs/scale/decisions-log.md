@@ -1844,7 +1844,10 @@ per round trip, not 2.
    E9a (36 to 46 times lower; predicted at least 7). Ceiling 500 to at
    least 600/s, against 12 to 13 (38 to at least 50 times; predicted 23 to
    42, wrong because this ran at about 0.1 ms, not 2, and the CPU, not the
-   pool, ran out). The only fix to both latency and capacity.
+   pool, ran out). The only fix to both latency and capacity. (Wrong;
+   corrected 2026-12-16 in the second consult below: Redis sessions also
+   meet the target and double the ceiling. Same region is the only fix that
+   meets the target without adding a service.)
 2. **Redis sessions:** the only fix at 95 ms that meets the SLO, with
    verify's p99 at 296 to 326 ms (about half of today's) up to 26/s, and
    twice the ceiling. Costs: a second stateful service, $0 (in memory
@@ -1942,9 +1945,9 @@ to the advisor, so one consult covered both. It changed the following.
      400/s). They disagree by more than 5 times, and the low-rate fits rest
      on whole-number readings of 4 to 17%.
    - Production's signature check takes 4.5 ms against 1.73 to 1.77 here,
-     2.5 to 2.6 times slower. Scaled by that, a sign-in costs about 2.5 to
-     14.5 ms of a core there, so 0.1 CPU (100 ms a second) would run out at
-     about **7 to 39 sign-ins/s**.
+     2.5 to 2.6 times slower. Scaled by that, a sign-in costs 2.54 (1.0 ×
+     2.54) to 14.5 (5.58 × 2.60) ms of a core there, so 0.1 CPU (100 ms a
+     second) would run out at about **6.9 to 39.4 sign-ins/s**.
    - That range includes 12 to 13, so **whether production's limit is round
      trips or CPU is open**. The README says "on one laptop core". The
      same-region 500 to 600/s is a laptop number, not what production would
@@ -1971,10 +1974,11 @@ to the advisor, so one consult covered both. It changed the following.
      median round trip of 94.8, gives R = 654.1 − 6 × 94.8 = 85.3 ms of app
      time and tail.
    - On production's slower CPU (× 2.6), E9c's 9.3 to 9.5 ms of app time per
-     verify adds about 15 ms, so R ≈ 100 ms.
-   - Verify meets the SLO for any round trip under (500 − 100) / 6 ≈ **65
-     ms**. Today's, Singapore to Sydney, is 95. So the decision holds for any
-     same-region round trip under about 65 ms.
+     verify adds 15.2 ms at most (9.47 × 1.6), so R = 100.5 ms.
+   - Verify meets the SLO for any round trip under (500 − 100.5) / 6 =
+     **66.6 ms**. Today's, Singapore to Sydney, is 95. So the decision holds
+     for any same-region round trip under 66.6 ms. (First written as "about
+     65"; computed exactly in the second consult.)
    - The 36 to 46 and 38 to 50 times multipliers stay out of the README:
      they come from running at about 0.1 ms on a laptop core, and they change
      no decision.
@@ -2160,8 +2164,9 @@ same commands as before, new names). Redis was cut for 15 s, starting at
 All six runs refused 150 sign-ins (50%), every one at `options`, and the
 p99 of a refusal was 7.7 to 8.8 ms (A) and 8.5 to 28.8 ms (B). None timed
 out, none was falsely accepted, and in B none succeeded during the cut. In
-B's run 3 the cut fell 0.2 s early, so seconds 9 and 24 each had 2
-refusals and 8 successes.
+B's run 3 the cut fell 0.2 s early, so second 9 had 2 refusals and 8
+successes, and second 24 had 8 refusals and 2 successes (corrected
+2026-12-16; first written as 2 and 8 for both).
 
 5. *503 at options during the cut, that second's median under 100 ms; no
    timeouts or false accepts; B fails closed:* **held.**
@@ -2230,3 +2235,34 @@ Neither miss is over 25%, and neither changes what E7 decides.
 - Production doesn't need it at today's load. If load ever nears the
   ceiling, turn it on with the cap at the pool size (per instance). A cap
   of 11 might recover the idle-slot loss; that wasn't tested.
+
+## Second advisor consult: before the final report (2026-12-16)
+
+The rule requires a consult before the final report. No new runs. It
+changed the following, all in one commit with this note:
+- **README, decision.** It said same region was "the only fix for both
+  latency and capacity". That is false by its own table: Redis sessions
+  also meet the target and double the ceiling. It now says same region is
+  the only fix that meets the target without adding a service. Section
+  17's actuals carry the same correction.
+- **README, scope.** Latency fails the target today, at any load. Only the
+  capacity work is about knowing the limit.
+- **README, answer.** "Not CPU" is stated for a laptop core only, and the
+  capacity half of the decision is "no change at today's load; production's
+  limit, pool or CPU, is unverified".
+  - **This departs from the answer the step 9 outline expected** ("the limit
+    is DB round trips × pool size, not CPU"). It holds on the laptop, but
+    on Render's 0.1 CPU it is unverified.
+  - The README now says how the owner's planned DevTools check settles it:
+    `Server-Timing`'s `app` minus `db`, summed over options and verify,
+    bounds the CPU time per sign-in.
+- **README, Redis failure.** The before/after now states the trade-off per
+  outage. Before: 100 slow failures and 50 late successes. After: 150 fast
+  failures.
+- **README, exact figures.** Every number is copied as it appears in its
+  source, not rounded. Derived numbers show their formula.
+- **Log corrections:**
+  - the CPU range, 6.9 to 39.4 sign-ins/s (was "7 to 39" from rounded
+    inputs);
+  - the break-even, 66.6 ms (was "about 65");
+  - B's run 3, second 24: 8 refusals and 2 successes (was 2 and 8).
