@@ -79,19 +79,30 @@ latency: 0.12 to 1.46 ms per round trip (§13).
 | Today, pool 10 | 590.4 to 654.1 ms (5/s) | 12 / 13 / 13 | |
 | Pool 20 | 581.8 to 607.1 ms (13 to 26/s) | 26 / 26 / 26 | $0; 20 of Neon's about 105 connections |
 | Redis sessions | 295.5 to 325.9 ms (13 to 26/s) | 26 / 26 / 26 | $0 but loses every session on restart, or $10/month; a new failure mode (section 5) |
-| Database in the app's region | 14.1 to 16.5 ms (5/s) | set by CPU (section 2) | $0; new Neon project, dump and restore, short write freeze |
+| App and database in one region | 14.1 to 16.5 ms (5/s) | set by CPU (section 2) | depends on the option below |
 
 Sources: `e17-pool20.json`, `e17-redis.json`, `e17-same-region.json`;
 prices from neon.com and render.com, read 2026-12-16 (§17).
 
-**Decision: move the Neon database to Singapore, next to the app.**
-- It is the only fix that meets the latency target without adding a
-  service. Redis sessions also meet it, and double the ceiling, but add a
+**Decision: put the app and the database in one region. Which way is
+open; the owner decides after merge.**
+- One region is the only fix that meets the latency target without adding
+  a service. Redis sessions also meet it, and double the ceiling, but add a
   store that can drop every session. Pool 20 doesn't meet it.
-- The decision holds for any same-region round trip under 66.6 ms:
+- **Move Neon to Singapore**, next to the app: $0, but a new Neon project,
+  a dump and restore, and a short write freeze (§17). It moves user data
+  out of Australia: fine here, but a regulated service would have to weigh
+  it.
+- **Or move the app to AWS Sydney**, next to Neon in Sydney (not in the
+  comparison above). It also removes the long round trips, keeps the data
+  in Australia, and puts the app closer to Australian users. Cost: roughly
+  $10 to $20/month after AWS's 6-month free plan (the owner's estimate, not
+  checked here). The CPU question in section 2 would then depend on the
+  AWS instance.
+- Either way meets the target for any round trip under 66.6 ms:
   (500 − 100.5) / 6. Here 100.5 ms is E9a's worst p99 minus 6 round trips
   (654.1 − 6 × 94.8 = 85.3), plus 15.2 ms for production's slower CPU.
-- Measure the new round trip with one query after the move.
+  Measure the new round trip with one query after the move.
 - **No capacity change at today's load.**
 
 **Admission control** (E7, §19, opt-in `ADMISSION_MAX_INFLIGHT`). Cut as not
@@ -150,6 +161,8 @@ Per 15 s outage at 10 sign-ins/s:
   shared.
 
 **Open questions:**
+- *Which way to one region:* Neon to Singapore or the app to AWS Sydney
+  (section 4); the owner decides after merge.
 - *Production's capacity limit:* pool or CPU; the header check in section 3
   settles it.
 - *The low-rate penalty:* each request takes about 7 ms more at 5/s than

@@ -2286,3 +2286,17 @@ Commit `7f147f2`, Node v24.14.0, Apple M4. All passed (exit 0):
   Playwright Chromium, which isn't downloaded here.
 - The e2e test rewrites `docs/passkeys/screenshots/`; those files were
   restored to their committed versions.
+
+## Owner's review before push (2026-12-16)
+
+- **The decision is reopened between two ways to put the app and the
+  database in one region.** The owner decides after merge.
+  - Move Neon to Singapore: what §17 recommended. It moves user data out of
+    Australia, which is fine here, but a regulated service would weigh it.
+  - Move the app to AWS Sydney, next to Neon. This also removes the long
+    round trips, keeps the data in Australia and puts the app closer to
+    Australian users. The owner estimates roughly $10 to $20/month after
+    AWS's 6-month free plan; this was neither measured nor checked here.
+  - The 66.6 ms break-even applies to either.
+- `.gitignore` now ignores every `.env.*` file except `.env.example`. A
+  moved-aside `.env` was briefly in the repo root during step 10.
