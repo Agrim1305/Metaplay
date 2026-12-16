@@ -75,6 +75,9 @@ if ([sessionStore, rateLimitStore, rawgCacheStore].includes('redis') && !redisUr
 if (redisUrl && !/^rediss?:\/\/[^/]/.test(redisUrl)) problems.push('REDIS_URL must be a redis:// or rediss:// URL.');
 const pgPoolMax = wholeNumber('PG_POOL_MAX', 10, 1, 100);
 const admissionMaxInflight = wholeNumber('ADMISSION_MAX_INFLIGHT', 0, 0, 100000);
+// Opt-in timing (utils/server-timing.js, app.js): both off by default.
+const serverTiming = oneOf('SERVER_TIMING', ['off', 'on']) === 'on';
+const logFinishTime = oneOf('LOG_FINISH_TIME', ['off', 'on']) === 'on';
 
 if (problems.length) {
   problems.forEach((p) => console.error(`[config] Refusing to start: ${p}`));
@@ -82,5 +85,6 @@ if (problems.length) {
 }
 
 module.exports = {
-  trustProxyHops, sslDisabled, sessionStore, rateLimitStore, rawgCacheStore, redisUrl, pgPoolMax, admissionMaxInflight
+  trustProxyHops, sslDisabled, sessionStore, rateLimitStore, rawgCacheStore, redisUrl, pgPoolMax, admissionMaxInflight,
+  serverTiming, logFinishTime
 };

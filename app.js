@@ -78,7 +78,27 @@ app.get('/healthz', async (req, res) => {
 // token, not adding one to a single format, keeps it out of any format.
 logger.token('url', (req) => (req.originalUrl || req.url)
   .replace(/^(\/auth\/passkey\/)(?!(?:register|login)\/)[^?]+/i, '$1[redacted]'));
-app.use(logger('dev'));
+// LOG_FINISH_TIME=on (off by default) adds the time to the response's last
+// byte. :response-time stops at the headers, and express-session saves a new
+// or changed session after them (for passkey verify, one more database round
+// trip). morgan writes each line when the response finishes, so :finish-time
+// is read then.
+if (config.logFinishTime) {
+  logger.token('finish-time', (req) => {
+    const [s, ns] = process.hrtime(req._startAt);
+    return (s * 1e3 + ns / 1e6).toFixed(3);
+  });
+  app.use(logger(':method :url :status :response-time ms - :res[content-length] (finish :finish-time ms)'));
+} else {
+  app.use(logger('dev'));
+}
+// SERVER_TIMING=on (off by default): a Server-Timing header on successful
+// passkey sign-in requests (utils/server-timing.js says what it can't include).
+if (config.serverTiming) {
+  const { timeQueries, serverTiming } = require('./utils/server-timing');
+  timeQueries(pool);
+  app.use(['/auth/passkey/login/options', '/auth/passkey/login/verify'], serverTiming);
+}
 
 // Admission control, opt-in (ADMISSION_MAX_INFLIGHT, default 0 = off). Past
 // that many requests in progress, answer 503 with Retry-After at once instead
