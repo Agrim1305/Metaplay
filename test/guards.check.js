@@ -67,14 +67,14 @@ refuses(run(requireConfig, { ...VALID, PASSKEY_LOGIN_RATE_LIMIT: '-5' }),
 // Scale settings (docs/scale/README.md): opt-in, and checked like the rest.
 refuses(run(requireConfig, { ...VALID, SESSION_STORE: 'memcached' }), 'SESSION_STORE must be one of postgres, redis, got "memcached".');
 refuses(run(requireConfig, { ...VALID, RATE_LIMIT_STORE: 'redis' }),
-  'REDIS_URL is required when SESSION_STORE, RATE_LIMIT_STORE or RAWG_CACHE_STORE is redis.');
-refuses(run(requireConfig, { ...VALID, RAWG_CACHE_STORE: 'redis', REDIS_URL: 'localhost:6379' }), 'REDIS_URL must be a redis:// or rediss:// URL.');
+  'REDIS_URL is required when SESSION_STORE or RATE_LIMIT_STORE is redis.');
+refuses(run(requireConfig, { ...VALID, SESSION_STORE: 'redis', REDIS_URL: 'localhost:6379' }), 'REDIS_URL must be a redis:// or rediss:// URL.');
 refuses(run(requireConfig, { ...VALID, PG_POOL_MAX: '0' }), 'PG_POOL_MAX must be a whole number from 1 to 100, got "0".');
 refuses(run(requireConfig, { ...VALID, ADMISSION_MAX_INFLIGHT: '-1' }), 'ADMISSION_MAX_INFLIGHT must be a whole number from 0 to 100000, got "-1".');
 r = run(`console.log(JSON.stringify(${requireConfig}))`, VALID);
 assert.deepStrictEqual(
-  (({ sessionStore, rateLimitStore, rawgCacheStore, pgPoolMax, admissionMaxInflight }) => ({ sessionStore, rateLimitStore, rawgCacheStore, pgPoolMax, admissionMaxInflight }))(JSON.parse(r.stdout)),
-  { sessionStore: 'postgres', rateLimitStore: 'memory', rawgCacheStore: 'memory', pgPoolMax: 10, admissionMaxInflight: 0 },
+  (({ sessionStore, rateLimitStore, pgPoolMax, admissionMaxInflight }) => ({ sessionStore, rateLimitStore, pgPoolMax, admissionMaxInflight }))(JSON.parse(r.stdout)),
+  { sessionStore: 'postgres', rateLimitStore: 'memory', pgPoolMax: 10, admissionMaxInflight: 0 },
   'unset scale settings keep today\'s behaviour'
 );
 // Several problems are all reported, not just the first.

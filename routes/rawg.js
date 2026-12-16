@@ -9,17 +9,11 @@ const { ensureAuth } = require("../utils/auth");
 const { RAWG_API_KEY } = process.env;
 const RAWG = process.env.RAWG_BASE_URL || "https://api.rawg.io/api";
 
-// Simple in-memory cache with TTL, one per instance. RAWG_CACHE_STORE=redis
-// (opt-in, docs/scale/README.md) shares one cache across instances instead;
-// then getCached returns a promise, so callers await it either way.
+// Simple in-memory cache with TTL
 const cache = new Map();
 const CACHE_TTL = 1000 * 60 * 60; // 1 hour
-const shared = require("../config").rawgCacheStore === "redis" ? require("../utils/redis").client : null;
 
 function getCached(key) {
-  if (shared) {
-    return shared.get(`rawg:${key}`).then((v) => (v ? JSON.parse(v) : null), () => null);
-  }
   const item = cache.get(key);
   if (!item) return null;
   if (Date.now() - item.timestamp > CACHE_TTL) {
@@ -30,10 +24,6 @@ function getCached(key) {
 }
 
 function setCached(key, data) {
-  if (shared) {
-    shared.set(`rawg:${key}`, JSON.stringify(data), { EX: CACHE_TTL / 1000 }).catch(() => {});
-    return;
-  }
   cache.set(key, {
     data,
     timestamp: Date.now(),
@@ -70,7 +60,7 @@ function stripKey(data) {
 // Public (no login): cover art for the landing page's cover wall.
 // Returns only names and images so it can't be used as an open RAWG proxy.
 router.get("/public/trending", async (req, res) => {
-  const cached = await getCached("public:trending");
+  const cached = getCached("public:trending");
   if (cached) return res.json(cached);
   const params = new URLSearchParams({
     key: RAWG_API_KEY,
@@ -101,7 +91,7 @@ router.get("/games/:id/screenshots", async (req, res) => {
   if (isNaN(gameId) || gameId < 1) {
     return res.status(400).json({ error: "Invalid game ID" });
   }
-  const cached = await getCached(`shots:${gameId}`);
+  const cached = getCached(`shots:${gameId}`);
   if (cached) return res.json(cached);
   try {
     const rawgResp = await fetchWithTimeout(
@@ -133,7 +123,7 @@ router.get("/games/:id", async (req, res) => {
   }
 
   // Check cache first
-  const cached = await getCached(`game:${gameId}`);
+  const cached = getCached(`game:${gameId}`);
   if (cached) {
     return res.json(cached);
   }
@@ -175,9 +165,8 @@ router.post("/games/batch", async (req, res) => {
   const uncachedIds = [];
 
   // Check cache for each ID
-  const hits = await Promise.all(validIds.map((id) => getCached(`game:${id}`)));
-  validIds.forEach((id, i) => {
-    const cached = hits[i];
+  validIds.forEach((id) => {
+    const cached = getCached(`game:${id}`);
     if (cached) {
       results[id] = cached;
     } else {
@@ -225,7 +214,7 @@ router.get("/games", async (req, res) => {
 
   // Cache key = the client query (exclude the API key so it isn't stored).
   const cacheKey = `games:${new URLSearchParams(req.query).toString()}`;
-  const cached = await getCached(cacheKey);
+  const cached = getCached(cacheKey);
   if (cached) {
     return res.json(cached);
   }

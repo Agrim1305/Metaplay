@@ -13,7 +13,7 @@
 //
 // Run: node scripts/scale/run.js --name e1-baseline --instances 1 --rates 50,100,150 \
 //        [--runs 3] [--duration 30] [--warmup 5] [--users 2000] [--workers 2] \
-//        [--env SESSION_STORE=redis] [--stop-after 2] [--load signin|read]
+//        [--env SESSION_STORE=redis] [--stop-after 2]
 const fs = require('fs');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
@@ -34,7 +34,6 @@ const WARMUP = arg('warmup', 5);
 const USERS = arg('users', 2000);
 const WORKERS = arg('workers', 2);
 const STOP_AFTER = arg('stop-after', 2);
-const LOAD = arg('load', 'signin');
 const LOAD_ARGS = arg('load-args', '');
 // E2: run the app under `node --cpu-prof`; after each run the app is stopped
 // gracefully (so Node writes the profile) and the profile is copied here.
@@ -49,7 +48,7 @@ const REDIS_VIA_TOXIPROXY = (ENV.APP_REDIS_URL || '').includes('toxiproxy');
 const VIA_TOXIPROXY = ENV.APP_PGHOST === 'toxiproxy' || REDIS_VIA_TOXIPROXY;
 if (!NAME) throw new Error('--name is required');
 
-const SLO = { verify_p99_ms: 500, options_p99_ms: 500, error_rate: 0.001, read_p99_ms: 500 };
+const SLO = { verify_p99_ms: 500, options_p99_ms: 500, error_rate: 0.001 };
 const FILE = path.join(root, 'docker-compose.scale.yml');
 // Only what docker needs, plus the experiment's settings: nothing from the
 // user's shell or the repo .env reaches the containers.
@@ -199,11 +198,10 @@ async function step(rate) {
     const samples = await stats.stop();
     return { rate, pass: null, cpu: cpuSummary(samples, ended - DURATION * 1000, ended), throttling: throttleDelta(cg0, cgroupStats()), wall_s: Math.round((ended - started) / 1000) };
   }
-  const script = LOAD === 'read' ? 'scripts/load/read-load.js' : 'scripts/load/signin-load.js';
   const cg0 = cgroupStats();
   const stats = statsSampler();
   const started = Date.now();
-  const out = await composeAsync(['run', '--rm', '-T', 'loadgen', 'node', script, '--target', 'http://nginx:8080',
+  const out = await composeAsync(['run', '--rm', '-T', 'loadgen', 'node', 'scripts/load/signin-load.js', '--target', 'http://nginx:8080',
     '--rate', String(rate), '--duration', String(DURATION), '--warmup', String(WARMUP),
     '--users', String(USERS), '--workers', String(WORKERS), ...LOAD_ARGS.split(' ').filter(Boolean)]);
   const ended = Date.now();
@@ -214,10 +212,9 @@ async function step(rate) {
   const result = JSON.parse(line.slice(7));
   // Container start takes about a second; measure CPU over the last DURATION s.
   const cpu = cpuSummary(samples, ended - DURATION * 1000, ended);
-  const pass = result.error_rate < SLO.error_rate && (LOAD === 'read'
-    ? result.p99_ms !== null && result.p99_ms < SLO.read_p99_ms
-    : result.verify_p99_ms !== null && result.verify_p99_ms < SLO.verify_p99_ms && result.options_p99_ms < SLO.options_p99_ms);
-  const keepsUp = LOAD === 'read' ? undefined : result.completed_per_s >= 0.99 * result.offered_legit_per_s && result.error_rate < SLO.error_rate;
+  const pass = result.error_rate < SLO.error_rate
+    && result.verify_p99_ms !== null && result.verify_p99_ms < SLO.verify_p99_ms && result.options_p99_ms < SLO.options_p99_ms;
+  const keepsUp = result.completed_per_s >= 0.99 * result.offered_legit_per_s && result.error_rate < SLO.error_rate;
   const statements = STATEMENTS
     ? psql(`SELECT calls, round(total_exec_time::numeric, 1), regexp_replace(query, '\\s+', ' ', 'g')
             FROM pg_stat_statements WHERE dbid = (SELECT oid FROM pg_database WHERE datname = 'metaplay_scale')
@@ -250,7 +247,7 @@ function printStep(s) {
     docker: `Docker ${docker[0]}, VM ${docker[1]} CPUs, ${Math.round(Number(docker[2]) / 2 ** 30)} GB`,
     cpu_limits: { postgres: 2, loadgen: 2, app_each: 1, nginx: 1, redis: 1, 'rawg-mock': 1, toxiproxy: 1 },
     instances: INSTANCES, rates: RATES, duration_s: DURATION, warmup_s: WARMUP, users: USERS, workers: WORKERS,
-    load: LOAD, load_args: LOAD_ARGS, env: ENV, slo: SLO, db_latency_ms: VIA_TOXIPROXY ? DB_LATENCY : null
+    load: 'signin', load_args: LOAD_ARGS, env: ENV, slo: SLO, db_latency_ms: VIA_TOXIPROXY ? DB_LATENCY : null
   });
   const runs = [];
   compose(['--profile', 'load', 'build', '-q']);

@@ -44,11 +44,11 @@ function serverEnv({ port, dbEnv, extra = {} } = {}) {
 
 // The opt-in scale settings (docs/scale/README.md) are the one exception to
 // "nothing inherited": CI runs the whole suite a second time with Redis
-// sessions, rate limits and RAWG cache, so they pass through when set. Only a
+// sessions and rate limits, so they pass through when set. Only a
 // local Redis is allowed.
 function scaleEnv() {
   const out = {};
-  for (const k of ['SESSION_STORE', 'RATE_LIMIT_STORE', 'RAWG_CACHE_STORE', 'REDIS_URL']) {
+  for (const k of ['SESSION_STORE', 'RATE_LIMIT_STORE', 'REDIS_URL']) {
     if (process.env[k]) out[k] = process.env[k];
   }
   if (out.REDIS_URL && !/^redis:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(out.REDIS_URL)) {

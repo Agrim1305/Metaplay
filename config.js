@@ -67,10 +67,9 @@ const oneOf = (name, values) => {
 };
 const sessionStore = oneOf('SESSION_STORE', ['postgres', 'redis']);
 const rateLimitStore = oneOf('RATE_LIMIT_STORE', ['memory', 'redis']);
-const rawgCacheStore = oneOf('RAWG_CACHE_STORE', ['memory', 'redis']);
 const redisUrl = env.REDIS_URL || '';
-if ([sessionStore, rateLimitStore, rawgCacheStore].includes('redis') && !redisUrl) {
-  problems.push('REDIS_URL is required when SESSION_STORE, RATE_LIMIT_STORE or RAWG_CACHE_STORE is redis.');
+if ([sessionStore, rateLimitStore].includes('redis') && !redisUrl) {
+  problems.push('REDIS_URL is required when SESSION_STORE or RATE_LIMIT_STORE is redis.');
 }
 if (redisUrl && !/^rediss?:\/\/[^/]/.test(redisUrl)) problems.push('REDIS_URL must be a redis:// or rediss:// URL.');
 const pgPoolMax = wholeNumber('PG_POOL_MAX', 10, 1, 100);
@@ -85,6 +84,6 @@ if (problems.length) {
 }
 
 module.exports = {
-  trustProxyHops, sslDisabled, sessionStore, rateLimitStore, rawgCacheStore, redisUrl, pgPoolMax, admissionMaxInflight,
+  trustProxyHops, sslDisabled, sessionStore, rateLimitStore, redisUrl, pgPoolMax, admissionMaxInflight,
   serverTiming, logFinishTime
 };
