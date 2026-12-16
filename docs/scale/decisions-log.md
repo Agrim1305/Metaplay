@@ -2300,3 +2300,21 @@ Commit `7f147f2`, Node v24.14.0, Apple M4. All passed (exit 0):
   - The 66.6 ms break-even applies to either.
 - `.gitignore` now ignores every `.env.*` file except `.env.example`. A
   moved-aside `.env` was briefly in the repo root during step 10.
+
+## Owner's review before push, revised (2026-12-16)
+
+This replaces the note above. **The decision stays: move Neon to
+Singapore.** The README's section 4 now adds three things.
+- **Data residency:** the move takes user data out of Australia. That's
+  fine here; a regulated service would have to weigh it.
+- **Options rejected, and why:**
+  - *The app to GCP Cloud Run or AWS Sydney:* it fixes the same miss, but
+    changes the host, the domain (which breaks passkeys), the proxy hop
+    count and cold-start behaviour at once, for about 75 ms more per page
+    (owner's estimate, not measured).
+  - *Azure:* Neon no longer offers Azure regions for new projects. Its
+    regions page, read 2026-12-16, says "You can no longer create new
+    projects in Azure regions."
+  - *Redis sessions:* they add a store that can drop every session.
+- **What would change the decision:** real Australian users, a data
+  residency requirement, or outgrowing Render's free tier.
