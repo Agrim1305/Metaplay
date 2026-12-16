@@ -19,7 +19,8 @@ const { spawnSync } = require('child_process');
 
 const arg = (name, def) => {
   const i = process.argv.indexOf(`--${name}`);
-  return i === -1 ? def : Number(process.argv[i + 1]);
+  if (i === -1) return def;
+  return typeof def === 'number' ? Number(process.argv[i + 1]) : process.argv[i + 1];
 };
 const RUNS = arg('runs', 3);
 const LATENCY = arg('latency', 95);

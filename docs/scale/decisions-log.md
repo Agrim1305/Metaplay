@@ -1270,3 +1270,142 @@ should give 94.6 to 96.0 ms.
 **Prediction:** p50 **94.5 to 96.1 ms**, median of the 12 about 95.2;
 pass, with the paced readings the likeliest to reach 96. If it fails, the
 next try is 90 ms with its own prediction.
+
+**Section 15 actual.** 2026-12-16 05:01:14Z to 05:11:52Z, commit a085cd8
+(uncommitted at start: only `.gitignore`). The script read `--out` as a
+number and wrote `NaN.json`; I renamed it `rtt-calibrate-91.json` (contents
+unchanged, the exact command is in its meta) and fixed the parsing.
+Disclosure: about 2 minutes in, I wrote `utils/server-timing.js`,
+`test/timing.check.js` and edits to `app.js` and `config.js`. The image had
+already been built and nothing ran them.
+
+Toxiproxy p50 round trip at 91 ms, runs 1 / 2 / 3:
+
+| Query, pacing | p50 (ms) |
+|---|---|
+| simple, back to back | 94.65 / 94.48 / 94.40 |
+| simple, every 200 ms | 95.09 / 95.25 / 94.83 |
+| extended, back to back | 94.73 / 94.82 / 95.40 |
+| extended, every 200 ms | 96.05 / 95.88 / 94.67 |
+
+Median of the 12: **94.8 ms**.
+
+- *Prediction (94.5 to 96.1, median about 95.2):* **partly wrong**: two
+  readings fell 0.02 and 0.10 ms below the range, and the median came in
+  0.4 ms lower than predicted.
+- *Pass (all 12 within 94 to 96):* **failed by 0.05 ms on one reading**
+  (extended, paced, run 1: 96.05). No whole-millisecond setting does
+  better: the 12 readings spread over 1.65 ms, so 90 ms would put 7 of
+  them below 94 and 92 ms would put 5 above 96.
+- **Decision: 91 ms for every E9 run, as a judgment call**, because the
+  test I set in advance failed. Two reasons: no whole-millisecond setting
+  does better, and the three extended back-to-back readings, the closest
+  match to how a sign-in's parameterised queries arrive, are all within
+  94 to 96 (94.73, 94.82, 95.40). The median round trip is 94.8 ms.
+
+## 16. E9: the latency model at production's round trip: prediction
+
+(No section 14: that number went to a draft that was never committed.)
+
+**Question.** Does "round trips × 95 ms" predict what each sign-in request
+costs at production's database distance, and what rate does one instance
+sustain? One instance, `PG_POOL_MAX` 10 (the default), no attacks
+(`--attack-ratio 0`), the app reaching Postgres through toxiproxy at
+**91 ms**, the setting that measured a 94.8 ms median round trip (section 15).
+Redis, when used, is reached directly: in production it would be Render Key
+Value in the app's own region.
+
+**Completion counting and earlier results (owner's question).** The old
+result files hold summaries only, so completions can't be recounted
+exactly. The most the two counts can differ is the slowest sign-in divided
+by the step length (sign-ins straddling the window's edges; at a steady
+rate those at the start and end cancel). For every step that met the SLO
+that bound is at most: E1 1.9% (run 2, 225/s, max 563 ms); E1b 1.9%
+(run 3, 600/s); E3 2 instances 3.0% (run 1, 800/s, max 912 ms); E5 0.4%.
+No conclusion rested on a throughput figure within those margins, so
+counting completions changes none of them. Steps that collapsed (max 3 to
+16 s) could differ by 10 to 53%, but they already failed on latency and no
+capacity figure was taken from them. (Owner's expectation: no material
+change where p99 was well under the step length. Agreed.)
+
+**E9a, latency at 5/s** (3 runs each; the Postgres-session 0 ms baseline
+is `e9-toxi0-5`, section 13, same command):
+
+    node scripts/scale/run.js --name e9a-<store>-<0|95>ms --instances 1 \
+      --rates 5 --runs 3 --duration 30 --warmup 5 --load-args "--attack-ratio 0" \
+      --env APP_PGHOST=toxiproxy --db-latency <0|91> --env SESSION_STORE=<postgres|redis>
+
+Runs: `e9a-postgres-95ms`, `e9a-redis-0ms`, `e9a-redis-95ms` ("95ms" names the measured round trip; the setting is 91).
+
+Predicted p50 at 95 ms minus p50 at 0 ms, same store and rate:
+
+| | Postgres sessions | Redis sessions |
+|---|---|---|
+| options | **+190 ± 10 ms** (2 round trips) | **+95 ± 8 ms** (1) |
+| verify | **+570 ± 20 ms** (6) | **+285 ± 15 ms** (3) |
+| ceremony | **+760 ± 25 ms** (8) | **+380 ± 20 ms** (4) |
+
+1. Those differences hold in every run.
+2. SLO at 5/s: Postgres sessions **fail** (verify p99 over 500 ms; options
+   pass); Redis sessions **pass** (verify p99 under 500 ms).
+3. p99 is within 60 ms of p50 for each request type at 95 ms (no queueing
+   at 5/s).
+
+**E9b, the ceiling with Postgres sessions:**
+
+    node scripts/scale/run.js --name e9b-postgres-pool10 --instances 1 \
+      --rates 4,8,10,11,12,13,14,16,20 --runs 3 --duration 30 --warmup 5 \
+      --load-args "--attack-ratio 0" --env APP_PGHOST=toxiproxy --db-latency 91
+
+Little's law: each query holds a pool connection for one round trip, and a
+sign-in makes 8 queries, so it needs 8 × 0.0948 = 0.758 connection-seconds;
+10 connections give at most 10 / 0.758 = **13.2 sign-ins/s**. The
+load generator stops a step after two in a row that neither meet the SLO
+nor keep up, so the run should end at 14 and 16/s.
+
+4. Throughput ceiling (highest step that keeps up): **12 or 13/s** in
+   every run.
+5. At 14 and 16/s (where the run should stop), completed sign-ins per
+   second stay **flat at 12.3 to 13.4**, with **no errors**. Each of a
+   sign-in's 8 queries queues for the pool again, so the queue holds
+   about one query per sign-in in flight. At 16/s the backlog grows by
+   about 2.8 sign-ins a second, so by the end of a 35 s step it reaches
+   about 100: a wait of about 1 s per query and 7 s per sign-in. That is
+   below the 10 s pool and load-generator timeouts, so the pool stays
+   busy and nothing gives up mid-ceremony. (If requests did time out,
+   completions would fall below 13.2, because abandoned sign-ins have
+   already used connection time. I predict they don't.)
+6. SLO ceiling: **none**: verify fails at every rate.
+7. App CPU stays **under 15%** and Postgres CPU **under 10%** at every
+   step: the limit is connections × round trip, not CPU.
+
+**E9c, the latency budget of one sign-in:**
+
+    node scripts/scale/latency-budget.js --runs 3 --latency 93 --signins 21 --check 100
+
+The app on the host against the local test Postgres through the Node test
+proxy, one sign-in at a time, every query timed at the proxy. **This run
+does not use toxiproxy at 91 ms**, unlike the rest of E9: per-query timing
+needs the Node proxy (`test/helpers/db-proxy.js` traces each query), so it
+is calibrated on its own: its own check gave 97.4 ms at 95 ms set (one
+smoke reading), so **93 ms** is set, and the run counts only if each
+run's check reads 94 to 96 ms at p50.
+
+8. The check reads **94.5 to 96.3 ms**.
+9. Each of the 8 queries takes **94 to 99 ms** at the median; the
+   signature check (`verify_ms`) **1 to 6 ms** (production: 4.5);
+   everything else **under 15 ms** per request; the handler's
+   `duration_ms` **383 to 400 ms** (production: 394).
+
+**What the advisor changed (consulted before E9's design):**
+- the Server-Timing work was tested and committed before E9, so no E9
+  image contains uncommitted code, and nothing in the repo changes while
+  the E9 chain runs (I had written files during two earlier runs; neither
+  was affected, since the images were already built);
+- prediction 5 now names a specific behaviour above capacity, flat
+  completions with no timeouts, which the result can prove wrong;
+- E9c's departure from the 91 ms setting is stated, with its own
+  calibration gate;
+- the calibration decision is recorded as a judgment call, not a pass;
+- the finish-time log line is never on in a measured run; the before and
+  after lines come from `test/timing.check.js`.
