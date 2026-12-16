@@ -1,0 +1,15 @@
+*
+!package.json
+!package-lock.json
+!app.js
+!auth.js
+!config.js
+!db.js
+!Schema.sql
+!bin
+!routes
+!utils
+!public
+!scripts
+!test/helpers
+**/* 2.*

@@ -110,6 +110,10 @@ dist
 # VSCode configs
 .vscode/
 .env
+# Any other .env.* file (a moved-aside .env, .env.local, ...) holds secrets
+# too; only the example is committed.
+.env.*
+!.env.example
 
 # Migration artifacts (local only)
 code-to-convert.zip

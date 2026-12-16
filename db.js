@@ -1,7 +1,7 @@
 // config.js loads and validates the PG* settings, including the rule that
 // production never runs without SSL. Required here too so nothing can open
 // the pool without those checks.
-const { sslDisabled } = require('./config');
+const { sslDisabled, pgPoolMax } = require('./config');
 const { Pool, types } = require('pg');
 
 // TIMESTAMP columns hold UTC wall-clock time (the DB runs in GMT). Read them as
@@ -27,7 +27,9 @@ const pool = new Pool({
   // Neon's certificate is publicly trusted, so no CA file is needed; a private
   // CA would go in NODE_EXTRA_CA_CERTS. test/db-tls.check.js proves refusal.
   ssl: !sslDisabled,
-  max: 10,
+  // PG_POOL_MAX (default 10): connections per instance. Every instance's pool
+  // counts against the database's connection limit (docs/scale/README.md).
+  max: pgPoolMax,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 10000
 });

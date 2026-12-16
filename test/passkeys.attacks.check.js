@@ -17,6 +17,7 @@ const { Client: PgClient } = require('pg');
 const { createTestDb } = require('../scripts/create-test-db');
 const { startServer, Client } = require('./helpers/server');
 const { SoftAuthenticator } = require('./helpers/soft-authenticator');
+const { sessionRows } = require('./helpers/sessions');
 
 // The relying party comes from GOOGLE_CALLBACK_URL, as in production. The
 // server never contacts this host; it only compares strings and hashes.
@@ -71,7 +72,7 @@ async function expectRejected(client, fn, { status, reason, event = 'signin_fail
 }
 
 const userId = async (username) => (await db.query('SELECT User_ID AS id FROM MPUser WHERE Username = $1', [username])).rows[0].id;
-const sessionsFor = async (id) => (await db.query(`SELECT count(*)::int AS n FROM session WHERE sess->>'userId' = $1`, [String(id)])).rows[0].n;
+const sessionsFor = async (id) => (await sessionRows(db)).filter((r) => String(r.sess.userId) === String(id)).length;
 const passkeyRow = async (credId) => (await db.query('SELECT User_ID AS "userId", Public_Key AS "publicKey", Sign_Count AS "counter" FROM Passkeys WHERE Credential_ID = $1', [credId])).rows[0];
 
 const tests = [];
@@ -478,8 +479,7 @@ test('audit log: one well-formed line per event, and no secrets anywhere in the 
       secrets.push(['cookie', value], ['cookie', decodeURIComponent(value)]);
     }
   }
-  const { rows } = await db.query('SELECT sid FROM session');
-  rows.forEach((r) => secrets.push(['session ID', r.sid]));
+  (await sessionRows(db)).forEach((r) => secrets.push(['session ID', r.sid]));
   for (const { auth } of [fx.alice, fx.bob]) {
     const { x, y } = auth.publicKey.export({ format: 'jwk' });
     const cose = auth.coseKey();

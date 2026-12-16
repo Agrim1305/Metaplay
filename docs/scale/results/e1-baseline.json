@@ -1,0 +1,2112 @@
+{
+  "meta": {
+    "command": "node scripts/scale/run.js --name e1-baseline --instances 1 --rates 50,100,125,150,175,200,225,250,300,350 --runs 3 --duration 30 --warmup 5",
+    "commit": "aaa5508b0e07ff4962a00035f85c7faa0accd355",
+    "dirty": [
+      "gitignore"
+    ],
+    "date": "2026-12-11T03:11:13.136Z",
+    "node": "v24.14.0",
+    "machine": "Apple M4, 10 cores, 16 GB RAM, Darwin 27.0.0 arm64",
+    "docker": "Docker 29.1.3, VM 10 CPUs, 8 GB",
+    "cpu_limits": {
+      "postgres": 2,
+      "loadgen": 2,
+      "app_each": 1,
+      "nginx": 1,
+      "redis": 1,
+      "rawg-mock": 1,
+      "toxiproxy": 1
+    },
+    "instances": 1,
+    "rates": [
+      50,
+      100,
+      125,
+      150,
+      175,
+      200,
+      225,
+      250,
+      300,
+      350
+    ],
+    "duration_s": 30,
+    "warmup_s": 5,
+    "users": 2000,
+    "workers": 2,
+    "load": "signin",
+    "load_args": "",
+    "env": {},
+    "slo": {
+      "p99_ms": 500,
+      "error_rate": 0.001
+    }
+  },
+  "runs": [
+    {
+      "run": 1,
+      "max_passing_rate": 350,
+      "requests": {
+        "app-1": 67372
+      },
+      "client_ips": {
+        "distinct": 12250,
+        "not_simulated": [],
+        "sample": [
+          "10.0.0.0",
+          "10.1.0.1",
+          "10.1.0.0"
+        ]
+      },
+      "steps": [
+        {
+          "rate": 50,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 50,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 1500,
+          "legit": 1426,
+          "attacks": 74,
+          "signins_ok": 1426,
+          "signins_per_s": 47.5,
+          "p50_ms": 10.5,
+          "p95_ms": 15.9,
+          "p99_ms": 19.5,
+          "max_ms": 40.2,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 74
+          },
+          "send_lag_p50_ms": 2.5,
+          "send_lag_p99_ms": 5.8,
+          "send_lag_max_ms": 7.9,
+          "cpu": {
+            "loadgen": {
+              "mean": 14,
+              "max": 21,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 2,
+              "max": 3,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 16,
+              "max": 22,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 8,
+              "max": 13,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 1,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 35
+        },
+        {
+          "rate": 100,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 100,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 3000,
+          "legit": 2850,
+          "attacks": 150,
+          "signins_ok": 2850,
+          "signins_per_s": 95,
+          "p50_ms": 6.6,
+          "p95_ms": 10.1,
+          "p99_ms": 13.7,
+          "max_ms": 36.4,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 150
+          },
+          "send_lag_p50_ms": 1.4,
+          "send_lag_p99_ms": 4.6,
+          "send_lag_max_ms": 13.3,
+          "cpu": {
+            "loadgen": {
+              "mean": 17,
+              "max": 27,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 3,
+              "max": 4,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 21,
+              "max": 25,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 11,
+              "max": 13,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 35
+        },
+        {
+          "rate": 125,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 125,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 3748,
+          "legit": 3560,
+          "attacks": 188,
+          "signins_ok": 3560,
+          "signins_per_s": 118.7,
+          "p50_ms": 6,
+          "p95_ms": 9.2,
+          "p99_ms": 15.2,
+          "max_ms": 61.5,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 188
+          },
+          "send_lag_p50_ms": 1.3,
+          "send_lag_p99_ms": 4.2,
+          "send_lag_max_ms": 14.7,
+          "cpu": {
+            "loadgen": {
+              "mean": 20,
+              "max": 25,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 4,
+              "max": 6,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 23,
+              "max": 27,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 13,
+              "max": 15,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 35
+        },
+        {
+          "rate": 150,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 150,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 4500,
+          "legit": 4274,
+          "attacks": 226,
+          "signins_ok": 4274,
+          "signins_per_s": 142.5,
+          "p50_ms": 5.2,
+          "p95_ms": 8.4,
+          "p99_ms": 12.6,
+          "max_ms": 44.4,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 226
+          },
+          "send_lag_p50_ms": 1.2,
+          "send_lag_p99_ms": 3.5,
+          "send_lag_max_ms": 9.4,
+          "cpu": {
+            "loadgen": {
+              "mean": 20,
+              "max": 26,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 4,
+              "max": 6,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 26,
+              "max": 30,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 13,
+              "max": 17,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 35
+        },
+        {
+          "rate": 175,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 175,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 5248,
+          "legit": 4984,
+          "attacks": 264,
+          "signins_ok": 4984,
+          "signins_per_s": 166.1,
+          "p50_ms": 4.7,
+          "p95_ms": 13.8,
+          "p99_ms": 113,
+          "max_ms": 181.3,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 264
+          },
+          "send_lag_p50_ms": 0.9,
+          "send_lag_p99_ms": 3.2,
+          "send_lag_max_ms": 12.6,
+          "cpu": {
+            "loadgen": {
+              "mean": 24,
+              "max": 37,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 6,
+              "max": 8,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 29,
+              "max": 48,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 16,
+              "max": 25,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 35
+        },
+        {
+          "rate": 200,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 200,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 6000,
+          "legit": 5700,
+          "attacks": 300,
+          "signins_ok": 5700,
+          "signins_per_s": 190,
+          "p50_ms": 4.6,
+          "p95_ms": 7.2,
+          "p99_ms": 10.7,
+          "max_ms": 80.9,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 300
+          },
+          "send_lag_p50_ms": 1.3,
+          "send_lag_p99_ms": 2.9,
+          "send_lag_max_ms": 7.5,
+          "cpu": {
+            "loadgen": {
+              "mean": 23,
+              "max": 34,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 5,
+              "max": 7,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 29,
+              "max": 34,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 14,
+              "max": 18,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 36
+        },
+        {
+          "rate": 225,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 225,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 6748,
+          "legit": 6412,
+          "attacks": 336,
+          "signins_ok": 6412,
+          "signins_per_s": 213.7,
+          "p50_ms": 4.3,
+          "p95_ms": 6.8,
+          "p99_ms": 17.3,
+          "max_ms": 150.9,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 336
+          },
+          "send_lag_p50_ms": 1.2,
+          "send_lag_p99_ms": 2.9,
+          "send_lag_max_ms": 16.4,
+          "cpu": {
+            "loadgen": {
+              "mean": 24,
+              "max": 33,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 5,
+              "max": 6,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 31,
+              "max": 33,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 15,
+              "max": 17,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 36
+        },
+        {
+          "rate": 250,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 250,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 7500,
+          "legit": 7126,
+          "attacks": 374,
+          "signins_ok": 7126,
+          "signins_per_s": 237.5,
+          "p50_ms": 3.7,
+          "p95_ms": 6.9,
+          "p99_ms": 36.1,
+          "max_ms": 116.4,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 374
+          },
+          "send_lag_p50_ms": 0.7,
+          "send_lag_p99_ms": 2.5,
+          "send_lag_max_ms": 11,
+          "cpu": {
+            "loadgen": {
+              "mean": 25,
+              "max": 37,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 6,
+              "max": 8,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 32,
+              "max": 41,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 16,
+              "max": 21,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 35
+        },
+        {
+          "rate": 300,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 300,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 9000,
+          "legit": 8550,
+          "attacks": 450,
+          "signins_ok": 8550,
+          "signins_per_s": 285,
+          "p50_ms": 3.2,
+          "p95_ms": 5.2,
+          "p99_ms": 8.6,
+          "max_ms": 27.4,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 450
+          },
+          "send_lag_p50_ms": 0.5,
+          "send_lag_p99_ms": 1.9,
+          "send_lag_max_ms": 3.2,
+          "cpu": {
+            "loadgen": {
+              "mean": 26,
+              "max": 35,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 6,
+              "max": 7,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 36,
+              "max": 42,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 17,
+              "max": 20,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 35
+        },
+        {
+          "rate": 350,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 350,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 10500,
+          "legit": 9974,
+          "attacks": 526,
+          "signins_ok": 9974,
+          "signins_per_s": 332.5,
+          "p50_ms": 2.8,
+          "p95_ms": 5.4,
+          "p99_ms": 22.7,
+          "max_ms": 210.6,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 526
+          },
+          "send_lag_p50_ms": 0.4,
+          "send_lag_p99_ms": 1.9,
+          "send_lag_max_ms": 8,
+          "cpu": {
+            "loadgen": {
+              "mean": 30,
+              "max": 38,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 7,
+              "max": 8,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 39,
+              "max": 46,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 18,
+              "max": 22,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 35
+        }
+      ]
+    },
+    {
+      "run": 2,
+      "max_passing_rate": 350,
+      "requests": {
+        "app-1": 67372
+      },
+      "client_ips": {
+        "distinct": 12250,
+        "not_simulated": [],
+        "sample": [
+          "10.1.0.0",
+          "10.0.0.1",
+          "10.0.0.0"
+        ]
+      },
+      "steps": [
+        {
+          "rate": 50,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 50,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 1500,
+          "legit": 1426,
+          "attacks": 74,
+          "signins_ok": 1426,
+          "signins_per_s": 47.5,
+          "p50_ms": 10.4,
+          "p95_ms": 15.1,
+          "p99_ms": 18.4,
+          "max_ms": 31.2,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 74
+          },
+          "send_lag_p50_ms": 2.3,
+          "send_lag_p99_ms": 6,
+          "send_lag_max_ms": 6.1,
+          "cpu": {
+            "loadgen": {
+              "mean": 14,
+              "max": 24,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 3,
+              "max": 3,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 16,
+              "max": 22,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 8,
+              "max": 10,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 1,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 35
+        },
+        {
+          "rate": 100,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 100,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 3000,
+          "legit": 2850,
+          "attacks": 150,
+          "signins_ok": 2850,
+          "signins_per_s": 95,
+          "p50_ms": 5.8,
+          "p95_ms": 8.7,
+          "p99_ms": 10.5,
+          "max_ms": 21.7,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 150
+          },
+          "send_lag_p50_ms": 1,
+          "send_lag_p99_ms": 4.2,
+          "send_lag_max_ms": 5.6,
+          "cpu": {
+            "loadgen": {
+              "mean": 15,
+              "max": 23,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 3,
+              "max": 4,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 20,
+              "max": 29,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 10,
+              "max": 13,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 1,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 35
+        },
+        {
+          "rate": 125,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 125,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 3748,
+          "legit": 3560,
+          "attacks": 188,
+          "signins_ok": 3560,
+          "signins_per_s": 118.7,
+          "p50_ms": 5.6,
+          "p95_ms": 9.5,
+          "p99_ms": 73.5,
+          "max_ms": 152.9,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 188
+          },
+          "send_lag_p50_ms": 1.3,
+          "send_lag_p99_ms": 4.4,
+          "send_lag_max_ms": 11,
+          "cpu": {
+            "loadgen": {
+              "mean": 21,
+              "max": 47,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 4,
+              "max": 9,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 23,
+              "max": 48,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 13,
+              "max": 29,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 35
+        },
+        {
+          "rate": 150,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 150,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 4500,
+          "legit": 4274,
+          "attacks": 226,
+          "signins_ok": 4274,
+          "signins_per_s": 142.5,
+          "p50_ms": 4.9,
+          "p95_ms": 8,
+          "p99_ms": 60.6,
+          "max_ms": 313.9,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 226
+          },
+          "send_lag_p50_ms": 1,
+          "send_lag_p99_ms": 3.1,
+          "send_lag_max_ms": 32.5,
+          "cpu": {
+            "loadgen": {
+              "mean": 19,
+              "max": 28,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 4,
+              "max": 5,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 24,
+              "max": 28,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 12,
+              "max": 14,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 1,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 35
+        },
+        {
+          "rate": 175,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 175,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 5248,
+          "legit": 4984,
+          "attacks": 264,
+          "signins_ok": 4984,
+          "signins_per_s": 166.1,
+          "p50_ms": 4.4,
+          "p95_ms": 6.8,
+          "p99_ms": 9.9,
+          "max_ms": 29.6,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 264
+          },
+          "send_lag_p50_ms": 0.9,
+          "send_lag_p99_ms": 2.7,
+          "send_lag_max_ms": 3.6,
+          "cpu": {
+            "loadgen": {
+              "mean": 23,
+              "max": 30,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 4,
+              "max": 5,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 26,
+              "max": 30,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 13,
+              "max": 15,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 1,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 35
+        },
+        {
+          "rate": 200,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 200,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 6000,
+          "legit": 5700,
+          "attacks": 300,
+          "signins_ok": 5700,
+          "signins_per_s": 190,
+          "p50_ms": 4.1,
+          "p95_ms": 6.4,
+          "p99_ms": 11.7,
+          "max_ms": 60.1,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 300
+          },
+          "send_lag_p50_ms": 0.8,
+          "send_lag_p99_ms": 2.6,
+          "send_lag_max_ms": 21.5,
+          "cpu": {
+            "loadgen": {
+              "mean": 26,
+              "max": 41,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 5,
+              "max": 6,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 28,
+              "max": 36,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 14,
+              "max": 18,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 35
+        },
+        {
+          "rate": 225,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 225,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 6748,
+          "legit": 6412,
+          "attacks": 336,
+          "signins_ok": 6412,
+          "signins_per_s": 213.7,
+          "p50_ms": 3.8,
+          "p95_ms": 8.3,
+          "p99_ms": 265.9,
+          "max_ms": 563.2,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 336
+          },
+          "send_lag_p50_ms": 0.7,
+          "send_lag_p99_ms": 3.3,
+          "send_lag_max_ms": 64.3,
+          "cpu": {
+            "loadgen": {
+              "mean": 30,
+              "max": 89,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 6,
+              "max": 23,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 32,
+              "max": 62,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 16,
+              "max": 39,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 1,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 35
+        },
+        {
+          "rate": 250,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 250,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 7500,
+          "legit": 7126,
+          "attacks": 374,
+          "signins_ok": 7126,
+          "signins_per_s": 237.5,
+          "p50_ms": 3.9,
+          "p95_ms": 6,
+          "p99_ms": 9.3,
+          "max_ms": 29.6,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 374
+          },
+          "send_lag_p50_ms": 1.1,
+          "send_lag_p99_ms": 2.8,
+          "send_lag_max_ms": 4.1,
+          "cpu": {
+            "loadgen": {
+              "mean": 26,
+              "max": 33,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 6,
+              "max": 7,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 32,
+              "max": 42,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 15,
+              "max": 22,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 35
+        },
+        {
+          "rate": 300,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 300,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 9000,
+          "legit": 8550,
+          "attacks": 450,
+          "signins_ok": 8550,
+          "signins_per_s": 285,
+          "p50_ms": 3.7,
+          "p95_ms": 7.6,
+          "p99_ms": 178.2,
+          "max_ms": 435.2,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 450
+          },
+          "send_lag_p50_ms": 0.9,
+          "send_lag_p99_ms": 2.9,
+          "send_lag_max_ms": 28.3,
+          "cpu": {
+            "loadgen": {
+              "mean": 30,
+              "max": 74,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 7,
+              "max": 22,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 39,
+              "max": 82,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 19,
+              "max": 48,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 36
+        },
+        {
+          "rate": 350,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 350,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 10500,
+          "legit": 9974,
+          "attacks": 526,
+          "signins_ok": 9974,
+          "signins_per_s": 332.5,
+          "p50_ms": 2.7,
+          "p95_ms": 5.6,
+          "p99_ms": 112.9,
+          "max_ms": 233.3,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 526
+          },
+          "send_lag_p50_ms": 0.5,
+          "send_lag_p99_ms": 2,
+          "send_lag_max_ms": 4.6,
+          "cpu": {
+            "loadgen": {
+              "mean": 28,
+              "max": 54,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 7,
+              "max": 11,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 40,
+              "max": 67,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 18,
+              "max": 33,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 36
+        }
+      ]
+    },
+    {
+      "run": 3,
+      "max_passing_rate": 350,
+      "requests": {
+        "app-1": 67372
+      },
+      "client_ips": {
+        "distinct": 12250,
+        "not_simulated": [],
+        "sample": [
+          "10.0.0.1",
+          "10.1.0.1",
+          "10.1.0.0"
+        ]
+      },
+      "steps": [
+        {
+          "rate": 50,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 50,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 1500,
+          "legit": 1426,
+          "attacks": 74,
+          "signins_ok": 1426,
+          "signins_per_s": 47.5,
+          "p50_ms": 10.4,
+          "p95_ms": 15.5,
+          "p99_ms": 17.9,
+          "max_ms": 47.2,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 74
+          },
+          "send_lag_p50_ms": 2.3,
+          "send_lag_p99_ms": 5.5,
+          "send_lag_max_ms": 6.5,
+          "cpu": {
+            "loadgen": {
+              "mean": 14,
+              "max": 22,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 3,
+              "max": 3,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 16,
+              "max": 23,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 8,
+              "max": 10,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 1,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 35
+        },
+        {
+          "rate": 100,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 100,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 3000,
+          "legit": 2850,
+          "attacks": 150,
+          "signins_ok": 2850,
+          "signins_per_s": 95,
+          "p50_ms": 6.3,
+          "p95_ms": 10.6,
+          "p99_ms": 108.1,
+          "max_ms": 257,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 150
+          },
+          "send_lag_p50_ms": 1.3,
+          "send_lag_p99_ms": 4.9,
+          "send_lag_max_ms": 96.9,
+          "cpu": {
+            "loadgen": {
+              "mean": 17,
+              "max": 36,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 4,
+              "max": 8,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 22,
+              "max": 33,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 12,
+              "max": 20,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 1,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 35
+        },
+        {
+          "rate": 125,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 125,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 3748,
+          "legit": 3560,
+          "attacks": 188,
+          "signins_ok": 3560,
+          "signins_per_s": 118.7,
+          "p50_ms": 5.2,
+          "p95_ms": 8.3,
+          "p99_ms": 12.6,
+          "max_ms": 31.1,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 188
+          },
+          "send_lag_p50_ms": 1,
+          "send_lag_p99_ms": 3.6,
+          "send_lag_max_ms": 7.4,
+          "cpu": {
+            "loadgen": {
+              "mean": 17,
+              "max": 22,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 4,
+              "max": 5,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 23,
+              "max": 30,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 12,
+              "max": 16,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 1,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 35
+        },
+        {
+          "rate": 150,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 150,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 4500,
+          "legit": 4274,
+          "attacks": 226,
+          "signins_ok": 4274,
+          "signins_per_s": 142.5,
+          "p50_ms": 5,
+          "p95_ms": 8.7,
+          "p99_ms": 91.4,
+          "max_ms": 289.6,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 226
+          },
+          "send_lag_p50_ms": 1,
+          "send_lag_p99_ms": 3.4,
+          "send_lag_max_ms": 48,
+          "cpu": {
+            "loadgen": {
+              "mean": 24,
+              "max": 65,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 5,
+              "max": 14,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 26,
+              "max": 51,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 14,
+              "max": 37,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 35
+        },
+        {
+          "rate": 175,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 175,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 5248,
+          "legit": 4984,
+          "attacks": 264,
+          "signins_ok": 4984,
+          "signins_per_s": 166.1,
+          "p50_ms": 4.9,
+          "p95_ms": 9.1,
+          "p99_ms": 201.6,
+          "max_ms": 398.6,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 264
+          },
+          "send_lag_p50_ms": 1.2,
+          "send_lag_p99_ms": 3.9,
+          "send_lag_max_ms": 149.7,
+          "cpu": {
+            "loadgen": {
+              "mean": 24,
+              "max": 50,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 5,
+              "max": 10,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 28,
+              "max": 46,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 15,
+              "max": 26,
+              "n": 15
+            },
+            "redis": {
+              "mean": 1,
+              "max": 6,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 36
+        },
+        {
+          "rate": 200,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 200,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 6000,
+          "legit": 5700,
+          "attacks": 300,
+          "signins_ok": 5700,
+          "signins_per_s": 190,
+          "p50_ms": 4.1,
+          "p95_ms": 6.3,
+          "p99_ms": 9.4,
+          "max_ms": 26.4,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 300
+          },
+          "send_lag_p50_ms": 1,
+          "send_lag_p99_ms": 2.7,
+          "send_lag_max_ms": 4,
+          "cpu": {
+            "loadgen": {
+              "mean": 22,
+              "max": 30,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 5,
+              "max": 5,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 28,
+              "max": 31,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 13,
+              "max": 15,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 35
+        },
+        {
+          "rate": 225,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 225,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 6748,
+          "legit": 6412,
+          "attacks": 336,
+          "signins_ok": 6412,
+          "signins_per_s": 213.7,
+          "p50_ms": 4.2,
+          "p95_ms": 6.4,
+          "p99_ms": 9.4,
+          "max_ms": 34.5,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 336
+          },
+          "send_lag_p50_ms": 1.1,
+          "send_lag_p99_ms": 2.9,
+          "send_lag_max_ms": 4.6,
+          "cpu": {
+            "loadgen": {
+              "mean": 27,
+              "max": 36,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 6,
+              "max": 9,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 30,
+              "max": 43,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 15,
+              "max": 24,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 35
+        },
+        {
+          "rate": 250,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 250,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 7500,
+          "legit": 7126,
+          "attacks": 374,
+          "signins_ok": 7126,
+          "signins_per_s": 237.5,
+          "p50_ms": 4.2,
+          "p95_ms": 9,
+          "p99_ms": 239.2,
+          "max_ms": 526.8,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 374
+          },
+          "send_lag_p50_ms": 1.2,
+          "send_lag_p99_ms": 9.1,
+          "send_lag_max_ms": 81.4,
+          "cpu": {
+            "loadgen": {
+              "mean": 26,
+              "max": 55,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 6,
+              "max": 11,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 34,
+              "max": 55,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 17,
+              "max": 33,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 1,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 35
+        },
+        {
+          "rate": 300,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 300,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 9000,
+          "legit": 8550,
+          "attacks": 450,
+          "signins_ok": 8550,
+          "signins_per_s": 285,
+          "p50_ms": 3.6,
+          "p95_ms": 7.1,
+          "p99_ms": 96.5,
+          "max_ms": 267.8,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 450
+          },
+          "send_lag_p50_ms": 0.7,
+          "send_lag_p99_ms": 2.7,
+          "send_lag_max_ms": 10.7,
+          "cpu": {
+            "loadgen": {
+              "mean": 29,
+              "max": 49,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 6,
+              "max": 12,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 38,
+              "max": 63,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 18,
+              "max": 33,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 35
+        },
+        {
+          "rate": 350,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 350,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 10500,
+          "legit": 9974,
+          "attacks": 526,
+          "signins_ok": 9974,
+          "signins_per_s": 332.5,
+          "p50_ms": 2.9,
+          "p95_ms": 8.3,
+          "p99_ms": 198.5,
+          "max_ms": 368,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 526
+          },
+          "send_lag_p50_ms": 0.5,
+          "send_lag_p99_ms": 2.4,
+          "send_lag_max_ms": 64.1,
+          "cpu": {
+            "loadgen": {
+              "mean": 30,
+              "max": 49,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 7,
+              "max": 11,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 42,
+              "max": 63,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 19,
+              "max": 32,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "wall_s": 36
+        }
+      ]
+    }
+  ]
+}

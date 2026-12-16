@@ -23,6 +23,10 @@ if (env.GOOGLE_CALLBACK_URL && !URL.canParse(env.GOOGLE_CALLBACK_URL)) {
 if (env.WEBAUTHN_ORIGIN && !URL.canParse(env.WEBAUTHN_ORIGIN)) {
   problems.push(`WEBAUTHN_ORIGIN must be a full URL, got "${env.WEBAUTHN_ORIGIN}".`);
 }
+// For load tests only (a local RAWG mock); unset = the real RAWG API.
+if (env.RAWG_BASE_URL && !/^https?:\/\/[^/]/.test(env.RAWG_BASE_URL)) {
+  problems.push(`RAWG_BASE_URL must be an http(s) URL, got "${env.RAWG_BASE_URL}".`);
+}
 
 // Production database guard. Local and CI Postgres have no TLS and opt out
 // with PGSSLMODE=disable; production must never run without it. Test mode
@@ -47,9 +51,39 @@ if (rawLimit !== undefined && !/^[1-9]\d*$/.test(rawLimit)) {
   problems.push(`PASSKEY_LOGIN_RATE_LIMIT must be a positive whole number, got "${rawLimit}".`);
 }
 
+// Scale settings (docs/scale/README.md). All opt-in: unset keeps today's
+// behaviour (Postgres sessions, in-memory rate limits, 10 connections, no
+// admission control).
+const wholeNumber = (name, def, min, max) => {
+  const raw = env[name];
+  const n = raw === undefined || raw === '' ? def : Number(raw);
+  if (!Number.isInteger(n) || n < min || n > max) problems.push(`${name} must be a whole number from ${min} to ${max}, got "${raw}".`);
+  return n;
+};
+const oneOf = (name, values) => {
+  const v = env[name] || values[0];
+  if (!values.includes(v)) problems.push(`${name} must be one of ${values.join(', ')}, got "${v}".`);
+  return v;
+};
+const sessionStore = oneOf('SESSION_STORE', ['postgres', 'redis']);
+const rateLimitStore = oneOf('RATE_LIMIT_STORE', ['memory', 'redis']);
+const redisUrl = env.REDIS_URL || '';
+if ([sessionStore, rateLimitStore].includes('redis') && !redisUrl) {
+  problems.push('REDIS_URL is required when SESSION_STORE or RATE_LIMIT_STORE is redis.');
+}
+if (redisUrl && !/^rediss?:\/\/[^/]/.test(redisUrl)) problems.push('REDIS_URL must be a redis:// or rediss:// URL.');
+const pgPoolMax = wholeNumber('PG_POOL_MAX', 10, 1, 100);
+const admissionMaxInflight = wholeNumber('ADMISSION_MAX_INFLIGHT', 0, 0, 100000);
+// Opt-in timing (utils/server-timing.js, app.js): both off by default.
+const serverTiming = oneOf('SERVER_TIMING', ['off', 'on']) === 'on';
+const logFinishTime = oneOf('LOG_FINISH_TIME', ['off', 'on']) === 'on';
+
 if (problems.length) {
   problems.forEach((p) => console.error(`[config] Refusing to start: ${p}`));
   process.exit(1);
 }
 
-module.exports = { trustProxyHops, sslDisabled };
+module.exports = {
+  trustProxyHops, sslDisabled, sessionStore, rateLimitStore, redisUrl, pgPoolMax, admissionMaxInflight,
+  serverTiming, logFinishTime
+};

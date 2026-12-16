@@ -1,0 +1,2488 @@
+{
+  "meta": {
+    "command": "node scripts/scale/run.js --name e5b-postgres --instances 4 --rates 150,600 --runs 3 --duration 30 --warmup 5 --env PG_PRELOAD=pg_stat_statements --profile-dir /private/tmp/claude-502/s/774439828002/scratchpad/prof-e5b-postgres",
+    "commit": "8791026fac77218d99e9dc1ed4280ea8be8725ee",
+    "dirty": [
+      "gitignore"
+    ],
+    "date": "2026-12-16T00:52:04.143Z",
+    "node": "v24.14.0",
+    "machine": "Apple M4, 10 cores, 16 GB RAM, Darwin 27.0.0 arm64",
+    "docker": "Docker 29.1.3, VM 10 CPUs, 8 GB",
+    "cpu_limits": {
+      "postgres": 2,
+      "loadgen": 2,
+      "app_each": 1,
+      "nginx": 1,
+      "redis": 1,
+      "rawg-mock": 1,
+      "toxiproxy": 1
+    },
+    "instances": 4,
+    "rates": [
+      150,
+      600
+    ],
+    "duration_s": 30,
+    "warmup_s": 5,
+    "users": 2000,
+    "workers": 2,
+    "load": "signin",
+    "load_args": "",
+    "env": {
+      "PG_PRELOAD": "pg_stat_statements"
+    },
+    "slo": {
+      "p99_ms": 500,
+      "error_rate": 0.001
+    },
+    "db_latency_ms": null
+  },
+  "runs": [
+    {
+      "run": 1,
+      "max_passing_rate": 150,
+      "requests": {
+        "app-1": 7053,
+        "app-2": 7236,
+        "app-3": 5757,
+        "app-4": 6204
+      },
+      "client_ips": {
+        "distinct": 21000,
+        "not_simulated": [],
+        "sample": [
+          "10.1.0.1",
+          "10.1.0.6",
+          "10.0.0.7"
+        ]
+      },
+      "profiles": [
+        {
+          "file": "/private/tmp/claude-502/s/774439828002/scratchpad/prof-e5b-postgres/run-1/metaplay-scale-app-1/CPU.20261216.005206.1.0.001.cpuprofile",
+          "duration_s": 76.6,
+          "samples": 39378,
+          "busy_share_of_samples": 15.1,
+          "groups": {
+            "V8 builtins": 15.2,
+            "node:crypto": 11.6,
+            "V8 garbage collector": 10.5,
+            "express": 5.7,
+            "express-session": 5.1,
+            "pg": 3.6,
+            "native, unattributed": 3.4,
+            "node:streams": 3.3,
+            "node:_http_outgoing": 3,
+            "@simplewebauthn/server": 2.7,
+            "app: routes/passkeys.js": 2.2,
+            "node:buffer": 1.8,
+            "node:_http_server": 1.8,
+            "asn1js": 1.7,
+            "pg-protocol": 1.7,
+            "node:events": 1.6,
+            "morgan": 1.6,
+            "express-rate-limit": 1.6,
+            "passport": 1.4,
+            "pg-pool": 1.4,
+            "node:net": 1.2,
+            "node:stream_base_commons": 1.2,
+            "body-parser": 1.2,
+            "node:_http_common": 1.1,
+            "node:_http_incoming": 1,
+            "raw-body": 0.8,
+            "node:timers": 0.8,
+            "node:process": 0.8,
+            "on-finished": 0.7,
+            "content-type": 0.6,
+            "@peculiar/asn1-schema": 0.6,
+            "node:bootstrap": 0.6,
+            "cookie": 0.5,
+            "node:modules": 0.5,
+            "on-headers": 0.5,
+            "app: app.js": 0.5,
+            "@hexagon/base64": 0.5,
+            "ee-first": 0.5,
+            "@levischuck/tiny-cbor": 0.4,
+            "parseurl": 0.4
+          },
+          "top_functions": {
+            "(garbage collector)": 10.5,
+            "writev": 8.7,
+            "(program)": 3.4,
+            "ecImportKey node:internal/crypto/ec:147": 2.8,
+            "(anonymous) node:internal/crypto/util:461": 2.1,
+            "writeUtf8String": 1.8,
+            "randomFillSync node:internal/crypto/random:127": 1,
+            "initialize passport/lib/middleware/initialize.js:51": 0.9,
+            "runMicrotasks": 0.9,
+            "(anonymous) express-rate-limit/dist/index.cjs:929": 0.8,
+            "Hmac node:internal/crypto/hash:161": 0.8,
+            "addFields pg/lib/result.js:82": 0.8,
+            "handle express/lib/router/layer.js:86": 0.7,
+            "logger morgan/index.js:103": 0.7,
+            "next express/lib/router/index.js:177": 0.7,
+            "consoleCall": 0.7,
+            "(anonymous) routes/passkeys.js:330": 0.6,
+            "normalizeAlgorithm node:internal/crypto/util:336": 0.6,
+            "emit node:events:466": 0.6,
+            "_storeHeader node:_http_outgoing:455": 0.6
+          },
+          "inclusive": {
+            "verifyAuthenticationResponse": 5.5,
+            "generateAuthenticationOptions": 0.1,
+            "session": 5,
+            "logger": 5.8,
+            "audit": 2.3,
+            "jsonParser": 3.2
+          },
+          "inclusive_groups": {
+            "node:process": 54.4,
+            "node:streams": 30.2,
+            "express": 27.7,
+            "node:events": 24.5,
+            "express-session": 23.3,
+            "node:stream_base_commons": 17.7,
+            "app: routes/passkeys.js": 16.7,
+            "@simplewebauthn/server": 15.6,
+            "node:_http_server": 15.2,
+            "V8 builtins": 15.2,
+            "connect-pg-simple": 15.1,
+            "pg": 13.7,
+            "node:net": 13,
+            "pg-pool": 12.7,
+            "node:crypto": 12.4,
+            "node:_http_outgoing": 11,
+            "node:_http_common": 11,
+            "V8 garbage collector": 10.5,
+            "body-parser": 9.7,
+            "app: app.js": 8.4,
+            "raw-body": 8.3,
+            "pg-protocol": 8.2,
+            "morgan": 8,
+            "node:async_hooks": 6.7,
+            "serve-static": 5.2
+          },
+          "native_writes": {
+            "Postgres socket": 5.3,
+            "HTTP responses": 3.4,
+            "logging to stdout": 1.8
+          }
+        },
+        {
+          "file": "/private/tmp/claude-502/s/774439828002/scratchpad/prof-e5b-postgres/run-1/metaplay-scale-app-2/CPU.20261216.005206.1.0.001.cpuprofile",
+          "duration_s": 76.7,
+          "samples": 39415,
+          "busy_share_of_samples": 15.3,
+          "groups": {
+            "V8 builtins": 15.9,
+            "V8 garbage collector": 10.4,
+            "node:crypto": 9.6,
+            "express": 6.1,
+            "express-session": 5.3,
+            "pg": 3.9,
+            "node:_http_outgoing": 3,
+            "native, unattributed": 2.8,
+            "node:streams": 2.8,
+            "@simplewebauthn/server": 2.7,
+            "node:events": 2.1,
+            "node:_http_server": 2,
+            "express-rate-limit": 1.9,
+            "pg-protocol": 1.8,
+            "app: routes/passkeys.js": 1.8,
+            "morgan": 1.6,
+            "pg-pool": 1.5,
+            "asn1js": 1.5,
+            "passport": 1.4,
+            "body-parser": 1.4,
+            "raw-body": 1.2,
+            "node:buffer": 1.2,
+            "node:_http_common": 1.1,
+            "node:stream_base_commons": 1,
+            "node:net": 1,
+            "node:process": 1,
+            "on-finished": 0.9,
+            "node:_http_incoming": 0.9,
+            "node:util": 0.8,
+            "node:bootstrap": 0.7,
+            "node:timers": 0.6,
+            "node:modules": 0.6,
+            "connect-pg-simple": 0.6,
+            "@peculiar/asn1-schema": 0.5,
+            "content-type": 0.5,
+            "cookie": 0.5,
+            "type-is": 0.5,
+            "app: app.js": 0.4,
+            "@levischuck/tiny-cbor": 0.4,
+            "@hexagon/base64": 0.4
+          },
+          "top_functions": {
+            "(garbage collector)": 10.4,
+            "writev": 8.5,
+            "(program)": 2.8,
+            "ecImportKey node:internal/crypto/ec:147": 2.4,
+            "writeUtf8String": 1.7,
+            "(anonymous) node:internal/crypto/util:461": 1.6,
+            "addFields pg/lib/result.js:82": 1,
+            "initialize passport/lib/middleware/initialize.js:51": 1,
+            "runMicrotasks": 1,
+            "emit node:events:466": 0.9,
+            "handle express/lib/router/layer.js:86": 0.9,
+            "(anonymous) express-rate-limit/dist/index.cjs:929": 0.9,
+            "consoleCall": 0.9,
+            "randomFillSync node:internal/crypto/random:127": 0.7,
+            "next express/lib/router/index.js:177": 0.7,
+            "session express-session/index.js:185": 0.7,
+            "Hmac node:internal/crypto/hash:161": 0.7,
+            "prepareObject pg/lib/utils.js:72": 0.7,
+            "logger morgan/index.js:103": 0.6,
+            "writeHead node:_http_server:353": 0.6
+          },
+          "inclusive": {
+            "verifyAuthenticationResponse": 5.1,
+            "generateAuthenticationOptions": 0.1,
+            "session": 4.9,
+            "logger": 6.1,
+            "audit": 2.4,
+            "jsonParser": 3.5
+          },
+          "inclusive_groups": {
+            "node:process": 55.5,
+            "node:streams": 30.7,
+            "express": 28.8,
+            "node:events": 26.2,
+            "express-session": 24.1,
+            "node:stream_base_commons": 18.1,
+            "app: routes/passkeys.js": 17.2,
+            "connect-pg-simple": 16.1,
+            "V8 builtins": 15.9,
+            "node:_http_server": 15.5,
+            "pg": 14,
+            "@simplewebauthn/server": 14,
+            "node:net": 12.8,
+            "pg-pool": 12.5,
+            "node:_http_common": 11,
+            "node:_http_outgoing": 11,
+            "node:crypto": 10.8,
+            "V8 garbage collector": 10.4,
+            "body-parser": 9.8,
+            "pg-protocol": 9,
+            "raw-body": 8.9,
+            "app: app.js": 8.7,
+            "morgan": 8.3,
+            "node:async_hooks": 6.7,
+            "serve-static": 5.1
+          },
+          "native_writes": {
+            "Postgres socket": 5.5,
+            "HTTP responses": 3,
+            "logging to stdout": 1.7
+          }
+        },
+        {
+          "file": "/private/tmp/claude-502/s/774439828002/scratchpad/prof-e5b-postgres/run-1/metaplay-scale-app-3/CPU.20261216.005206.1.0.001.cpuprofile",
+          "duration_s": 76.8,
+          "samples": 39387,
+          "busy_share_of_samples": 14,
+          "groups": {
+            "V8 builtins": 15.3,
+            "V8 garbage collector": 11.8,
+            "node:crypto": 10.2,
+            "express": 5.7,
+            "express-session": 5.4,
+            "pg": 4,
+            "native, unattributed": 3.2,
+            "node:streams": 2.9,
+            "node:_http_outgoing": 2.7,
+            "@simplewebauthn/server": 2.6,
+            "node:_http_server": 2.4,
+            "node:events": 2,
+            "morgan": 2,
+            "node:buffer": 1.9,
+            "pg-pool": 1.8,
+            "express-rate-limit": 1.7,
+            "pg-protocol": 1.7,
+            "passport": 1.6,
+            "asn1js": 1.4,
+            "app: routes/passkeys.js": 1.4,
+            "body-parser": 1.3,
+            "node:stream_base_commons": 1.1,
+            "node:_http_incoming": 1.1,
+            "node:_http_common": 0.9,
+            "node:net": 0.8,
+            "node:process": 0.8,
+            "node:modules": 0.7,
+            "content-type": 0.7,
+            "raw-body": 0.7,
+            "node:timers": 0.7,
+            "connect-pg-simple": 0.6,
+            "node:util": 0.6,
+            "@peculiar/asn1-schema": 0.5,
+            "ee-first": 0.5,
+            "on-finished": 0.5,
+            "cookie": 0.5,
+            "@hexagon/base64": 0.5,
+            "parseurl": 0.5,
+            "node:bootstrap": 0.5,
+            "on-headers": 0.5
+          },
+          "top_functions": {
+            "(garbage collector)": 11.8,
+            "writev": 8.7,
+            "(program)": 3.2,
+            "(anonymous) node:internal/crypto/util:461": 2.1,
+            "ecImportKey node:internal/crypto/ec:147": 2,
+            "writeUtf8String": 1.9,
+            "(anonymous) express-rate-limit/dist/index.cjs:929": 1,
+            "initialize passport/lib/middleware/initialize.js:51": 0.9,
+            "randomFillSync node:internal/crypto/random:127": 0.9,
+            "runMicrotasks": 0.8,
+            "session express-session/index.js:185": 0.8,
+            "logger morgan/index.js:103": 0.8,
+            "Hmac node:internal/crypto/hash:161": 0.8,
+            "writeHead node:_http_server:353": 0.7,
+            "addFields pg/lib/result.js:82": 0.7,
+            "handle express/lib/router/layer.js:86": 0.7,
+            "write_ node:_http_outgoing:945": 0.6,
+            "prepareObject pg/lib/utils.js:72": 0.6,
+            "emit node:events:466": 0.6,
+            "next express/lib/router/index.js:177": 0.5
+          },
+          "inclusive": {
+            "verifyAuthenticationResponse": 4.7,
+            "generateAuthenticationOptions": 0.4,
+            "session": 5.9,
+            "logger": 5.3,
+            "audit": 2.1,
+            "jsonParser": 2.7
+          },
+          "inclusive_groups": {
+            "node:process": 55.5,
+            "node:streams": 31.6,
+            "express": 28.3,
+            "node:events": 25.8,
+            "express-session": 23.6,
+            "node:stream_base_commons": 18.3,
+            "app: routes/passkeys.js": 17,
+            "V8 builtins": 15.3,
+            "node:_http_server": 14.4,
+            "@simplewebauthn/server": 14.3,
+            "connect-pg-simple": 13.6,
+            "pg": 13.5,
+            "node:net": 12.9,
+            "pg-pool": 12.5,
+            "V8 garbage collector": 11.8,
+            "node:_http_outgoing": 11.6,
+            "node:crypto": 11.3,
+            "body-parser": 9.8,
+            "node:_http_common": 9.8,
+            "app: app.js": 9.2,
+            "pg-protocol": 8.8,
+            "raw-body": 8.7,
+            "morgan": 8.1,
+            "node:async_hooks": 7.1,
+            "serve-static": 6
+          },
+          "native_writes": {
+            "Postgres socket": 5.1,
+            "HTTP responses": 3.5,
+            "logging to stdout": 1.9
+          }
+        },
+        {
+          "file": "/private/tmp/claude-502/s/774439828002/scratchpad/prof-e5b-postgres/run-1/metaplay-scale-app-4/CPU.20261216.005206.1.0.001.cpuprofile",
+          "duration_s": 76.8,
+          "samples": 39522,
+          "busy_share_of_samples": 14.8,
+          "groups": {
+            "V8 builtins": 15.4,
+            "node:crypto": 10.5,
+            "V8 garbage collector": 10.4,
+            "express": 5.8,
+            "express-session": 5.3,
+            "pg": 3.7,
+            "node:streams": 3.7,
+            "node:_http_outgoing": 3.1,
+            "native, unattributed": 2.9,
+            "@simplewebauthn/server": 2.9,
+            "node:events": 2,
+            "node:_http_server": 1.9,
+            "pg-protocol": 1.9,
+            "express-rate-limit": 1.8,
+            "passport": 1.8,
+            "pg-pool": 1.6,
+            "node:buffer": 1.6,
+            "morgan": 1.5,
+            "app: routes/passkeys.js": 1.5,
+            "body-parser": 1.4,
+            "node:stream_base_commons": 1.4,
+            "asn1js": 1.3,
+            "node:_http_common": 1.3,
+            "node:_http_incoming": 0.9,
+            "raw-body": 0.9,
+            "node:bootstrap": 0.9,
+            "node:net": 0.8,
+            "node:timers": 0.8,
+            "node:process": 0.7,
+            "content-type": 0.7,
+            "on-finished": 0.6,
+            "cookie": 0.6,
+            "@hexagon/base64": 0.5,
+            "app: app.js": 0.5,
+            "connect-pg-simple": 0.5,
+            "node:modules": 0.5,
+            "parseurl": 0.5,
+            "type-is": 0.5,
+            "@peculiar/asn1-schema": 0.4,
+            "node:util": 0.4
+          },
+          "top_functions": {
+            "(garbage collector)": 10.4,
+            "writev": 9.1,
+            "(program)": 2.9,
+            "ecImportKey node:internal/crypto/ec:147": 2.5,
+            "(anonymous) node:internal/crypto/util:461": 1.9,
+            "writeUtf8String": 1.9,
+            "initialize passport/lib/middleware/initialize.js:51": 1,
+            "emit node:events:466": 1,
+            "(anonymous) express-rate-limit/dist/index.cjs:929": 0.9,
+            "randomFillSync node:internal/crypto/random:127": 0.8,
+            "runMicrotasks": 0.8,
+            "handle express/lib/router/layer.js:86": 0.8,
+            "consoleCall": 0.7,
+            "addFields pg/lib/result.js:82": 0.7,
+            "prepareObject pg/lib/utils.js:72": 0.7,
+            "parserOnHeadersComplete node:_http_common:77": 0.6,
+            "Hmac node:internal/crypto/hash:161": 0.6,
+            "session express-session/index.js:185": 0.6,
+            "writeHead node:_http_server:353": 0.6,
+            "logger morgan/index.js:103": 0.6
+          },
+          "inclusive": {
+            "verifyAuthenticationResponse": 5.1,
+            "generateAuthenticationOptions": 0.3,
+            "session": 5.1,
+            "logger": 5.3,
+            "audit": 2.3,
+            "jsonParser": 3.1
+          },
+          "inclusive_groups": {
+            "node:process": 55.8,
+            "node:streams": 32.1,
+            "express": 28.4,
+            "node:events": 25.3,
+            "express-session": 24,
+            "node:stream_base_commons": 19.2,
+            "app: routes/passkeys.js": 17.5,
+            "V8 builtins": 15.4,
+            "node:_http_server": 15.1,
+            "@simplewebauthn/server": 14.7,
+            "connect-pg-simple": 14.4,
+            "pg": 13.8,
+            "node:net": 13.4,
+            "pg-pool": 12.6,
+            "node:_http_outgoing": 11.8,
+            "node:crypto": 11.3,
+            "node:_http_common": 10.7,
+            "V8 garbage collector": 10.4,
+            "body-parser": 9.8,
+            "pg-protocol": 9.1,
+            "raw-body": 8.5,
+            "app: app.js": 8.3,
+            "morgan": 7.7,
+            "node:async_hooks": 6.8,
+            "serve-static": 5.2
+          },
+          "native_writes": {
+            "Postgres socket": 5.6,
+            "HTTP responses": 3.5,
+            "logging to stdout": 1.9
+          }
+        }
+      ],
+      "steps": [
+        {
+          "rate": 150,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 150,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 4500,
+          "legit": 4274,
+          "attacks": 226,
+          "signins_ok": 4274,
+          "signins_per_s": 142.5,
+          "p50_ms": 4.5,
+          "p95_ms": 7.1,
+          "p99_ms": 12.2,
+          "max_ms": 54.1,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 226
+          },
+          "send_lag_p50_ms": 0.4,
+          "send_lag_p99_ms": 1.9,
+          "send_lag_max_ms": 7.3,
+          "cpu": {
+            "loadgen": {
+              "mean": 18,
+              "max": 23,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 4,
+              "max": 5,
+              "n": 15
+            },
+            "app-4": {
+              "mean": 11,
+              "max": 14,
+              "n": 15
+            },
+            "app-3": {
+              "mean": 10,
+              "max": 14,
+              "n": 15
+            },
+            "app-2": {
+              "mean": 13,
+              "max": 15,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 12,
+              "max": 16,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 12,
+              "max": 15,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 1,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "throttling": {
+            "app-1": {
+              "periods": 370,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "app-2": {
+              "periods": 370,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "app-3": {
+              "periods": 370,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "app-4": {
+              "periods": 370,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "nginx-1": {
+              "periods": 354,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "postgres-1": {
+              "periods": 358,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "rawg-mock-1": {
+              "periods": 2,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "redis-1": {
+              "periods": 163,
+              "throttled": 0,
+              "throttled_ms": 0
+            }
+          },
+          "statements": [
+            {
+              "calls": 5250,
+              "total_exec_ms": 149.5,
+              "query": "WITH expired AS (DELETE FROM Passkey_Challenges WHERE Expires_At < NOW()) INSERT INTO Passkey_Challenges (Challenge, Purpose, Expires_At) VALUES ($1, $2, NOW() + $3 * INTERVAL $4)"
+            },
+            {
+              "calls": 10500,
+              "total_exec_ms": 147,
+              "query": "INSERT INTO \"session\" (sess, expire, sid) SELECT $1, to_timestamp($2), $3 ON CONFLICT (sid) DO UPDATE SET sess=$1, expire=to_timestamp($2) RETURNING sid"
+            },
+            {
+              "calls": 4988,
+              "total_exec_ms": 62.3,
+              "query": "UPDATE Passkeys SET Sign_Count = $1, Last_Used_At = NOW() WHERE Credential_ID = $2"
+            },
+            {
+              "calls": 5250,
+              "total_exec_ms": 56,
+              "query": "SELECT p.Credential_ID AS \"id\", p.Public_Key AS \"publicKey\", p.Sign_Count AS \"counter\", p.Transports AS \"transports\", u.User_ID AS \"userId\", u.Username AS \"username\", u.Role AS \"role\" FROM Passkeys p JOIN MPUser u ON u.User_ID = p.User_ID WHERE p.Credential_ID = $1"
+            },
+            {
+              "calls": 5250,
+              "total_exec_ms": 46.9,
+              "query": "DELETE FROM Passkey_Challenges WHERE Challenge = $1 AND Purpose = $2 RETURNING Expires_At > NOW() AS \"fresh\""
+            },
+            {
+              "calls": 5250,
+              "total_exec_ms": 39.4,
+              "query": "SELECT sess FROM \"session\" WHERE sid = $1 AND expire >= to_timestamp($2)"
+            },
+            {
+              "calls": 4988,
+              "total_exec_ms": 25.5,
+              "query": "DELETE FROM \"session\" WHERE sid = $1"
+            },
+            {
+              "calls": 4,
+              "total_exec_ms": 0.9,
+              "query": "CREATE INDEX IF NOT EXISTS IDX_Passkeys_User ON Passkeys (User_ID)"
+            },
+            {
+              "calls": 4,
+              "total_exec_ms": 0.7,
+              "query": "CREATE TABLE IF NOT EXISTS Passkeys ( Credential_ID TEXT PRIMARY KEY, User_ID INT NOT NULL REFERENCES MPUser(User_ID) ON DELETE CASCADE, Public_Key BYTEA NOT NULL, Sign_Count BIGINT NOT NULL DEFAULT 0, Transports TEXT, Device_Type TEXT, Backed_Up BOOLEAN NOT NULL DEFAULT FALSE, Name TEXT NOT NULL DEFAULT 'Passkey', Created_At TIMESTAMP NOT NULL DEFAULT NOW(), Last_Used_At TIMESTAMP )"
+            },
+            {
+              "calls": 4,
+              "total_exec_ms": 0.1,
+              "query": "SELECT to_regclass($1::text)"
+            },
+            {
+              "calls": 1,
+              "total_exec_ms": 0.1,
+              "query": "SELECT pg_stat_statements_reset()"
+            },
+            {
+              "calls": 4,
+              "total_exec_ms": 0.1,
+              "query": "CREATE TABLE IF NOT EXISTS Passkey_Challenges ( Challenge TEXT PRIMARY KEY, Purpose TEXT NOT NULL CHECK (Purpose IN ('register', 'login')), Expires_At TIMESTAMPTZ NOT NULL )"
+            }
+          ],
+          "wall_s": 35
+        },
+        {
+          "rate": 600,
+          "pass": false,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 600,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 18000,
+          "legit": 17100,
+          "attacks": 900,
+          "signins_ok": 17100,
+          "signins_per_s": 570,
+          "p50_ms": 3.5,
+          "p95_ms": 235.3,
+          "p99_ms": 578.9,
+          "max_ms": 936.4,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 900
+          },
+          "send_lag_p50_ms": 0.1,
+          "send_lag_p99_ms": 28.6,
+          "send_lag_max_ms": 104.1,
+          "cpu": {
+            "loadgen": {
+              "mean": 52,
+              "max": 136,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 18,
+              "max": 43,
+              "n": 15
+            },
+            "app-4": {
+              "mean": 40,
+              "max": 104,
+              "n": 15
+            },
+            "app-3": {
+              "mean": 40,
+              "max": 105,
+              "n": 15
+            },
+            "app-2": {
+              "mean": 39,
+              "max": 110,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 40,
+              "max": 105,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 58,
+              "max": 158,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 1,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "throttling": {
+            "app-1": {
+              "periods": 366,
+              "throttled": 9,
+              "throttled_ms": 406
+            },
+            "app-2": {
+              "periods": 366,
+              "throttled": 12,
+              "throttled_ms": 384
+            },
+            "app-3": {
+              "periods": 366,
+              "throttled": 10,
+              "throttled_ms": 364
+            },
+            "app-4": {
+              "periods": 366,
+              "throttled": 9,
+              "throttled_ms": 270
+            },
+            "nginx-1": {
+              "periods": 354,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "postgres-1": {
+              "periods": 360,
+              "throttled": 1,
+              "throttled_ms": 4
+            },
+            "rawg-mock-1": {
+              "periods": 2,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "redis-1": {
+              "periods": 147,
+              "throttled": 0,
+              "throttled_ms": 0
+            }
+          },
+          "statements": [
+            {
+              "calls": 21000,
+              "total_exec_ms": 1524.5,
+              "query": "WITH expired AS (DELETE FROM Passkey_Challenges WHERE Expires_At < NOW()) INSERT INTO Passkey_Challenges (Challenge, Purpose, Expires_At) VALUES ($1, $2, NOW() + $3 * INTERVAL $4)"
+            },
+            {
+              "calls": 42000,
+              "total_exec_ms": 917.2,
+              "query": "INSERT INTO \"session\" (sess, expire, sid) SELECT $1, to_timestamp($2), $3 ON CONFLICT (sid) DO UPDATE SET sess=$1, expire=to_timestamp($2) RETURNING sid"
+            },
+            {
+              "calls": 19950,
+              "total_exec_ms": 328.3,
+              "query": "UPDATE Passkeys SET Sign_Count = $1, Last_Used_At = NOW() WHERE Credential_ID = $2"
+            },
+            {
+              "calls": 21000,
+              "total_exec_ms": 252.9,
+              "query": "SELECT p.Credential_ID AS \"id\", p.Public_Key AS \"publicKey\", p.Sign_Count AS \"counter\", p.Transports AS \"transports\", u.User_ID AS \"userId\", u.Username AS \"username\", u.Role AS \"role\" FROM Passkeys p JOIN MPUser u ON u.User_ID = p.User_ID WHERE p.Credential_ID = $1"
+            },
+            {
+              "calls": 21000,
+              "total_exec_ms": 233.9,
+              "query": "DELETE FROM Passkey_Challenges WHERE Challenge = $1 AND Purpose = $2 RETURNING Expires_At > NOW() AS \"fresh\""
+            },
+            {
+              "calls": 21000,
+              "total_exec_ms": 200,
+              "query": "SELECT sess FROM \"session\" WHERE sid = $1 AND expire >= to_timestamp($2)"
+            },
+            {
+              "calls": 19950,
+              "total_exec_ms": 167.3,
+              "query": "DELETE FROM \"session\" WHERE sid = $1"
+            },
+            {
+              "calls": 1,
+              "total_exec_ms": 0.1,
+              "query": "SELECT pg_stat_statements_reset()"
+            }
+          ],
+          "wall_s": 36
+        }
+      ]
+    },
+    {
+      "run": 2,
+      "max_passing_rate": null,
+      "requests": {
+        "app-1": 6807,
+        "app-2": 6901,
+        "app-3": 6393,
+        "app-4": 6149
+      },
+      "client_ips": {
+        "distinct": 21000,
+        "not_simulated": [],
+        "sample": [
+          "10.0.0.2",
+          "10.1.0.3",
+          "10.0.0.0"
+        ]
+      },
+      "profiles": [
+        {
+          "file": "/private/tmp/claude-502/s/774439828002/scratchpad/prof-e5b-postgres/run-2/metaplay-scale-app-1/CPU.20261216.005327.1.0.001.cpuprofile",
+          "duration_s": 77.3,
+          "samples": 38543,
+          "busy_share_of_samples": 18.1,
+          "groups": {
+            "V8 builtins": 15.7,
+            "V8 garbage collector": 11,
+            "node:crypto": 10.1,
+            "express": 6,
+            "express-session": 5.1,
+            "pg": 3.8,
+            "node:streams": 3.6,
+            "native, unattributed": 3.3,
+            "@simplewebauthn/server": 2.8,
+            "node:_http_outgoing": 2.4,
+            "node:events": 2.1,
+            "node:_http_server": 2,
+            "express-rate-limit": 2,
+            "app: routes/passkeys.js": 2,
+            "pg-protocol": 1.9,
+            "morgan": 1.9,
+            "pg-pool": 1.8,
+            "asn1js": 1.5,
+            "node:buffer": 1.5,
+            "passport": 1.4,
+            "body-parser": 1.2,
+            "node:_http_common": 1.1,
+            "node:stream_base_commons": 1.1,
+            "node:net": 1.1,
+            "raw-body": 0.8,
+            "node:_http_incoming": 0.8,
+            "content-type": 0.8,
+            "node:process": 0.7,
+            "on-finished": 0.6,
+            "app: app.js": 0.6,
+            "node:timers": 0.6,
+            "node:bootstrap": 0.5,
+            "@peculiar/asn1-schema": 0.5,
+            "connect-pg-simple": 0.5,
+            "node:modules": 0.5,
+            "cookie": 0.4,
+            "node:util": 0.4,
+            "type-is": 0.4,
+            "on-headers": 0.4,
+            "parseurl": 0.4
+          },
+          "top_functions": {
+            "(garbage collector)": 11,
+            "writev": 9.1,
+            "(program)": 3.3,
+            "ecImportKey node:internal/crypto/ec:147": 2.3,
+            "(anonymous) node:internal/crypto/util:461": 1.9,
+            "writeUtf8String": 1.5,
+            "(anonymous) express-rate-limit/dist/index.cjs:929": 1,
+            "handle express/lib/router/layer.js:86": 1,
+            "initialize passport/lib/middleware/initialize.js:51": 0.9,
+            "addFields pg/lib/result.js:82": 0.9,
+            "consoleCall": 0.8,
+            "randomFillSync node:internal/crypto/random:127": 0.8,
+            "emit node:events:466": 0.8,
+            "runMicrotasks": 0.8,
+            "Hmac node:internal/crypto/hash:161": 0.8,
+            "logger morgan/index.js:103": 0.8,
+            "next express/lib/router/index.js:177": 0.7,
+            "session express-session/index.js:185": 0.7,
+            "hash express-session/index.js:611": 0.6,
+            "writeHead node:_http_server:353": 0.6
+          },
+          "inclusive": {
+            "verifyAuthenticationResponse": 5,
+            "generateAuthenticationOptions": 0.3,
+            "session": 5.3,
+            "logger": 5.6,
+            "audit": 2.1,
+            "jsonParser": 3
+          },
+          "inclusive_groups": {
+            "node:process": 53.7,
+            "node:streams": 33.2,
+            "node:events": 27.6,
+            "express": 27.4,
+            "express-session": 22.4,
+            "node:stream_base_commons": 19.6,
+            "app: routes/passkeys.js": 15.9,
+            "V8 builtins": 15.7,
+            "pg": 14.8,
+            "node:_http_server": 14.3,
+            "@simplewebauthn/server": 14.1,
+            "connect-pg-simple": 14.1,
+            "node:net": 13.4,
+            "pg-pool": 12.8,
+            "node:_http_outgoing": 11.1,
+            "V8 garbage collector": 11,
+            "node:crypto": 10.9,
+            "node:_http_common": 10.8,
+            "pg-protocol": 10.1,
+            "body-parser": 9.8,
+            "raw-body": 8.7,
+            "app: app.js": 8.4,
+            "morgan": 7.8,
+            "node:async_hooks": 6.9,
+            "serve-static": 5.5
+          },
+          "native_writes": {
+            "Postgres socket": 5.8,
+            "HTTP responses": 3.3,
+            "logging to stdout": 1.5
+          }
+        },
+        {
+          "file": "/private/tmp/claude-502/s/774439828002/scratchpad/prof-e5b-postgres/run-2/metaplay-scale-app-2/CPU.20261216.005327.1.0.001.cpuprofile",
+          "duration_s": 77.3,
+          "samples": 38537,
+          "busy_share_of_samples": 18.1,
+          "groups": {
+            "V8 builtins": 16,
+            "V8 garbage collector": 11.7,
+            "node:crypto": 10.4,
+            "express": 5.7,
+            "express-session": 5.3,
+            "pg": 4,
+            "node:streams": 3.2,
+            "native, unattributed": 3.1,
+            "node:_http_outgoing": 2.7,
+            "@simplewebauthn/server": 2.7,
+            "node:events": 2,
+            "app: routes/passkeys.js": 2,
+            "node:buffer": 1.7,
+            "node:_http_server": 1.7,
+            "express-rate-limit": 1.7,
+            "pg-protocol": 1.6,
+            "morgan": 1.6,
+            "passport": 1.6,
+            "pg-pool": 1.3,
+            "body-parser": 1.2,
+            "node:_http_common": 1.2,
+            "node:_http_incoming": 1.2,
+            "asn1js": 1.2,
+            "node:stream_base_commons": 1,
+            "node:process": 1,
+            "node:net": 0.9,
+            "node:timers": 0.7,
+            "content-type": 0.7,
+            "on-finished": 0.7,
+            "@peculiar/asn1-schema": 0.5,
+            "connect-pg-simple": 0.5,
+            "node:util": 0.5,
+            "@hexagon/base64": 0.5,
+            "raw-body": 0.5,
+            "cookie": 0.5,
+            "ee-first": 0.5,
+            "node:modules": 0.4,
+            "parseurl": 0.4,
+            "on-headers": 0.4,
+            "node:per_context": 0.4
+          },
+          "top_functions": {
+            "(garbage collector)": 11.7,
+            "writev": 9,
+            "(program)": 3.1,
+            "(anonymous) node:internal/crypto/util:461": 2.3,
+            "ecImportKey node:internal/crypto/ec:147": 2.2,
+            "writeUtf8String": 2.2,
+            "initialize passport/lib/middleware/initialize.js:51": 1.1,
+            "addFields pg/lib/result.js:82": 0.9,
+            "randomFillSync node:internal/crypto/random:127": 0.9,
+            "handle express/lib/router/layer.js:86": 0.9,
+            "runMicrotasks": 0.9,
+            "session express-session/index.js:185": 0.8,
+            "emit node:events:466": 0.8,
+            "(anonymous) express-rate-limit/dist/index.cjs:929": 0.8,
+            "logger morgan/index.js:103": 0.7,
+            "parserOnHeadersComplete node:_http_common:77": 0.6,
+            "consoleCall": 0.6,
+            "next express/lib/router/index.js:177": 0.6,
+            "normalizeAlgorithm node:internal/crypto/util:336": 0.6,
+            "write_ node:_http_outgoing:945": 0.6
+          },
+          "inclusive": {
+            "verifyAuthenticationResponse": 4.7,
+            "generateAuthenticationOptions": 0.4,
+            "session": 5.1,
+            "logger": 5.1,
+            "audit": 2.4,
+            "jsonParser": 2.6
+          },
+          "inclusive_groups": {
+            "node:process": 53.8,
+            "node:streams": 32.2,
+            "express": 26.8,
+            "node:events": 26.5,
+            "express-session": 23.1,
+            "node:stream_base_commons": 19.5,
+            "app: routes/passkeys.js": 16.4,
+            "V8 builtins": 16,
+            "connect-pg-simple": 15,
+            "pg": 14.5,
+            "@simplewebauthn/server": 14.2,
+            "node:_http_server": 13.7,
+            "node:net": 13.5,
+            "pg-pool": 12.1,
+            "V8 garbage collector": 11.7,
+            "node:_http_outgoing": 11.5,
+            "node:crypto": 11.4,
+            "node:_http_common": 10.2,
+            "pg-protocol": 9.9,
+            "body-parser": 9,
+            "app: app.js": 8,
+            "raw-body": 7.9,
+            "morgan": 7.5,
+            "node:async_hooks": 6.6,
+            "serve-static": 5.2
+          },
+          "native_writes": {
+            "Postgres socket": 5.5,
+            "HTTP responses": 3.5,
+            "logging to stdout": 2.2
+          }
+        },
+        {
+          "file": "/private/tmp/claude-502/s/774439828002/scratchpad/prof-e5b-postgres/run-2/metaplay-scale-app-3/CPU.20261216.005328.1.0.001.cpuprofile",
+          "duration_s": 77.1,
+          "samples": 38557,
+          "busy_share_of_samples": 17.8,
+          "groups": {
+            "V8 builtins": 16.2,
+            "V8 garbage collector": 11,
+            "node:crypto": 10.7,
+            "express": 6.1,
+            "express-session": 4.7,
+            "pg": 3.8,
+            "node:streams": 3.4,
+            "native, unattributed": 3.2,
+            "@simplewebauthn/server": 2.6,
+            "node:_http_outgoing": 2.5,
+            "express-rate-limit": 2.2,
+            "pg-protocol": 2,
+            "node:_http_server": 1.9,
+            "pg-pool": 1.7,
+            "node:events": 1.7,
+            "app: routes/passkeys.js": 1.6,
+            "passport": 1.6,
+            "node:buffer": 1.6,
+            "body-parser": 1.5,
+            "morgan": 1.5,
+            "node:net": 1.2,
+            "asn1js": 1.1,
+            "node:stream_base_commons": 1.1,
+            "node:timers": 1.1,
+            "node:_http_common": 1,
+            "raw-body": 0.9,
+            "node:_http_incoming": 0.9,
+            "node:process": 0.8,
+            "on-finished": 0.7,
+            "content-type": 0.6,
+            "@hexagon/base64": 0.6,
+            "node:modules": 0.5,
+            "node:bootstrap": 0.5,
+            "app: app.js": 0.5,
+            "cookie": 0.5,
+            "parseurl": 0.5,
+            "on-headers": 0.5,
+            "connect-pg-simple": 0.4,
+            "@peculiar/asn1-schema": 0.4,
+            "node:util": 0.4
+          },
+          "top_functions": {
+            "(garbage collector)": 11,
+            "writev": 9,
+            "(program)": 3.2,
+            "ecImportKey node:internal/crypto/ec:147": 2.3,
+            "(anonymous) node:internal/crypto/util:461": 2.1,
+            "writeUtf8String": 2,
+            "(anonymous) express-rate-limit/dist/index.cjs:929": 1.2,
+            "initialize passport/lib/middleware/initialize.js:51": 1.1,
+            "handle express/lib/router/layer.js:86": 1.1,
+            "runMicrotasks": 1,
+            "addFields pg/lib/result.js:82": 0.9,
+            "randomFillSync node:internal/crypto/random:127": 0.8,
+            "emit node:events:466": 0.7,
+            "next express/lib/router/index.js:177": 0.7,
+            "Hash node:internal/crypto/hash:88": 0.6,
+            "session express-session/index.js:185": 0.6,
+            "logger morgan/index.js:103": 0.6,
+            "write_ node:_http_outgoing:945": 0.6,
+            "Hmac node:internal/crypto/hash:161": 0.6,
+            "consoleCall": 0.6
+          },
+          "inclusive": {
+            "verifyAuthenticationResponse": 4.3,
+            "generateAuthenticationOptions": 0.2,
+            "session": 5.3,
+            "logger": 5.7,
+            "audit": 2,
+            "jsonParser": 3.3
+          },
+          "inclusive_groups": {
+            "node:process": 53.8,
+            "node:streams": 32.8,
+            "express": 27.7,
+            "node:events": 27.3,
+            "express-session": 22.5,
+            "node:stream_base_commons": 19.6,
+            "V8 builtins": 16.2,
+            "app: routes/passkeys.js": 16.1,
+            "pg": 14.7,
+            "node:_http_server": 14.3,
+            "node:net": 13.9,
+            "@simplewebauthn/server": 13.8,
+            "connect-pg-simple": 13.8,
+            "pg-pool": 13.5,
+            "node:crypto": 11.5,
+            "node:_http_outgoing": 11.2,
+            "V8 garbage collector": 11,
+            "node:_http_common": 10.9,
+            "pg-protocol": 10.4,
+            "body-parser": 9.9,
+            "raw-body": 8.5,
+            "app: app.js": 8.5,
+            "morgan": 8,
+            "node:async_hooks": 6.8,
+            "serve-static": 5.5
+          },
+          "native_writes": {
+            "Postgres socket": 5.4,
+            "HTTP responses": 3.6,
+            "logging to stdout": 2
+          }
+        },
+        {
+          "file": "/private/tmp/claude-502/s/774439828002/scratchpad/prof-e5b-postgres/run-2/metaplay-scale-app-4/CPU.20261216.005327.1.0.001.cpuprofile",
+          "duration_s": 77.2,
+          "samples": 38502,
+          "busy_share_of_samples": 17.5,
+          "groups": {
+            "V8 builtins": 15.6,
+            "node:crypto": 11.2,
+            "V8 garbage collector": 10.5,
+            "express": 5.4,
+            "express-session": 5.2,
+            "pg": 4.3,
+            "native, unattributed": 3.4,
+            "node:_http_outgoing": 3.3,
+            "node:streams": 3.1,
+            "@simplewebauthn/server": 2.4,
+            "node:events": 2,
+            "app: routes/passkeys.js": 2,
+            "express-rate-limit": 1.9,
+            "node:_http_server": 1.8,
+            "node:buffer": 1.8,
+            "passport": 1.7,
+            "pg-protocol": 1.6,
+            "morgan": 1.6,
+            "pg-pool": 1.6,
+            "body-parser": 1.5,
+            "asn1js": 1.3,
+            "node:_http_common": 1.1,
+            "node:_http_incoming": 1,
+            "node:process": 0.9,
+            "node:stream_base_commons": 0.9,
+            "node:net": 0.8,
+            "raw-body": 0.8,
+            "node:timers": 0.7,
+            "content-type": 0.6,
+            "ee-first": 0.6,
+            "on-finished": 0.6,
+            "connect-pg-simple": 0.6,
+            "on-headers": 0.6,
+            "node:bootstrap": 0.5,
+            "cookie": 0.5,
+            "node:modules": 0.5,
+            "@hexagon/base64": 0.4,
+            "parseurl": 0.4,
+            "app: app.js": 0.4,
+            "forwarded": 0.4
+          },
+          "top_functions": {
+            "(garbage collector)": 10.5,
+            "writev": 9.1,
+            "(program)": 3.4,
+            "(anonymous) node:internal/crypto/util:461": 2.5,
+            "ecImportKey node:internal/crypto/ec:147": 2.4,
+            "writeUtf8String": 2,
+            "initialize passport/lib/middleware/initialize.js:51": 1.1,
+            "runMicrotasks": 1,
+            "randomFillSync node:internal/crypto/random:127": 1,
+            "(anonymous) express-rate-limit/dist/index.cjs:929": 0.9,
+            "emit node:events:466": 0.8,
+            "handle express/lib/router/layer.js:86": 0.8,
+            "logger morgan/index.js:103": 0.8,
+            "addFields pg/lib/result.js:82": 0.8,
+            "Hash node:internal/crypto/hash:88": 0.7,
+            "session express-session/index.js:185": 0.7,
+            "Hmac node:internal/crypto/hash:161": 0.6,
+            "next express/lib/router/index.js:177": 0.5,
+            "write_ node:_http_outgoing:945": 0.5,
+            "hash express-session/index.js:611": 0.5
+          },
+          "inclusive": {
+            "verifyAuthenticationResponse": 4.3,
+            "generateAuthenticationOptions": 0.2,
+            "session": 6,
+            "logger": 5.9,
+            "audit": 1.8,
+            "jsonParser": 3.2
+          },
+          "inclusive_groups": {
+            "node:process": 54,
+            "node:streams": 32.8,
+            "express": 28,
+            "node:events": 27.8,
+            "express-session": 22.8,
+            "node:stream_base_commons": 19.6,
+            "V8 builtins": 15.6,
+            "app: routes/passkeys.js": 15.2,
+            "pg": 14.4,
+            "node:_http_server": 14.4,
+            "@simplewebauthn/server": 13.9,
+            "connect-pg-simple": 13.6,
+            "node:net": 13.5,
+            "pg-pool": 12.3,
+            "node:_http_outgoing": 11.8,
+            "node:crypto": 11.7,
+            "node:_http_common": 10.8,
+            "V8 garbage collector": 10.5,
+            "body-parser": 10.4,
+            "pg-protocol": 10.1,
+            "app: app.js": 9.1,
+            "raw-body": 9.1,
+            "morgan": 8.3,
+            "node:async_hooks": 7.6,
+            "serve-static": 6.2
+          },
+          "native_writes": {
+            "Postgres socket": 5.5,
+            "HTTP responses": 3.6,
+            "logging to stdout": 2
+          }
+        }
+      ],
+      "steps": [
+        {
+          "rate": 150,
+          "pass": false,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 150,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 4500,
+          "legit": 4274,
+          "attacks": 226,
+          "signins_ok": 4274,
+          "signins_per_s": 142.5,
+          "p50_ms": 5.3,
+          "p95_ms": 20.7,
+          "p99_ms": 796,
+          "max_ms": 1110,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 226
+          },
+          "send_lag_p50_ms": 0.5,
+          "send_lag_p99_ms": 37,
+          "send_lag_max_ms": 177.2,
+          "cpu": {
+            "loadgen": {
+              "mean": 25,
+              "max": 98,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 6,
+              "max": 18,
+              "n": 15
+            },
+            "app-2": {
+              "mean": 16,
+              "max": 54,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 15,
+              "max": 33,
+              "n": 15
+            },
+            "app-4": {
+              "mean": 14,
+              "max": 49,
+              "n": 15
+            },
+            "app-3": {
+              "mean": 14,
+              "max": 45,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 23,
+              "max": 146,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 2,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "throttling": {
+            "app-1": {
+              "periods": 373,
+              "throttled": 1,
+              "throttled_ms": 19
+            },
+            "app-2": {
+              "periods": 370,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "app-3": {
+              "periods": 373,
+              "throttled": 1,
+              "throttled_ms": 10
+            },
+            "app-4": {
+              "periods": 372,
+              "throttled": 1,
+              "throttled_ms": 72
+            },
+            "nginx-1": {
+              "periods": 354,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "postgres-1": {
+              "periods": 362,
+              "throttled": 6,
+              "throttled_ms": 2270
+            },
+            "rawg-mock-1": {
+              "periods": 4,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "redis-1": {
+              "periods": 167,
+              "throttled": 0,
+              "throttled_ms": 0
+            }
+          },
+          "statements": [
+            {
+              "calls": 5250,
+              "total_exec_ms": 608.7,
+              "query": "WITH expired AS (DELETE FROM Passkey_Challenges WHERE Expires_At < NOW()) INSERT INTO Passkey_Challenges (Challenge, Purpose, Expires_At) VALUES ($1, $2, NOW() + $3 * INTERVAL $4)"
+            },
+            {
+              "calls": 10500,
+              "total_exec_ms": 256.3,
+              "query": "INSERT INTO \"session\" (sess, expire, sid) SELECT $1, to_timestamp($2), $3 ON CONFLICT (sid) DO UPDATE SET sess=$1, expire=to_timestamp($2) RETURNING sid"
+            },
+            {
+              "calls": 5250,
+              "total_exec_ms": 223.8,
+              "query": "SELECT p.Credential_ID AS \"id\", p.Public_Key AS \"publicKey\", p.Sign_Count AS \"counter\", p.Transports AS \"transports\", u.User_ID AS \"userId\", u.Username AS \"username\", u.Role AS \"role\" FROM Passkeys p JOIN MPUser u ON u.User_ID = p.User_ID WHERE p.Credential_ID = $1"
+            },
+            {
+              "calls": 5250,
+              "total_exec_ms": 129.7,
+              "query": "DELETE FROM Passkey_Challenges WHERE Challenge = $1 AND Purpose = $2 RETURNING Expires_At > NOW() AS \"fresh\""
+            },
+            {
+              "calls": 5250,
+              "total_exec_ms": 103.3,
+              "query": "SELECT sess FROM \"session\" WHERE sid = $1 AND expire >= to_timestamp($2)"
+            },
+            {
+              "calls": 4988,
+              "total_exec_ms": 87.8,
+              "query": "UPDATE Passkeys SET Sign_Count = $1, Last_Used_At = NOW() WHERE Credential_ID = $2"
+            },
+            {
+              "calls": 4988,
+              "total_exec_ms": 35.1,
+              "query": "DELETE FROM \"session\" WHERE sid = $1"
+            },
+            {
+              "calls": 4,
+              "total_exec_ms": 1.1,
+              "query": "CREATE INDEX IF NOT EXISTS IDX_Passkeys_User ON Passkeys (User_ID)"
+            },
+            {
+              "calls": 4,
+              "total_exec_ms": 0.7,
+              "query": "CREATE TABLE IF NOT EXISTS Passkeys ( Credential_ID TEXT PRIMARY KEY, User_ID INT NOT NULL REFERENCES MPUser(User_ID) ON DELETE CASCADE, Public_Key BYTEA NOT NULL, Sign_Count BIGINT NOT NULL DEFAULT 0, Transports TEXT, Device_Type TEXT, Backed_Up BOOLEAN NOT NULL DEFAULT FALSE, Name TEXT NOT NULL DEFAULT 'Passkey', Created_At TIMESTAMP NOT NULL DEFAULT NOW(), Last_Used_At TIMESTAMP )"
+            },
+            {
+              "calls": 4,
+              "total_exec_ms": 0.1,
+              "query": "SELECT to_regclass($1::text)"
+            },
+            {
+              "calls": 4,
+              "total_exec_ms": 0.1,
+              "query": "CREATE TABLE IF NOT EXISTS Passkey_Challenges ( Challenge TEXT PRIMARY KEY, Purpose TEXT NOT NULL CHECK (Purpose IN ('register', 'login')), Expires_At TIMESTAMPTZ NOT NULL )"
+            },
+            {
+              "calls": 1,
+              "total_exec_ms": 0.1,
+              "query": "SELECT pg_stat_statements_reset()"
+            }
+          ],
+          "wall_s": 35
+        },
+        {
+          "rate": 600,
+          "pass": false,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 600,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 18000,
+          "legit": 17100,
+          "attacks": 900,
+          "signins_ok": 17100,
+          "signins_per_s": 570,
+          "p50_ms": 3.7,
+          "p95_ms": 302.4,
+          "p99_ms": 830.2,
+          "max_ms": 1097,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 900
+          },
+          "send_lag_p50_ms": 0.1,
+          "send_lag_p99_ms": 37,
+          "send_lag_max_ms": 164.4,
+          "cpu": {
+            "loadgen": {
+              "mean": 49,
+              "max": 106,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 17,
+              "max": 35,
+              "n": 15
+            },
+            "app-2": {
+              "mean": 36,
+              "max": 91,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 38,
+              "max": 96,
+              "n": 15
+            },
+            "app-4": {
+              "mean": 35,
+              "max": 83,
+              "n": 15
+            },
+            "app-3": {
+              "mean": 36,
+              "max": 82,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 55,
+              "max": 158,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 1,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "throttling": {
+            "app-1": {
+              "periods": 370,
+              "throttled": 25,
+              "throttled_ms": 778
+            },
+            "app-2": {
+              "periods": 371,
+              "throttled": 21,
+              "throttled_ms": 484
+            },
+            "app-3": {
+              "periods": 370,
+              "throttled": 21,
+              "throttled_ms": 687
+            },
+            "app-4": {
+              "periods": 371,
+              "throttled": 20,
+              "throttled_ms": 964
+            },
+            "nginx-1": {
+              "periods": 357,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "postgres-1": {
+              "periods": 358,
+              "throttled": 4,
+              "throttled_ms": 386
+            },
+            "rawg-mock-1": {
+              "periods": 2,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "redis-1": {
+              "periods": 165,
+              "throttled": 0,
+              "throttled_ms": 0
+            }
+          },
+          "statements": [
+            {
+              "calls": 21000,
+              "total_exec_ms": 1983.7,
+              "query": "WITH expired AS (DELETE FROM Passkey_Challenges WHERE Expires_At < NOW()) INSERT INTO Passkey_Challenges (Challenge, Purpose, Expires_At) VALUES ($1, $2, NOW() + $3 * INTERVAL $4)"
+            },
+            {
+              "calls": 42000,
+              "total_exec_ms": 1290.4,
+              "query": "INSERT INTO \"session\" (sess, expire, sid) SELECT $1, to_timestamp($2), $3 ON CONFLICT (sid) DO UPDATE SET sess=$1, expire=to_timestamp($2) RETURNING sid"
+            },
+            {
+              "calls": 19950,
+              "total_exec_ms": 423.4,
+              "query": "UPDATE Passkeys SET Sign_Count = $1, Last_Used_At = NOW() WHERE Credential_ID = $2"
+            },
+            {
+              "calls": 21000,
+              "total_exec_ms": 340.9,
+              "query": "DELETE FROM Passkey_Challenges WHERE Challenge = $1 AND Purpose = $2 RETURNING Expires_At > NOW() AS \"fresh\""
+            },
+            {
+              "calls": 21000,
+              "total_exec_ms": 333.3,
+              "query": "SELECT p.Credential_ID AS \"id\", p.Public_Key AS \"publicKey\", p.Sign_Count AS \"counter\", p.Transports AS \"transports\", u.User_ID AS \"userId\", u.Username AS \"username\", u.Role AS \"role\" FROM Passkeys p JOIN MPUser u ON u.User_ID = p.User_ID WHERE p.Credential_ID = $1"
+            },
+            {
+              "calls": 21000,
+              "total_exec_ms": 309.8,
+              "query": "SELECT sess FROM \"session\" WHERE sid = $1 AND expire >= to_timestamp($2)"
+            },
+            {
+              "calls": 19950,
+              "total_exec_ms": 266.8,
+              "query": "DELETE FROM \"session\" WHERE sid = $1"
+            },
+            {
+              "calls": 1,
+              "total_exec_ms": 0.1,
+              "query": "SELECT pg_stat_statements_reset()"
+            }
+          ],
+          "wall_s": 36
+        }
+      ]
+    },
+    {
+      "run": 3,
+      "max_passing_rate": 600,
+      "requests": {
+        "app-1": 6830,
+        "app-2": 6264,
+        "app-3": 6818,
+        "app-4": 6338
+      },
+      "client_ips": {
+        "distinct": 21000,
+        "not_simulated": [],
+        "sample": [
+          "10.1.0.1",
+          "10.0.0.0",
+          "10.0.0.3"
+        ]
+      },
+      "profiles": [
+        {
+          "file": "/private/tmp/claude-502/s/774439828002/scratchpad/prof-e5b-postgres/run-3/metaplay-scale-app-1/CPU.20261216.005449.1.0.001.cpuprofile",
+          "duration_s": 77.3,
+          "samples": 39310,
+          "busy_share_of_samples": 14.1,
+          "groups": {
+            "V8 builtins": 16,
+            "V8 garbage collector": 10.6,
+            "node:crypto": 10.2,
+            "express": 5.7,
+            "express-session": 4.9,
+            "pg": 3.7,
+            "native, unattributed": 3.5,
+            "node:streams": 3.2,
+            "@simplewebauthn/server": 2.7,
+            "node:_http_outgoing": 2.4,
+            "app: routes/passkeys.js": 2.1,
+            "express-rate-limit": 1.9,
+            "node:_http_server": 1.9,
+            "morgan": 1.8,
+            "pg-protocol": 1.8,
+            "pg-pool": 1.8,
+            "node:events": 1.7,
+            "node:buffer": 1.7,
+            "passport": 1.7,
+            "asn1js": 1.3,
+            "body-parser": 1.2,
+            "node:stream_base_commons": 1,
+            "node:net": 1,
+            "node:_http_common": 0.9,
+            "node:_http_incoming": 0.9,
+            "raw-body": 0.9,
+            "node:timers": 0.8,
+            "node:process": 0.8,
+            "content-type": 0.6,
+            "connect-pg-simple": 0.6,
+            "on-finished": 0.6,
+            "node:modules": 0.6,
+            "@peculiar/asn1-schema": 0.6,
+            "@levischuck/tiny-cbor": 0.5,
+            "node:util": 0.5,
+            "parseurl": 0.5,
+            "@hexagon/base64": 0.5,
+            "on-headers": 0.5,
+            "app: app.js": 0.4,
+            "node:bootstrap": 0.4
+          },
+          "top_functions": {
+            "(garbage collector)": 10.6,
+            "writev": 9.9,
+            "(program)": 3.5,
+            "ecImportKey node:internal/crypto/ec:147": 2.8,
+            "(anonymous) node:internal/crypto/util:461": 1.7,
+            "writeUtf8String": 1.3,
+            "initialize passport/lib/middleware/initialize.js:51": 1.2,
+            "next express/lib/router/index.js:177": 0.9,
+            "(anonymous) express-rate-limit/dist/index.cjs:929": 0.9,
+            "randomFillSync node:internal/crypto/random:127": 0.9,
+            "addFields pg/lib/result.js:82": 0.8,
+            "handle express/lib/router/layer.js:86": 0.8,
+            "logger morgan/index.js:103": 0.8,
+            "consoleCall": 0.8,
+            "runMicrotasks": 0.8,
+            "session express-session/index.js:185": 0.6,
+            "emit node:events:466": 0.6,
+            "Hmac node:internal/crypto/hash:161": 0.6,
+            "relyingParty routes/passkeys.js:30": 0.6,
+            "normalizeAlgorithm node:internal/crypto/util:336": 0.6
+          },
+          "inclusive": {
+            "verifyAuthenticationResponse": 5.2,
+            "generateAuthenticationOptions": 0.2,
+            "session": 5.6,
+            "logger": 5.6,
+            "audit": 2.1,
+            "jsonParser": 3
+          },
+          "inclusive_groups": {
+            "node:process": 55.2,
+            "node:streams": 31.5,
+            "express": 27,
+            "node:events": 24.6,
+            "express-session": 22.2,
+            "node:stream_base_commons": 18.3,
+            "V8 builtins": 16,
+            "app: routes/passkeys.js": 15.1,
+            "@simplewebauthn/server": 14.9,
+            "pg": 14.6,
+            "connect-pg-simple": 14.3,
+            "node:_http_server": 13.9,
+            "node:net": 13.8,
+            "pg-pool": 13.7,
+            "node:crypto": 11.3,
+            "node:_http_outgoing": 10.6,
+            "V8 garbage collector": 10.6,
+            "node:_http_common": 10.5,
+            "body-parser": 9.9,
+            "app: app.js": 9,
+            "raw-body": 8.7,
+            "pg-protocol": 8.5,
+            "morgan": 7.8,
+            "node:async_hooks": 7.1,
+            "serve-static": 5.8
+          },
+          "native_writes": {
+            "Postgres socket": 6.2,
+            "HTTP responses": 3.7,
+            "logging to stdout": 1.3
+          }
+        },
+        {
+          "file": "/private/tmp/claude-502/s/774439828002/scratchpad/prof-e5b-postgres/run-3/metaplay-scale-app-2/CPU.20261216.005449.1.0.001.cpuprofile",
+          "duration_s": 77.2,
+          "samples": 39179,
+          "busy_share_of_samples": 13.8,
+          "groups": {
+            "V8 builtins": 15.6,
+            "node:crypto": 11.1,
+            "V8 garbage collector": 10.7,
+            "express": 5.7,
+            "express-session": 4.6,
+            "native, unattributed": 3.5,
+            "pg": 3.4,
+            "node:streams": 3.4,
+            "@simplewebauthn/server": 3,
+            "node:_http_outgoing": 2.4,
+            "pg-protocol": 2.1,
+            "node:_http_server": 2,
+            "app: routes/passkeys.js": 1.9,
+            "pg-pool": 1.8,
+            "node:events": 1.8,
+            "express-rate-limit": 1.7,
+            "node:buffer": 1.6,
+            "body-parser": 1.6,
+            "asn1js": 1.5,
+            "passport": 1.5,
+            "morgan": 1.3,
+            "node:stream_base_commons": 1.2,
+            "node:net": 1.1,
+            "node:process": 1,
+            "node:_http_incoming": 1,
+            "node:modules": 0.8,
+            "node:timers": 0.8,
+            "node:_http_common": 0.8,
+            "node:bootstrap": 0.8,
+            "on-finished": 0.7,
+            "raw-body": 0.7,
+            "content-type": 0.7,
+            "node:util": 0.6,
+            "@hexagon/base64": 0.6,
+            "cookie": 0.5,
+            "connect-pg-simple": 0.5,
+            "@levischuck/tiny-cbor": 0.4,
+            "node:per_context": 0.4,
+            "ee-first": 0.4,
+            "type-is": 0.4
+          },
+          "top_functions": {
+            "(garbage collector)": 10.7,
+            "writev": 8.3,
+            "(program)": 3.5,
+            "ecImportKey node:internal/crypto/ec:147": 3,
+            "(anonymous) node:internal/crypto/util:461": 1.6,
+            "writeUtf8String": 1.6,
+            "runMicrotasks": 1.1,
+            "initialize passport/lib/middleware/initialize.js:51": 1,
+            "randomFillSync node:internal/crypto/random:127": 0.9,
+            "next express/lib/router/index.js:177": 0.8,
+            "Hmac node:internal/crypto/hash:161": 0.8,
+            "consoleCall": 0.8,
+            "addFields pg/lib/result.js:82": 0.8,
+            "(anonymous) express-rate-limit/dist/index.cjs:929": 0.7,
+            "handle express/lib/router/layer.js:86": 0.7,
+            "emit node:events:466": 0.6,
+            "normalizeAlgorithm node:internal/crypto/util:336": 0.6,
+            "session express-session/index.js:185": 0.6,
+            "wrapSafe node:internal/modules/cjs/loader:1671": 0.6,
+            "(anonymous)": 0.6
+          },
+          "inclusive": {
+            "verifyAuthenticationResponse": 5.3,
+            "generateAuthenticationOptions": 0.2,
+            "session": 5.4,
+            "logger": 5.6,
+            "audit": 2.3,
+            "jsonParser": 3
+          },
+          "inclusive_groups": {
+            "node:process": 54.6,
+            "node:streams": 30.8,
+            "express": 26.8,
+            "node:events": 24.9,
+            "express-session": 21.9,
+            "node:stream_base_commons": 17.7,
+            "app: routes/passkeys.js": 16.1,
+            "V8 builtins": 15.6,
+            "@simplewebauthn/server": 15.6,
+            "pg": 14,
+            "node:_http_server": 13.9,
+            "connect-pg-simple": 13.6,
+            "pg-pool": 13.2,
+            "node:net": 12.4,
+            "node:crypto": 12,
+            "V8 garbage collector": 10.7,
+            "node:_http_common": 10.1,
+            "node:_http_outgoing": 10,
+            "body-parser": 9.9,
+            "app: app.js": 9.1,
+            "raw-body": 8.8,
+            "pg-protocol": 8.7,
+            "morgan": 7.6,
+            "node:async_hooks": 7.1,
+            "serve-static": 5.6
+          },
+          "native_writes": {
+            "Postgres socket": 5.3,
+            "HTTP responses": 3,
+            "logging to stdout": 1.6
+          }
+        },
+        {
+          "file": "/private/tmp/claude-502/s/774439828002/scratchpad/prof-e5b-postgres/run-3/metaplay-scale-app-3/CPU.20261216.005449.1.0.001.cpuprofile",
+          "duration_s": 77.4,
+          "samples": 39376,
+          "busy_share_of_samples": 14.4,
+          "groups": {
+            "V8 builtins": 15.3,
+            "node:crypto": 10.9,
+            "V8 garbage collector": 10.1,
+            "express": 5.5,
+            "express-session": 4.8,
+            "pg": 3.6,
+            "native, unattributed": 3.5,
+            "node:streams": 3.4,
+            "node:_http_outgoing": 2.9,
+            "@simplewebauthn/server": 2.3,
+            "pg-pool": 2.2,
+            "node:_http_server": 2.1,
+            "node:events": 2,
+            "node:buffer": 2,
+            "pg-protocol": 1.9,
+            "app: routes/passkeys.js": 1.8,
+            "express-rate-limit": 1.7,
+            "passport": 1.7,
+            "asn1js": 1.6,
+            "morgan": 1.5,
+            "body-parser": 1.3,
+            "node:net": 1.2,
+            "node:_http_common": 1.1,
+            "node:stream_base_commons": 1.1,
+            "raw-body": 0.9,
+            "node:_http_incoming": 0.9,
+            "node:timers": 0.8,
+            "node:process": 0.7,
+            "on-finished": 0.7,
+            "node:modules": 0.7,
+            "connect-pg-simple": 0.7,
+            "content-type": 0.6,
+            "@peculiar/asn1-schema": 0.6,
+            "node:bootstrap": 0.5,
+            "ee-first": 0.5,
+            "node:util": 0.5,
+            "@levischuck/tiny-cbor": 0.5,
+            "type-is": 0.4,
+            "cookie": 0.4,
+            "@hexagon/base64": 0.4
+          },
+          "top_functions": {
+            "(garbage collector)": 10.1,
+            "writev": 8,
+            "(program)": 3.5,
+            "ecImportKey node:internal/crypto/ec:147": 3,
+            "(anonymous) node:internal/crypto/util:461": 1.7,
+            "writeUtf8String": 1.7,
+            "initialize passport/lib/middleware/initialize.js:51": 1,
+            "emit node:events:466": 0.9,
+            "runMicrotasks": 0.9,
+            "consoleCall": 0.8,
+            "randomFillSync node:internal/crypto/random:127": 0.8,
+            "(anonymous) express-rate-limit/dist/index.cjs:929": 0.8,
+            "addFields pg/lib/result.js:82": 0.7,
+            "prepareObject pg/lib/utils.js:72": 0.7,
+            "logger morgan/index.js:103": 0.7,
+            "next express/lib/router/index.js:177": 0.7,
+            "Hash node:internal/crypto/hash:88": 0.6,
+            "session express-session/index.js:185": 0.6,
+            "normalizeAlgorithm node:internal/crypto/util:336": 0.6,
+            "writeHead node:_http_server:353": 0.5
+          },
+          "inclusive": {
+            "verifyAuthenticationResponse": 5.1,
+            "generateAuthenticationOptions": 0.1,
+            "session": 5,
+            "logger": 5.5,
+            "audit": 2.5,
+            "jsonParser": 3.1
+          },
+          "inclusive_groups": {
+            "node:process": 55.2,
+            "node:streams": 31.1,
+            "express": 26.9,
+            "node:events": 25,
+            "express-session": 22.5,
+            "node:stream_base_commons": 17.9,
+            "app: routes/passkeys.js": 16.3,
+            "V8 builtins": 15.3,
+            "@simplewebauthn/server": 15.1,
+            "connect-pg-simple": 14.6,
+            "pg": 14.4,
+            "node:_http_server": 13.8,
+            "pg-pool": 13.2,
+            "node:net": 12.3,
+            "node:crypto": 11.8,
+            "node:_http_outgoing": 10.9,
+            "node:_http_common": 10.6,
+            "V8 garbage collector": 10.1,
+            "body-parser": 9.4,
+            "pg-protocol": 9.1,
+            "app: app.js": 8.5,
+            "raw-body": 8.3,
+            "morgan": 7.5,
+            "node:async_hooks": 6.6,
+            "serve-static": 5.2
+          },
+          "native_writes": {
+            "Postgres socket": 5.2,
+            "HTTP responses": 2.9,
+            "logging to stdout": 1.7
+          }
+        },
+        {
+          "file": "/private/tmp/claude-502/s/774439828002/scratchpad/prof-e5b-postgres/run-3/metaplay-scale-app-4/CPU.20261216.005449.1.0.001.cpuprofile",
+          "duration_s": 77.3,
+          "samples": 39261,
+          "busy_share_of_samples": 14.4,
+          "groups": {
+            "V8 builtins": 15.9,
+            "node:crypto": 11,
+            "V8 garbage collector": 10.3,
+            "express": 5.6,
+            "express-session": 4.8,
+            "pg": 3.7,
+            "native, unattributed": 3.4,
+            "node:streams": 2.9,
+            "@simplewebauthn/server": 2.7,
+            "node:_http_outgoing": 2.6,
+            "node:_http_server": 2.1,
+            "app: routes/passkeys.js": 2,
+            "node:events": 1.9,
+            "pg-pool": 1.8,
+            "express-rate-limit": 1.7,
+            "asn1js": 1.7,
+            "morgan": 1.7,
+            "node:buffer": 1.7,
+            "passport": 1.7,
+            "pg-protocol": 1.6,
+            "body-parser": 1.6,
+            "node:stream_base_commons": 1.2,
+            "node:process": 1.1,
+            "node:net": 0.9,
+            "node:_http_incoming": 0.9,
+            "node:_http_common": 0.9,
+            "raw-body": 0.9,
+            "node:timers": 0.7,
+            "on-finished": 0.7,
+            "node:modules": 0.6,
+            "connect-pg-simple": 0.6,
+            "@peculiar/asn1-schema": 0.6,
+            "app: app.js": 0.6,
+            "node:bootstrap": 0.5,
+            "on-headers": 0.5,
+            "content-type": 0.5,
+            "cookie": 0.5,
+            "type-is": 0.5,
+            "node:util": 0.4,
+            "@hexagon/base64": 0.4
+          },
+          "top_functions": {
+            "(garbage collector)": 10.3,
+            "writev": 9,
+            "(program)": 3.4,
+            "ecImportKey node:internal/crypto/ec:147": 2.7,
+            "(anonymous) node:internal/crypto/util:461": 2,
+            "writeUtf8String": 1.7,
+            "runMicrotasks": 1.2,
+            "initialize passport/lib/middleware/initialize.js:51": 1.2,
+            "(anonymous) express-rate-limit/dist/index.cjs:929": 0.9,
+            "randomFillSync node:internal/crypto/random:127": 0.9,
+            "addFields pg/lib/result.js:82": 0.7,
+            "Hmac node:internal/crypto/hash:161": 0.7,
+            "handle express/lib/router/layer.js:86": 0.7,
+            "writeHead node:_http_server:353": 0.7,
+            "next express/lib/router/index.js:177": 0.7,
+            "emit node:events:466": 0.7,
+            "consoleCall": 0.6,
+            "processTicksAndRejections node:internal/process/task_queues:71": 0.6,
+            "session express-session/index.js:185": 0.6,
+            "logger morgan/index.js:103": 0.6
+          },
+          "inclusive": {
+            "verifyAuthenticationResponse": 5.3,
+            "generateAuthenticationOptions": 0.1,
+            "session": 5.5,
+            "logger": 6.1,
+            "audit": 2.1,
+            "jsonParser": 3.4
+          },
+          "inclusive_groups": {
+            "node:process": 55.4,
+            "node:streams": 30.8,
+            "express": 27.8,
+            "node:events": 25.3,
+            "express-session": 22.3,
+            "node:stream_base_commons": 18.1,
+            "V8 builtins": 15.9,
+            "app: routes/passkeys.js": 15.9,
+            "@simplewebauthn/server": 15,
+            "node:_http_server": 15,
+            "connect-pg-simple": 14,
+            "pg": 13.7,
+            "node:net": 13,
+            "pg-pool": 12.9,
+            "node:crypto": 11.7,
+            "node:_http_common": 10.9,
+            "body-parser": 10.5,
+            "node:_http_outgoing": 10.4,
+            "V8 garbage collector": 10.3,
+            "raw-body": 9.1,
+            "app: app.js": 8.8,
+            "morgan": 8.4,
+            "pg-protocol": 7.9,
+            "node:async_hooks": 7.4,
+            "serve-static": 5.7
+          },
+          "native_writes": {
+            "Postgres socket": 5.7,
+            "HTTP responses": 3.3,
+            "logging to stdout": 1.7
+          }
+        }
+      ],
+      "steps": [
+        {
+          "rate": 150,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 150,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 4500,
+          "legit": 4274,
+          "attacks": 226,
+          "signins_ok": 4274,
+          "signins_per_s": 142.5,
+          "p50_ms": 5.2,
+          "p95_ms": 34.8,
+          "p99_ms": 195,
+          "max_ms": 398.7,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 226
+          },
+          "send_lag_p50_ms": 0.5,
+          "send_lag_p99_ms": 33,
+          "send_lag_max_ms": 242,
+          "cpu": {
+            "loadgen": {
+              "mean": 24,
+              "max": 41,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 5,
+              "max": 9,
+              "n": 15
+            },
+            "app-3": {
+              "mean": 15,
+              "max": 31,
+              "n": 15
+            },
+            "app-4": {
+              "mean": 14,
+              "max": 25,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 15,
+              "max": 31,
+              "n": 15
+            },
+            "app-2": {
+              "mean": 14,
+              "max": 31,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 17,
+              "max": 40,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 1,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "throttling": {
+            "app-1": {
+              "periods": 373,
+              "throttled": 1,
+              "throttled_ms": 19
+            },
+            "app-2": {
+              "periods": 372,
+              "throttled": 1,
+              "throttled_ms": 0
+            },
+            "app-3": {
+              "periods": 373,
+              "throttled": 1,
+              "throttled_ms": 50
+            },
+            "app-4": {
+              "periods": 373,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "nginx-1": {
+              "periods": 354,
+              "throttled": 2,
+              "throttled_ms": 19
+            },
+            "postgres-1": {
+              "periods": 357,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "rawg-mock-1": {
+              "periods": 2,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "redis-1": {
+              "periods": 175,
+              "throttled": 0,
+              "throttled_ms": 0
+            }
+          },
+          "statements": [
+            {
+              "calls": 5250,
+              "total_exec_ms": 311.3,
+              "query": "WITH expired AS (DELETE FROM Passkey_Challenges WHERE Expires_At < NOW()) INSERT INTO Passkey_Challenges (Challenge, Purpose, Expires_At) VALUES ($1, $2, NOW() + $3 * INTERVAL $4)"
+            },
+            {
+              "calls": 10500,
+              "total_exec_ms": 219.1,
+              "query": "INSERT INTO \"session\" (sess, expire, sid) SELECT $1, to_timestamp($2), $3 ON CONFLICT (sid) DO UPDATE SET sess=$1, expire=to_timestamp($2) RETURNING sid"
+            },
+            {
+              "calls": 4988,
+              "total_exec_ms": 114.7,
+              "query": "UPDATE Passkeys SET Sign_Count = $1, Last_Used_At = NOW() WHERE Credential_ID = $2"
+            },
+            {
+              "calls": 5250,
+              "total_exec_ms": 73.7,
+              "query": "SELECT p.Credential_ID AS \"id\", p.Public_Key AS \"publicKey\", p.Sign_Count AS \"counter\", p.Transports AS \"transports\", u.User_ID AS \"userId\", u.Username AS \"username\", u.Role AS \"role\" FROM Passkeys p JOIN MPUser u ON u.User_ID = p.User_ID WHERE p.Credential_ID = $1"
+            },
+            {
+              "calls": 5250,
+              "total_exec_ms": 66,
+              "query": "DELETE FROM Passkey_Challenges WHERE Challenge = $1 AND Purpose = $2 RETURNING Expires_At > NOW() AS \"fresh\""
+            },
+            {
+              "calls": 5250,
+              "total_exec_ms": 57.6,
+              "query": "SELECT sess FROM \"session\" WHERE sid = $1 AND expire >= to_timestamp($2)"
+            },
+            {
+              "calls": 4988,
+              "total_exec_ms": 43.3,
+              "query": "DELETE FROM \"session\" WHERE sid = $1"
+            },
+            {
+              "calls": 4,
+              "total_exec_ms": 1.6,
+              "query": "CREATE INDEX IF NOT EXISTS IDX_Passkeys_User ON Passkeys (User_ID)"
+            },
+            {
+              "calls": 4,
+              "total_exec_ms": 1.1,
+              "query": "CREATE TABLE IF NOT EXISTS Passkeys ( Credential_ID TEXT PRIMARY KEY, User_ID INT NOT NULL REFERENCES MPUser(User_ID) ON DELETE CASCADE, Public_Key BYTEA NOT NULL, Sign_Count BIGINT NOT NULL DEFAULT 0, Transports TEXT, Device_Type TEXT, Backed_Up BOOLEAN NOT NULL DEFAULT FALSE, Name TEXT NOT NULL DEFAULT 'Passkey', Created_At TIMESTAMP NOT NULL DEFAULT NOW(), Last_Used_At TIMESTAMP )"
+            },
+            {
+              "calls": 4,
+              "total_exec_ms": 0.3,
+              "query": "SELECT to_regclass($1::text)"
+            },
+            {
+              "calls": 4,
+              "total_exec_ms": 0.1,
+              "query": "CREATE TABLE IF NOT EXISTS Passkey_Challenges ( Challenge TEXT PRIMARY KEY, Purpose TEXT NOT NULL CHECK (Purpose IN ('register', 'login')), Expires_At TIMESTAMPTZ NOT NULL )"
+            },
+            {
+              "calls": 1,
+              "total_exec_ms": 0.1,
+              "query": "SELECT pg_stat_statements_reset()"
+            }
+          ],
+          "wall_s": 36
+        },
+        {
+          "rate": 600,
+          "pass": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 600,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0.05,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 18000,
+          "legit": 17100,
+          "attacks": 900,
+          "signins_ok": 17100,
+          "signins_per_s": 570,
+          "p50_ms": 3.3,
+          "p95_ms": 12.4,
+          "p99_ms": 86.3,
+          "max_ms": 225.9,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "attack verify 401": 900
+          },
+          "send_lag_p50_ms": 0,
+          "send_lag_p99_ms": 2.3,
+          "send_lag_max_ms": 76.8,
+          "cpu": {
+            "loadgen": {
+              "mean": 44,
+              "max": 66,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 14,
+              "max": 19,
+              "n": 15
+            },
+            "app-3": {
+              "mean": 30,
+              "max": 39,
+              "n": 15
+            },
+            "app-4": {
+              "mean": 30,
+              "max": 40,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 30,
+              "max": 43,
+              "n": 15
+            },
+            "app-2": {
+              "mean": 30,
+              "max": 40,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 42,
+              "max": 71,
+              "n": 15
+            },
+            "redis": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            }
+          },
+          "throttling": {
+            "app-1": {
+              "periods": 365,
+              "throttled": 4,
+              "throttled_ms": 348
+            },
+            "app-2": {
+              "periods": 365,
+              "throttled": 4,
+              "throttled_ms": 126
+            },
+            "app-3": {
+              "periods": 365,
+              "throttled": 6,
+              "throttled_ms": 130
+            },
+            "app-4": {
+              "periods": 365,
+              "throttled": 5,
+              "throttled_ms": 358
+            },
+            "nginx-1": {
+              "periods": 356,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "postgres-1": {
+              "periods": 355,
+              "throttled": 1,
+              "throttled_ms": 80
+            },
+            "rawg-mock-1": {
+              "periods": 2,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "redis-1": {
+              "periods": 142,
+              "throttled": 0,
+              "throttled_ms": 0
+            }
+          },
+          "statements": [
+            {
+              "calls": 21000,
+              "total_exec_ms": 1179.4,
+              "query": "WITH expired AS (DELETE FROM Passkey_Challenges WHERE Expires_At < NOW()) INSERT INTO Passkey_Challenges (Challenge, Purpose, Expires_At) VALUES ($1, $2, NOW() + $3 * INTERVAL $4)"
+            },
+            {
+              "calls": 42000,
+              "total_exec_ms": 689.7,
+              "query": "INSERT INTO \"session\" (sess, expire, sid) SELECT $1, to_timestamp($2), $3 ON CONFLICT (sid) DO UPDATE SET sess=$1, expire=to_timestamp($2) RETURNING sid"
+            },
+            {
+              "calls": 19950,
+              "total_exec_ms": 234.6,
+              "query": "UPDATE Passkeys SET Sign_Count = $1, Last_Used_At = NOW() WHERE Credential_ID = $2"
+            },
+            {
+              "calls": 21000,
+              "total_exec_ms": 202.3,
+              "query": "SELECT p.Credential_ID AS \"id\", p.Public_Key AS \"publicKey\", p.Sign_Count AS \"counter\", p.Transports AS \"transports\", u.User_ID AS \"userId\", u.Username AS \"username\", u.Role AS \"role\" FROM Passkeys p JOIN MPUser u ON u.User_ID = p.User_ID WHERE p.Credential_ID = $1"
+            },
+            {
+              "calls": 21000,
+              "total_exec_ms": 181.7,
+              "query": "DELETE FROM Passkey_Challenges WHERE Challenge = $1 AND Purpose = $2 RETURNING Expires_At > NOW() AS \"fresh\""
+            },
+            {
+              "calls": 21000,
+              "total_exec_ms": 180,
+              "query": "SELECT sess FROM \"session\" WHERE sid = $1 AND expire >= to_timestamp($2)"
+            },
+            {
+              "calls": 19950,
+              "total_exec_ms": 130.6,
+              "query": "DELETE FROM \"session\" WHERE sid = $1"
+            },
+            {
+              "calls": 1,
+              "total_exec_ms": 0.1,
+              "query": "SELECT pg_stat_statements_reset()"
+            }
+          ],
+          "wall_s": 36
+        }
+      ]
+    }
+  ]
+}

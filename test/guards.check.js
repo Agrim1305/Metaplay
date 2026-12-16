@@ -59,10 +59,24 @@ for (const name of ['PGHOST', 'PGUSER', 'PGPASSWORD', 'PGDATABASE', 'SESSION_SEC
 refuses(run(requireConfig, { ...VALID, GOOGLE_CALLBACK_URL: 'metaplay.example/cb' }),
   'GOOGLE_CALLBACK_URL must be a full URL, got "metaplay.example/cb".');
 refuses(run(requireConfig, { ...VALID, WEBAUTHN_ORIGIN: 'not a url' }), 'WEBAUTHN_ORIGIN must be a full URL, got "not a url".');
+refuses(run(requireConfig, { ...VALID, RAWG_BASE_URL: 'rawg-mock:4000' }), 'RAWG_BASE_URL must be an http(s) URL, got "rawg-mock:4000".');
 refuses(run(requireConfig, { ...VALID, PGPORT: 'abc' }), 'PGPORT must be a port number, got "abc".');
 refuses(run(requireConfig, { ...VALID, TRUST_PROXY_HOPS: '0' }), 'TRUST_PROXY_HOPS must be a whole number from 1 to 5, got "0".');
 refuses(run(requireConfig, { ...VALID, PASSKEY_LOGIN_RATE_LIMIT: '-5' }),
   'PASSKEY_LOGIN_RATE_LIMIT must be a positive whole number, got "-5".');
+// Scale settings (docs/scale/README.md): opt-in, and checked like the rest.
+refuses(run(requireConfig, { ...VALID, SESSION_STORE: 'memcached' }), 'SESSION_STORE must be one of postgres, redis, got "memcached".');
+refuses(run(requireConfig, { ...VALID, RATE_LIMIT_STORE: 'redis' }),
+  'REDIS_URL is required when SESSION_STORE or RATE_LIMIT_STORE is redis.');
+refuses(run(requireConfig, { ...VALID, SESSION_STORE: 'redis', REDIS_URL: 'localhost:6379' }), 'REDIS_URL must be a redis:// or rediss:// URL.');
+refuses(run(requireConfig, { ...VALID, PG_POOL_MAX: '0' }), 'PG_POOL_MAX must be a whole number from 1 to 100, got "0".');
+refuses(run(requireConfig, { ...VALID, ADMISSION_MAX_INFLIGHT: '-1' }), 'ADMISSION_MAX_INFLIGHT must be a whole number from 0 to 100000, got "-1".');
+r = run(`console.log(JSON.stringify(${requireConfig}))`, VALID);
+assert.deepStrictEqual(
+  (({ sessionStore, rateLimitStore, pgPoolMax, admissionMaxInflight }) => ({ sessionStore, rateLimitStore, pgPoolMax, admissionMaxInflight }))(JSON.parse(r.stdout)),
+  { sessionStore: 'postgres', rateLimitStore: 'memory', pgPoolMax: 10, admissionMaxInflight: 0 },
+  'unset scale settings keep today\'s behaviour'
+);
 // Several problems are all reported, not just the first.
 r = run(requireConfig, { ...without('SESSION_SECRET'), TRUST_PROXY_HOPS: 'x' });
 assert.strictEqual(r.status, 1);

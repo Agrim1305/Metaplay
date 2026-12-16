@@ -1,0 +1,567 @@
+{
+  "meta": {
+    "command": "node scripts/scale/rtt-check.js --runs 3 --latency 91 --out rtt-calibrate-91",
+    "commit": "a085cd88c69e68815510d2864b8097b6936f7730",
+    "dirty": [
+      "gitignore"
+    ],
+    "date": "2026-12-16T05:01:14.445Z",
+    "node": "v24.14.0",
+    "machine": "Apple M4, 10 cores, 16 GB RAM, Darwin 27.0.0 arm64",
+    "host_loadavg_1_5_15": [
+      3.64,
+      3.35,
+      2.96
+    ],
+    "latency_ms": 91,
+    "n": 300,
+    "paced": 60,
+    "gap_ms": 200,
+    "warmup": 20
+  },
+  "runs": [
+    {
+      "run": 1,
+      "rows": [
+        {
+          "latency": 0,
+          "target": "direct",
+          "type": "simple",
+          "pacing": "back to back",
+          "n": 300,
+          "p50": 0.05,
+          "p95": 0.09,
+          "p99": 0.3,
+          "max": 0.41
+        },
+        {
+          "latency": 0,
+          "target": "direct",
+          "type": "simple",
+          "pacing": "every 200 ms",
+          "n": 60,
+          "p50": 0.98,
+          "p95": 1.46,
+          "p99": 12.91,
+          "max": 12.91
+        },
+        {
+          "latency": 0,
+          "target": "direct",
+          "type": "extended",
+          "pacing": "back to back",
+          "n": 300,
+          "p50": 0.1,
+          "p95": 0.16,
+          "p99": 0.22,
+          "max": 0.61
+        },
+        {
+          "latency": 0,
+          "target": "direct",
+          "type": "extended",
+          "pacing": "every 200 ms",
+          "n": 60,
+          "p50": 1.15,
+          "p95": 1.48,
+          "p99": 3.13,
+          "max": 3.13
+        },
+        {
+          "latency": 0,
+          "target": "toxiproxy",
+          "type": "simple",
+          "pacing": "back to back",
+          "n": 300,
+          "p50": 0.12,
+          "p95": 0.19,
+          "p99": 0.21,
+          "max": 0.4
+        },
+        {
+          "latency": 0,
+          "target": "toxiproxy",
+          "type": "simple",
+          "pacing": "every 200 ms",
+          "n": 60,
+          "p50": 1.27,
+          "p95": 1.77,
+          "p99": 2.1,
+          "max": 2.1
+        },
+        {
+          "latency": 0,
+          "target": "toxiproxy",
+          "type": "extended",
+          "pacing": "back to back",
+          "n": 300,
+          "p50": 0.12,
+          "p95": 0.29,
+          "p99": 0.46,
+          "max": 0.65
+        },
+        {
+          "latency": 0,
+          "target": "toxiproxy",
+          "type": "extended",
+          "pacing": "every 200 ms",
+          "n": 60,
+          "p50": 1.36,
+          "p95": 1.65,
+          "p99": 4.12,
+          "max": 4.12
+        },
+        {
+          "latency": 91,
+          "target": "direct",
+          "type": "simple",
+          "pacing": "back to back",
+          "n": 300,
+          "p50": 0.06,
+          "p95": 0.12,
+          "p99": 0.29,
+          "max": 0.41
+        },
+        {
+          "latency": 91,
+          "target": "direct",
+          "type": "simple",
+          "pacing": "every 200 ms",
+          "n": 60,
+          "p50": 0.95,
+          "p95": 1.12,
+          "p99": 1.91,
+          "max": 1.91
+        },
+        {
+          "latency": 91,
+          "target": "direct",
+          "type": "extended",
+          "pacing": "back to back",
+          "n": 300,
+          "p50": 0.07,
+          "p95": 0.13,
+          "p99": 0.37,
+          "max": 0.66
+        },
+        {
+          "latency": 91,
+          "target": "direct",
+          "type": "extended",
+          "pacing": "every 200 ms",
+          "n": 60,
+          "p50": 1.09,
+          "p95": 1.47,
+          "p99": 2.99,
+          "max": 2.99
+        },
+        {
+          "latency": 91,
+          "target": "toxiproxy",
+          "type": "simple",
+          "pacing": "back to back",
+          "n": 300,
+          "p50": 94.65,
+          "p95": 97.2,
+          "p99": 97.59,
+          "max": 99.13
+        },
+        {
+          "latency": 91,
+          "target": "toxiproxy",
+          "type": "simple",
+          "pacing": "every 200 ms",
+          "n": 60,
+          "p50": 95.09,
+          "p95": 97.44,
+          "p99": 97.95,
+          "max": 97.95
+        },
+        {
+          "latency": 91,
+          "target": "toxiproxy",
+          "type": "extended",
+          "pacing": "back to back",
+          "n": 300,
+          "p50": 94.73,
+          "p95": 97.38,
+          "p99": 97.78,
+          "max": 98.26
+        },
+        {
+          "latency": 91,
+          "target": "toxiproxy",
+          "type": "extended",
+          "pacing": "every 200 ms",
+          "n": 60,
+          "p50": 96.05,
+          "p95": 98,
+          "p99": 101.95,
+          "max": 101.95
+        }
+      ]
+    },
+    {
+      "run": 2,
+      "rows": [
+        {
+          "latency": 0,
+          "target": "direct",
+          "type": "simple",
+          "pacing": "back to back",
+          "n": 300,
+          "p50": 0.03,
+          "p95": 0.07,
+          "p99": 0.1,
+          "max": 0.41
+        },
+        {
+          "latency": 0,
+          "target": "direct",
+          "type": "simple",
+          "pacing": "every 200 ms",
+          "n": 60,
+          "p50": 1.01,
+          "p95": 1.3,
+          "p99": 1.51,
+          "max": 1.51
+        },
+        {
+          "latency": 0,
+          "target": "direct",
+          "type": "extended",
+          "pacing": "back to back",
+          "n": 300,
+          "p50": 0.11,
+          "p95": 0.17,
+          "p99": 0.25,
+          "max": 0.59
+        },
+        {
+          "latency": 0,
+          "target": "direct",
+          "type": "extended",
+          "pacing": "every 200 ms",
+          "n": 60,
+          "p50": 1.12,
+          "p95": 1.79,
+          "p99": 2.08,
+          "max": 2.08
+        },
+        {
+          "latency": 0,
+          "target": "toxiproxy",
+          "type": "simple",
+          "pacing": "back to back",
+          "n": 300,
+          "p50": 0.12,
+          "p95": 0.2,
+          "p99": 0.29,
+          "max": 0.43
+        },
+        {
+          "latency": 0,
+          "target": "toxiproxy",
+          "type": "simple",
+          "pacing": "every 200 ms",
+          "n": 60,
+          "p50": 1.2,
+          "p95": 1.57,
+          "p99": 2.92,
+          "max": 2.92
+        },
+        {
+          "latency": 0,
+          "target": "toxiproxy",
+          "type": "extended",
+          "pacing": "back to back",
+          "n": 300,
+          "p50": 0.12,
+          "p95": 0.26,
+          "p99": 0.54,
+          "max": 1.18
+        },
+        {
+          "latency": 0,
+          "target": "toxiproxy",
+          "type": "extended",
+          "pacing": "every 200 ms",
+          "n": 60,
+          "p50": 1.44,
+          "p95": 2.61,
+          "p99": 15.6,
+          "max": 15.6
+        },
+        {
+          "latency": 91,
+          "target": "direct",
+          "type": "simple",
+          "pacing": "back to back",
+          "n": 300,
+          "p50": 0.07,
+          "p95": 0.15,
+          "p99": 0.32,
+          "max": 1.23
+        },
+        {
+          "latency": 91,
+          "target": "direct",
+          "type": "simple",
+          "pacing": "every 200 ms",
+          "n": 60,
+          "p50": 0.9,
+          "p95": 1.3,
+          "p99": 3.44,
+          "max": 3.44
+        },
+        {
+          "latency": 91,
+          "target": "direct",
+          "type": "extended",
+          "pacing": "back to back",
+          "n": 300,
+          "p50": 0.1,
+          "p95": 0.16,
+          "p99": 0.33,
+          "max": 0.77
+        },
+        {
+          "latency": 91,
+          "target": "direct",
+          "type": "extended",
+          "pacing": "every 200 ms",
+          "n": 60,
+          "p50": 1.04,
+          "p95": 1.47,
+          "p99": 2.1,
+          "max": 2.1
+        },
+        {
+          "latency": 91,
+          "target": "toxiproxy",
+          "type": "simple",
+          "pacing": "back to back",
+          "n": 300,
+          "p50": 94.48,
+          "p95": 97.29,
+          "p99": 97.56,
+          "max": 98.26
+        },
+        {
+          "latency": 91,
+          "target": "toxiproxy",
+          "type": "simple",
+          "pacing": "every 200 ms",
+          "n": 60,
+          "p50": 95.25,
+          "p95": 97.52,
+          "p99": 97.8,
+          "max": 97.8
+        },
+        {
+          "latency": 91,
+          "target": "toxiproxy",
+          "type": "extended",
+          "pacing": "back to back",
+          "n": 300,
+          "p50": 94.82,
+          "p95": 97.52,
+          "p99": 97.97,
+          "max": 98.88
+        },
+        {
+          "latency": 91,
+          "target": "toxiproxy",
+          "type": "extended",
+          "pacing": "every 200 ms",
+          "n": 60,
+          "p50": 95.88,
+          "p95": 97.71,
+          "p99": 103.93,
+          "max": 103.93
+        }
+      ]
+    },
+    {
+      "run": 3,
+      "rows": [
+        {
+          "latency": 0,
+          "target": "direct",
+          "type": "simple",
+          "pacing": "back to back",
+          "n": 300,
+          "p50": 0.09,
+          "p95": 0.24,
+          "p99": 0.71,
+          "max": 0.88
+        },
+        {
+          "latency": 0,
+          "target": "direct",
+          "type": "simple",
+          "pacing": "every 200 ms",
+          "n": 60,
+          "p50": 0.93,
+          "p95": 1.34,
+          "p99": 2.03,
+          "max": 2.03
+        },
+        {
+          "latency": 0,
+          "target": "direct",
+          "type": "extended",
+          "pacing": "back to back",
+          "n": 300,
+          "p50": 0.11,
+          "p95": 0.18,
+          "p99": 0.33,
+          "max": 0.55
+        },
+        {
+          "latency": 0,
+          "target": "direct",
+          "type": "extended",
+          "pacing": "every 200 ms",
+          "n": 60,
+          "p50": 1.11,
+          "p95": 1.5,
+          "p99": 2.47,
+          "max": 2.47
+        },
+        {
+          "latency": 0,
+          "target": "toxiproxy",
+          "type": "simple",
+          "pacing": "back to back",
+          "n": 300,
+          "p50": 0.11,
+          "p95": 0.15,
+          "p99": 0.17,
+          "max": 0.38
+        },
+        {
+          "latency": 0,
+          "target": "toxiproxy",
+          "type": "simple",
+          "pacing": "every 200 ms",
+          "n": 60,
+          "p50": 1.09,
+          "p95": 1.51,
+          "p99": 1.8,
+          "max": 1.8
+        },
+        {
+          "latency": 0,
+          "target": "toxiproxy",
+          "type": "extended",
+          "pacing": "back to back",
+          "n": 300,
+          "p50": 0.11,
+          "p95": 0.31,
+          "p99": 0.56,
+          "max": 1.05
+        },
+        {
+          "latency": 0,
+          "target": "toxiproxy",
+          "type": "extended",
+          "pacing": "every 200 ms",
+          "n": 60,
+          "p50": 1.49,
+          "p95": 1.98,
+          "p99": 2.3,
+          "max": 2.3
+        },
+        {
+          "latency": 91,
+          "target": "direct",
+          "type": "simple",
+          "pacing": "back to back",
+          "n": 300,
+          "p50": 0.06,
+          "p95": 0.09,
+          "p99": 0.14,
+          "max": 0.35
+        },
+        {
+          "latency": 91,
+          "target": "direct",
+          "type": "simple",
+          "pacing": "every 200 ms",
+          "n": 60,
+          "p50": 0.93,
+          "p95": 1.17,
+          "p99": 1.21,
+          "max": 1.21
+        },
+        {
+          "latency": 91,
+          "target": "direct",
+          "type": "extended",
+          "pacing": "back to back",
+          "n": 300,
+          "p50": 0.09,
+          "p95": 0.15,
+          "p99": 0.23,
+          "max": 0.66
+        },
+        {
+          "latency": 91,
+          "target": "direct",
+          "type": "extended",
+          "pacing": "every 200 ms",
+          "n": 60,
+          "p50": 1.04,
+          "p95": 1.47,
+          "p99": 1.93,
+          "max": 1.93
+        },
+        {
+          "latency": 91,
+          "target": "toxiproxy",
+          "type": "simple",
+          "pacing": "back to back",
+          "n": 300,
+          "p50": 94.4,
+          "p95": 97.2,
+          "p99": 97.7,
+          "max": 98.91
+        },
+        {
+          "latency": 91,
+          "target": "toxiproxy",
+          "type": "simple",
+          "pacing": "every 200 ms",
+          "n": 60,
+          "p50": 94.83,
+          "p95": 97.4,
+          "p99": 98.05,
+          "max": 98.05
+        },
+        {
+          "latency": 91,
+          "target": "toxiproxy",
+          "type": "extended",
+          "pacing": "back to back",
+          "n": 300,
+          "p50": 95.4,
+          "p95": 97.48,
+          "p99": 97.74,
+          "max": 97.97
+        },
+        {
+          "latency": 91,
+          "target": "toxiproxy",
+          "type": "extended",
+          "pacing": "every 200 ms",
+          "n": 60,
+          "p50": 94.67,
+          "p95": 97.72,
+          "p99": 110.66,
+          "max": 110.66
+        }
+      ]
+    }
+  ]
+}

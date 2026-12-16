@@ -40,6 +40,39 @@ jobs:
       - run: node --check app.js && node --check bin/www
       - run: npm test
 
+  # The same suite with the opt-in Redis stores (docs/scale/README.md): sessions,
+  # sign-in rate limits in Redis. test/redis-stores.check.js
+  # runs only here; it checks two instances share sessions and limits.
+  test-redis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SESSION_STORE: redis
+      RATE_LIMIT_STORE: redis
+      REDIS_URL: redis://localhost:6379
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 30
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 15

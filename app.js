@@ -78,7 +78,50 @@ app.get('/healthz', async (req, res) => {
 // token, not adding one to a single format, keeps it out of any format.
 logger.token('url', (req) => (req.originalUrl || req.url)
   .replace(/^(\/auth\/passkey\/)(?!(?:register|login)\/)[^?]+/i, '$1[redacted]'));
-app.use(logger('dev'));
+// LOG_FINISH_TIME=on (off by default) adds the time to the response's last
+// byte. :response-time stops at the headers, and express-session saves a new
+// or changed session after them (for passkey verify, one more database round
+// trip). morgan writes each line when the response finishes, so :finish-time
+// is read then.
+if (config.logFinishTime) {
+  logger.token('finish-time', (req) => {
+    const [s, ns] = process.hrtime(req._startAt);
+    return (s * 1e3 + ns / 1e6).toFixed(3);
+  });
+  app.use(logger(':method :url :status :response-time ms - :res[content-length] (finish :finish-time ms)'));
+} else {
+  app.use(logger('dev'));
+}
+// SERVER_TIMING=on (off by default): a Server-Timing header on successful
+// passkey sign-in requests (utils/server-timing.js says what it can't include).
+if (config.serverTiming) {
+  const { timeQueries, serverTiming } = require('./utils/server-timing');
+  timeQueries(pool);
+  app.use(['/auth/passkey/login/options', '/auth/passkey/login/verify'], serverTiming);
+}
+
+// Admission control, opt-in (ADMISSION_MAX_INFLIGHT, default 0 = off). Past
+// that many requests in progress, answer 503 with Retry-After at once instead
+// of queueing work that would finish too late to be useful. It sits after
+// /livez and /healthz, so health checks are never refused, and before the
+// session, so a refused request costs no database query.
+// It sheds new ceremonies, not ones in progress: a passkey verify (the user
+// has already touched the sensor) is always admitted and counted, so with the
+// cap reached it can go over by one at most briefly. Keyed on the path, so a
+// bogus verify is also admitted; the per-IP sign-in limit still applies.
+const FINISH = new Set(['/auth/passkey/login/verify', '/auth/passkey/register/verify']);
+if (config.admissionMaxInflight > 0) {
+  let inflight = 0;
+  app.use((req, res, next) => {
+    if (inflight >= config.admissionMaxInflight && !FINISH.has(req.path)) {
+      res.set('Retry-After', '1');
+      return res.status(503).json({ error: 'Server busy. Try again shortly.' });
+    }
+    inflight += 1;
+    res.once('close', () => { inflight -= 1; });
+    return next();
+  });
+}
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
@@ -156,13 +199,17 @@ app.use((req, res, next) => {
 // across deploys and free-tier restarts. Expired rows are pruned once a day
 // rather than the default 15 minutes: each prune is a query, and a query
 // every 15 minutes would keep Neon's free compute awake around the clock.
-const sessionStore = new PgSession({
-  pool,
-  tableName: 'session',
-  createTableIfMissing: true,
-  pruneSessionInterval: 60 * 60 * 24,
-  errorLog: (...args) => console.error('[session-store]', ...args)
-});
+// SESSION_STORE=redis (opt-in, docs/scale/README.md) keeps sessions in Redis
+// instead; Redis expires them itself, so there is nothing to prune.
+const sessionStore = config.sessionStore === 'redis'
+  ? new (require('./utils/redis-session-store').RedisSessionStore)({ command: require('./utils/redis').command })
+  : new PgSession({
+    pool,
+    tableName: 'session',
+    createTableIfMissing: true,
+    pruneSessionInterval: 60 * 60 * 24,
+    errorLog: (...args) => console.error('[session-store]', ...args)
+  });
 app.set('sessionStore', sessionStore);
 
 app.use(
@@ -358,6 +405,23 @@ app.get('/get-user', (req, res) => {
 
 // 404 & global error handler
 app.use((req, res) => res.status(404).send('404 Not Found'));
+
+// Opt-in Redis stores only (section 18 of docs/scale/decisions-log.md): with
+// Redis down, sign-in fails fast and closed. A store error becomes 503 with
+// Retry-After instead of a 500. Covers commands refused while reconnecting,
+// ones cut off mid-flight, and node-redis's 5 s timeout (a silent network
+// partition); rate-limit-redis wraps a failed script load, hence err.cause.
+if (require('./utils/redis').client) {
+  const { ClientOfflineError, ClientClosedError, SocketClosedUnexpectedlyError, TimeoutError } = require('redis');
+  const DOWN = [ClientOfflineError, ClientClosedError, SocketClosedUnexpectedlyError, TimeoutError];
+  const redisDown = (e) => !!e && (DOWN.some((C) => e instanceof C) || redisDown(e.cause));
+  app.use((err, req, res, next) => {
+    if (res.headersSent || !redisDown(err)) return next(err);
+    console.error(`[redis] unavailable (${err.constructor.name}): ${req.method} ${req.originalUrl} answered 503`);
+    res.set('Retry-After', '5');
+    return res.status(503).json({ error: 'Sign-in is unavailable. Try again shortly.' });
+  });
+}
 
 // All four args required for Express to treat this as an error handler.
 // eslint-disable-next-line no-unused-vars
