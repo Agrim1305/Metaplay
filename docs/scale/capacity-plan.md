@@ -7,6 +7,35 @@ instance can serve, comes from the load experiments (E1 to E8), and section
 the reason it was picked, to be replaced by real traffic data once there is
 some) or **measured** (with its source file).
 
+## 0. The target (SLO)
+
+**99% of passkey verify requests complete in under 500 ms of server time;
+options requests the same; error rate under 0.1% across both.** The whole
+ceremony (options, the user's authenticator, verify) is reported
+separately and is not judged.
+
+- *Server time* runs from the request reaching the app's load balancer to
+  the last byte of the response. In the harness it is the load generator's
+  send to last byte through nginx, which adds well under a millisecond. It
+  is not morgan's `:response-time`, which stops at the headers: for
+  verify that is one database round trip short, because the new session
+  is saved inside `res.end` (E0).
+- *Why 500 ms:* a sign-in follows the user's own fingerprint or face check,
+  and the whole thing should feel like one step, which in the usual
+  response-time guidance means about a second. The server's two requests
+  should take at most half of that, leaving room for the user's own
+  network round trips to Singapore. Today the production handler alone
+  logs about 392 ms (`duration_ms` in the audit line, entry 1 of the
+  decisions log).
+- *What the E0 model says before any run:* the handler's 392 ms covers 4
+  of verify's 6 database round trips (the session read runs before it and
+  the new-session save after it). At 95 ms per round trip, verify takes
+  about 6 × 95 = 570 ms plus local work to the last byte (E0 measured
+  591.7 to 597.4 ms through the local proxy), while morgan would log about
+  5 × 95 = 475 ms. **So today's production setup should miss this target on
+  every verify request at any load, while its logs show it passing.** Options
+  (2 round trips, about 200 ms) should pass.
+
 ## 1. Assumptions
 
 | # | Assumption | Value | Why this value |

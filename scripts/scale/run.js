@@ -4,9 +4,12 @@
 // Per run: a fresh stack (down -v, up with --instances app replicas), seed,
 // then each rate in --rates in turn: the load generator in its own container
 // (fixed CPU limit), docker stats sampled about once a second the whole time,
-// and the session table emptied between steps. A step passes the SLO when
-// p99 < 500 ms and errors < 0.1%; the run stops after --stop-after failing
-// steps in a row. Requests per app instance come from each instance's log.
+// and the session table emptied between steps. A sign-in step passes the SLO
+// (docs/scale/capacity-plan.md, section 0) when the verify and the options
+// requests each have p99 < 500 ms (send to last byte) and errors < 0.1%; it
+// keeps up when legitimate sign-ins completed inside the window reach 99% of
+// those offered. The run stops after --stop-after steps in a row that do
+// neither. Requests per app instance come from each instance's log.
 //
 // Run: node scripts/scale/run.js --name e1-baseline --instances 1 --rates 50,100,150 \
 //        [--runs 3] [--duration 30] [--warmup 5] [--users 2000] [--workers 2] \
@@ -43,9 +46,7 @@ const ENV = Object.fromEntries(argv.flatMap((a, i) => (a === '--env' ? [argv[i +
 const VIA_TOXIPROXY = ENV.APP_PGHOST === 'toxiproxy';
 if (!NAME) throw new Error('--name is required');
 
-// E6: at production latency a sign-in can't finish in 500 ms, so the p99
-// target can be raised for those runs (--slo-p99 1200).
-const SLO = { p99_ms: arg('slo-p99', 500), error_rate: 0.001 };
+const SLO = { verify_p99_ms: 500, options_p99_ms: 500, error_rate: 0.001, read_p99_ms: 500 };
 const FILE = path.join(root, 'docker-compose.scale.yml');
 // Only what docker needs, plus the experiment's settings: nothing from the
 // user's shell or the repo .env reaches the containers.
@@ -209,22 +210,26 @@ async function step(rate) {
   const result = JSON.parse(line.slice(7));
   // Container start takes about a second; measure CPU over the last DURATION s.
   const cpu = cpuSummary(samples, ended - DURATION * 1000, ended);
-  const pass = result.p99_ms !== null && result.p99_ms < SLO.p99_ms && result.error_rate < SLO.error_rate;
+  const pass = result.error_rate < SLO.error_rate && (LOAD === 'read'
+    ? result.p99_ms !== null && result.p99_ms < SLO.read_p99_ms
+    : result.verify_p99_ms !== null && result.verify_p99_ms < SLO.verify_p99_ms && result.options_p99_ms < SLO.options_p99_ms);
+  const keepsUp = LOAD === 'read' ? undefined : result.completed_per_s >= 0.99 * result.offered_legit_per_s && result.error_rate < SLO.error_rate;
   const statements = STATEMENTS
     ? psql(`SELECT calls, round(total_exec_time::numeric, 1), regexp_replace(query, '\\s+', ' ', 'g')
             FROM pg_stat_statements WHERE dbid = (SELECT oid FROM pg_database WHERE datname = 'metaplay_scale')
             ORDER BY total_exec_time DESC LIMIT 20`).trim().split('\n').filter(Boolean)
       .map((l) => { const [calls, ms, query] = l.split('\t'); return { calls: Number(calls), total_exec_ms: Number(ms), query }; })
     : undefined;
-  return { rate, pass, ...result, cpu, throttling, statements, wall_s: Math.round((ended - started) / 1000) };
+  return { rate, pass, keeps_up: keepsUp, ...result, cpu, throttling, statements, wall_s: Math.round((ended - started) / 1000) };
 }
 
 function printStep(s) {
   const apps = Object.entries(s.cpu).filter(([k]) => k.startsWith('app-')).map(([, v]) => v.mean);
   const c = (k) => (s.cpu[k] ? `${s.cpu[k].mean}%` : '-');
   const thr = Object.entries(s.throttling).filter(([k]) => k.startsWith('app-')).map(([, v]) => `${v.throttled}/${v.throttled_ms}ms`);
-  console.log(`  rate ${String(s.rate).padStart(5)}  ok/s ${String(s.signins_per_s ?? s.requests_per_s).padStart(7)}  p50 ${s.p50_ms}  p95 ${s.p95_ms}  p99 ${s.p99_ms}  err ${(s.error_rate * 100).toFixed(3)}%`
-    + `  FA ${s.false_accepts ?? '-'} FR ${s.false_rejects ?? '-'}  lag99 ${s.send_lag_p99_ms}  cpu app ${apps.join('/')}% pg ${c('postgres')} lg ${c('loadgen')} nginx ${c('nginx')} redis ${c('redis')}  throttled app ${thr.join(' ')} pg ${s.throttling.postgres ? s.throttling.postgres.throttled : '-'}  ${s.pass ? 'PASS' : 'FAIL'}`);
+  console.log(`  rate ${String(s.rate).padStart(5)}  ok/s ${String(s.signins_per_s ?? s.requests_per_s).padStart(7)}  done/s ${s.completed_per_s ?? '-'}  p50 ${s.p50_ms}  p95 ${s.p95_ms}  p99 ${s.p99_ms}`
+    + `  options p50/p99 ${s.options_p50_ms ?? '-'}/${s.options_p99_ms ?? '-'}  verify p50/p99 ${s.verify_p50_ms ?? '-'}/${s.verify_p99_ms ?? '-'}  err ${(s.error_rate * 100).toFixed(3)}%`
+    + `  FA ${s.false_accepts ?? '-'} FR ${s.false_rejects ?? '-'}  lag99 ${s.send_lag_p99_ms}  cpu app ${apps.join('/')}% pg ${c('postgres')} lg ${c('loadgen')} nginx ${c('nginx')} redis ${c('redis')}  throttled app ${thr.join(' ')} pg ${s.throttling.postgres ? s.throttling.postgres.throttled : '-'}  SLO ${s.pass ? 'PASS' : 'FAIL'}  keeps up ${s.keeps_up === undefined ? '-' : s.keeps_up ? 'yes' : 'no'}`);
 }
 
 (async () => {
@@ -253,7 +258,7 @@ function printStep(s) {
       const s = await step(rate);
       steps.push(s);
       printStep(s);
-      fails = s.pass ? 0 : fails + 1;
+      fails = s.pass || s.keeps_up ? 0 : fails + 1;
       if (fails >= STOP_AFTER) break;
     }
     const passed = steps.filter((s) => s.pass);

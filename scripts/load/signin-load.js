@@ -44,8 +44,17 @@ if (isMainThread) {
     worker.once('error', reject);
   }));
   Promise.all(parts).then((all) => {
-    const rows = all.flat().filter((r) => r.s >= cfg.warmupS * 1000);
-    console.log(`RESULT ${JSON.stringify({ config: cfg, ...summarise(rows, cfg) })}`);
+    const everything = all.flat();
+    const rows = everything.filter((r) => r.s >= cfg.warmupS * 1000);
+    // Throughput by completion time: legitimate sign-ins that finished inside
+    // the measured window. Above capacity this stays at what the server can
+    // do, while the scheduled rate (signins_per_s) only drops once requests
+    // start timing out.
+    const from = cfg.warmupS * 1000;
+    const to = from + cfg.durationS * 1000;
+    const done = everything.filter((r) => r.kind === 'legit' && r.status === 200 && r.s + r.ms >= from && r.s + r.ms < to);
+    const completed = { completed_per_s: Math.round((10 * done.length) / cfg.durationS) / 10 };
+    console.log(`RESULT ${JSON.stringify({ config: cfg, ...summarise(rows, cfg), ...completed })}`);
   }).catch((err) => {
     console.error('signin-load failed:', err);
     process.exit(1);
@@ -79,6 +88,10 @@ function summarise(rows, cfg) {
     byStatus[key] = (byStatus[key] || 0) + 1;
   }
   const lat = ok.map((r) => r.ms).sort((a, b) => a - b);
+  // Per request, send to last byte (the SLO's server time); the ceremony
+  // figures above also include send lag and the authenticator's signing.
+  const optLat = ok.map((r) => r.opt).sort((a, b) => a - b);
+  const verLat = ok.map((r) => r.ver).sort((a, b) => a - b);
   const lag = rows.map((r) => r.lag).sort((a, b) => a - b);
   return {
     ceremonies: rows.length,
@@ -86,6 +99,13 @@ function summarise(rows, cfg) {
     attacks: attacks.length,
     signins_ok: ok.length,
     signins_per_s: r1(ok.length / cfg.durationS),
+    offered_legit_per_s: r1(legit.length / cfg.durationS),
+    options_p50_ms: r1(pct(optLat, 50)),
+    options_p95_ms: r1(pct(optLat, 95)),
+    options_p99_ms: r1(pct(optLat, 99)),
+    verify_p50_ms: r1(pct(verLat, 50)),
+    verify_p95_ms: r1(pct(verLat, 95)),
+    verify_p99_ms: r1(pct(verLat, 99)),
     p50_ms: r1(pct(lat, 50)),
     p95_ms: r1(pct(lat, 95)),
     p99_ms: r1(pct(lat, 99)),
@@ -132,8 +152,12 @@ async function runWorker(c) {
     const user = mine[j % mine.length];
     let status;
     let step = 'options';
+    let opt = null;
+    let ver = null;
     try {
+      const tOpt = performance.now();
       const o = await post('/auth/passkey/login/options', {}, null, ip);
+      opt = performance.now() - tOpt;
       status = o.status;
       if (o.status === 200) {
         step = 'verify';
@@ -142,14 +166,16 @@ async function runWorker(c) {
         else if (kind === 'tampered') response = user.signIn(o.json, { tamperSignature: true });
         else if (kind === 'phishing') response = user.signIn(o.json, { origin: 'https://metap1ay.test' });
         else response = user.signIn(o.json);
+        const tVer = performance.now();
         const v = await post('/auth/passkey/login/verify', { response }, o.cookie, ip);
+        ver = performance.now() - tVer;
         status = v.status;
         if (kind === 'legit' && v.status === 200) lastLegit = response;
       }
     } catch (err) {
       status = err.name === 'TimeoutError' ? 'timeout' : `network:${err.cause?.code || err.name}`;
     }
-    rows.push({ s: scheduled - t0, lag, ms: performance.now() - scheduled, kind, status, step });
+    rows.push({ s: scheduled - t0, lag, ms: performance.now() - scheduled, opt, ver, kind, status, step });
   }
 
   const t0 = performance.now() + 100;

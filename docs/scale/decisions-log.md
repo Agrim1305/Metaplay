@@ -1063,3 +1063,132 @@ case for them is latency, which E9 tests.
 **Advisor (consulted because predictions missed by more than 25%):** E5b
 is not re-run, because no decision depends on it. Conclusions come from
 E5, E5c and E5b's statement split.
+
+## 13. The target, and checking the instrument before E9: prediction
+
+**The target (SLO), set before any further run** (now
+`docs/scale/capacity-plan.md`, section 0): 99% of passkey verify requests
+complete in under 500 ms of server time, options requests the same, error
+rate under 0.1%. Server time is send to last byte. The whole ceremony is
+reported separately. Every later run is judged against it.
+
+**Model check against production's 392 ms.** The production audit line's
+`duration_ms` (394 in entry 1) covers 4 of verify's 6 database round trips:
+the challenge delete, the credential read, the counter update and the old
+session's delete, plus the signature check. The model predicted 4 × 95 +
+4.5 = 384.5 ms; production logged 394 ms (2.5% more; entry 2). So "about 4
+× 95 per request" describes the handler, not the request: the verify
+request also reads the session before the handler and saves the new one
+after it, 6 round trips in all.
+
+What the target implies at 95 ms, before measuring:
+
+| Request | Round trips (Postgres sessions) | To the last byte | Against 500 ms |
+|---|---|---|---|
+| options | 2 | about 200 ms | passes |
+| verify | 6 | about 575 ms | **fails at any load** |
+| verify, as morgan logs it | 5 | about 480 ms | appears to pass |
+| verify with Redis sessions | 3 | about 290 ms | passes |
+
+**Two ceilings for every E9 configuration:**
+
+- the **SLO ceiling**: the highest rate that meets the SLO (may be none);
+- the **throughput ceiling**: the highest rate at which legitimate
+  sign-ins *completed inside the measured window* reach 99% of those
+  offered, with errors under 0.1%. Little's law predicts this one. It is
+  counted by completion time because the load generator waits for every
+  scheduled sign-in, so the scheduled rate stays at the offered rate until
+  requests start timing out after 10 s.
+
+E9 runs without attacks (`--load-args "--attack-ratio 0"`): with the
+default 5% attack mix, completed sign-ins can never reach 99% of the
+offered rate, and an attack makes fewer queries than a sign-in, which
+muddies Little's law.
+
+**Harness changes for this** (committed with this prediction):
+`signin-load.js` times options and verify separately, send to last byte,
+and counts completions by finish time; `run.js` judges each step against
+the SLO above, records whether it keeps up, and stops after two steps in a
+row that do neither; `meta.js` records the host's load average at start;
+`test/helpers/db-proxy.js` can trace each query.
+
+**The instrument question.** E9's first run (toxiproxy at 0 ms added
+latency, 5 sign-ins/s, `docs/scale/results/e9-signin-postgres-0ms.json`,
+2026-12-11T04:27:43Z, commit ea3e319) had p50 23.4, 24.9 and 25.4 ms,
+against about 3 ms in E5 without toxiproxy. E5 ran at 600/s though, not
+5/s. The rest of the E9 chain never ran (the session running it ended);
+no other E9 results exist.
+
+Candidates and what I expect:
+
+- *Nagle's algorithm with delayed ACKs:* unlikely. pg sets `TCP_NODELAY`
+  on its socket (`node_modules/pg/lib/connection.js` line 43), Go (which
+  toxiproxy is written in) sets it by default, and so does Postgres.
+- *Toxiproxy's own cost:* small, well under a millisecond per round trip.
+- *The low rate itself:* at 5/s every container sits idle between
+  requests, and an idle Docker VM on macOS takes time to wake its CPUs.
+  Disclosure: a 5-second smoke check of the statement capture (section 12),
+  direct to Postgres at 20/s, showed p50 about 20 to 24 ms, which points
+  here. Two more smoke checks preceded this prediction and are not
+  measurements: the new per-request timing (direct, 20/s) showed a
+  ceremony p50 of 19.2 ms (options 7.1, verify 8.8), and the latency-budget
+  script's own proxy check showed +97.3 ms per round trip at 95 ms.
+
+**Method.** `node scripts/scale/rtt-check.js --runs 3 --latency 95`: one
+connection inside the compose network sends `SELECT 1` and the
+parameterised `SELECT $1::int` one at a time (300 back to back, then 60
+with 200 ms gaps; 20 warm-up queries not kept), direct and through
+toxiproxy, at 0 ms and 95 ms added. Plus the direct sign-in baseline at the
+same rate as E9:
+
+    node scripts/scale/run.js --name e9-direct-5 --instances 1 --rates 5 \
+      --runs 3 --duration 30 --warmup 5 --load-args "--attack-ratio 0"
+    node scripts/scale/run.js --name e9-toxi0-5 --instances 1 --rates 5 \
+      --runs 3 --duration 30 --warmup 5 --load-args "--attack-ratio 0" \
+      --env APP_PGHOST=toxiproxy --db-latency 0
+
+(The toxiproxy 0 ms baseline is re-run so both sides have the same
+settings and the per-request fields.)
+
+**Pass criterion.** Toxiproxy passes if, in every run and for both query
+types, its p50 round trip is within ±5 ms of direct + the configured
+latency (so 0 ± 5 ms at 0 ms added, 95 ± 5 ms at 95 ms added).
+
+**Prediction.**
+
+1. Back to back, direct p50 is 0.1 to 0.5 ms, and toxiproxy at 0 ms adds
+   **0.05 to 1 ms** at p50 for both query types.
+2. At 95 ms, toxiproxy's p50 is direct + **95 to 97 ms**. **Pass.**
+3. With 200 ms gaps, round trips are slower than back to back for both
+   direct and proxied connections, by **0.2 to 3 ms**, and toxiproxy's
+   extra cost stays under 1.5 ms.
+4. At 5/s, the direct ceremony p50 is **18 to 30 ms**, and the toxiproxy
+   0 ms runs are within **5 ms** of it at p50 (ceremony, options and
+   verify): the gap against E5 comes from the low rate, not the proxy.
+5. **The low-rate penalty is the platform, not the app.** E1 already shows
+   it: p50 fell steadily with load, from 10.4 to 10.5 ms at 50/s to 2.7 to
+   2.9 ms at 350/s (`e1-baseline.json`). Production shows no such penalty:
+   a one-query request logs 95 ms against a 95 ms round trip (entry 1), so
+   production's local overhead is about a millisecond. My explanation is
+   that an idle Docker VM on macOS has to wake its CPUs for each hand-off
+   between containers, and a sign-in has many: client to nginx's three
+   hops to the app and back, twice, plus 8 app-to-Postgres round trips.
+   Test: prediction 3's paced round trip. If one idle hand-off costs 0.5
+   to 1.5 ms, about 20 of them account for most of the gap. A laptop
+   artefact, then, not a production finding.
+6. Consequence if 1 to 4 hold: nothing needs subtracting beyond
+   toxiproxy's sub-millisecond cost, as long as each latency result is
+   compared with a 0 ms baseline at the same rate.
+
+**What the advisor changed (consulted before this design, and after E5b
+missed):** the SLO is per request and its clock stops at the last byte
+(not at the headers, where morgan stops); the throughput ceiling is
+counted by completion time and E9 runs without attacks; the instrument
+check compares direct and toxiproxy at the same rate; the low-rate penalty
+is tested against production's own numbers rather than assumed to carry
+over; the Node proxy used for the latency budget must meet the same ±5 ms
+test; E5b is not re-run, and Postgres at rest was measured directly (E5c)
+instead of inferred from a two-point line; the host's load average is
+recorded with every result. Advisor consults still to come: before E9's
+design, before the fix comparison, before the Redis failure test, on any
+miss over 25%, and before the final report.
