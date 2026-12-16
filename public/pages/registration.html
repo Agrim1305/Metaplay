@@ -37,6 +37,8 @@
         if (!res.ok) throw new Error(data.error || 'Registration failed.');
         // Sign straight in rather than making people type it all again.
         const login = await post('/auth', { username, password });
+        // Body first: it ends only once the new session is saved (login.html).
+        await login.json().catch(() => null);
         location.replace(login.ok ? '/pages/dashboard.html' : '/pages/login.html');
         return;
       } catch (err) {

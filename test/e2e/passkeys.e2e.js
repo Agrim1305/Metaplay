@@ -20,6 +20,7 @@
 const assert = require('assert');
 const path = require('path');
 const { chromium } = require('playwright');
+const { Client } = require('pg');
 const { createTestDb } = require('../../scripts/create-test-db');
 const { startServer } = require('../helpers/server');
 
@@ -31,7 +32,19 @@ const PASSWORD = 'correct horse battery staple';
   let browser;
   let step = 'startup';
   try {
-    await createTestDb();
+    const db = await createTestDb();
+    // Every session insert waits 300 ms, like a slow disk or a distant
+    // database. A page that moves on before its new session is saved then
+    // lands on auth_required.html every run, not once in a while in CI
+    // (docs/scale/decisions-log.md section 20).
+    const pg = new Client({
+      host: db.PGHOST, port: Number(db.PGPORT), user: db.PGUSER, password: db.PGPASSWORD, database: db.PGDATABASE
+    });
+    await pg.connect();
+    await pg.query(`CREATE FUNCTION slow_session_insert() RETURNS trigger LANGUAGE plpgsql
+      AS $$ BEGIN PERFORM pg_sleep(0.3); RETURN NEW; END $$`);
+    await pg.query('CREATE TRIGGER slow_session_insert BEFORE INSERT ON "session" FOR EACH ROW EXECUTE FUNCTION slow_session_insert()');
+    await pg.end();
     // The default GOOGLE_CALLBACK_URL from the helper is http://localhost:<port>,
     // so the relying party is "localhost": a secure context for WebAuthn.
     server = await startServer();

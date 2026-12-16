@@ -34,8 +34,12 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ username, password }),
         });
-        if (res.ok) { location.replace('/pages/dashboard.html'); return; }
+        // Read the body before leaving. The headers (and the new session cookie)
+        // arrive before the session is saved; the last byte only after it
+        // (express-session), so the dashboard would find no session
+        // (docs/scale/decisions-log.md section 20).
         const data = await res.json().catch(() => ({}));
+        if (res.ok) { location.replace('/pages/dashboard.html'); return; }
         msg.textContent = data.error || 'Invalid username or password.';
       } catch {
         msg.textContent = 'Server error. Please try again in a moment.';
@@ -65,8 +69,9 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ response }),
         });
-        if (res.ok) { location.replace('/pages/dashboard.html'); return; }
+        // Body first, as for password sign-in above.
         const data = await res.json().catch(() => ({}));
+        if (res.ok) { location.replace('/pages/dashboard.html'); return; }
         msg.textContent = data.error || 'Passkey sign-in failed.';
       } catch (err) {
         msg.textContent = err && err.name === 'NotAllowedError'
