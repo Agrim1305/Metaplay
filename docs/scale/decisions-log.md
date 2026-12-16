@@ -1242,3 +1242,31 @@ p50 round trips in ms, runs 1 / 2 / 3.
    to 99 ms.
 
 The instrument passes: E9 results count.
+
+**Open question: the low-rate penalty (owner's decision, 2026-12-16: not
+investigated further now).** At 5/s each sign-in request costs about 7 ms
+more than at high rates, paid about once per request rather than once per
+query (section 13, actual 5). One hypothesis: the request's hand-offs
+through the three-hop chain in front of the app (load generator to nginx,
+nginx to app, and back), each waking an idle container. Untested. It
+changes no decision while every latency result is compared with a 0 ms
+baseline at the same rate.
+
+## 15. Calibrating toxiproxy to production's 95 ms: prediction
+
+At 95 ms configured, toxiproxy's round trip measured 98.58 to 100.04 ms at
+p50 (12 readings: 2 query types × 2 pacings × 3 runs; median about 99.2),
+so it adds 3.6 to 5.0 ms above its setting. The owner asked for a setting
+that gives a measured 95 ms p50 round trip (±1 ms), used for every E9 run
+so results compare directly with production's 95 ms median.
+
+Toxiproxy only takes whole milliseconds. Taking the extra as fixed, 91 ms
+should give 94.6 to 96.0 ms.
+
+    node scripts/scale/rtt-check.js --runs 3 --latency 91 --out rtt-calibrate-91
+
+**Pass:** all 12 toxiproxy p50 readings at 91 ms within 94 to 96 ms.
+
+**Prediction:** p50 **94.5 to 96.1 ms**, median of the 12 about 95.2;
+pass, with the paced readings the likeliest to reach 96. If it fails, the
+next try is 90 ms with its own prediction.

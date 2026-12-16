@@ -10,7 +10,7 @@
 //
 // From the host (builds the image, starts Postgres and toxiproxy, runs the
 // measurement inside the compose network --runs times, writes the results):
-//   node scripts/scale/rtt-check.js [--runs 3] [--latency 95] [--n 300] [--paced 60] [--gap 200]
+//   node scripts/scale/rtt-check.js [--runs 3] [--latency 95] [--n 300] [--paced 60] [--gap 200] [--out rtt-check]
 // Inside the network (what the host side runs):
 //   node scripts/scale/rtt-check.js --inside ...
 const fs = require('fs');
@@ -26,6 +26,7 @@ const LATENCY = arg('latency', 95);
 const N = arg('n', 300);
 const PACED = arg('paced', 60);
 const GAP = arg('gap', 200);
+const OUT = arg('out', 'rtt-check');
 const WARMUP = 20;
 
 const pct = (xs, p) => xs[Math.min(xs.length - 1, Math.ceil((p / 100) * xs.length) - 1)];
@@ -96,7 +97,7 @@ function host() {
     runs.push({ run: r, rows });
   }
   compose(['--profile', 'load', '--profile', 'e9', 'down', '-v', '--remove-orphans']);
-  const file = path.join(root, 'docs/scale/results/rtt-check.json');
+  const file = path.join(root, `docs/scale/results/${OUT}.json`);
   fs.writeFileSync(file, `${JSON.stringify({ meta, runs }, null, 2)}\n`);
   console.log(`wrote ${path.relative(root, file)}`);
 }
