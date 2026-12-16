@@ -2406,3 +2406,75 @@ is saved.**
 - Without the fix, it fails at step 1 every time.
 - With the fix, all steps pass. Each sign-in waits about 300 ms longer
   for its save.
+
+### 20: actuals for predictions 1 to 4
+
+**Setup.**
+- Apple M4 laptop, Node v24.14.0, Playwright 1.66.0 with its bundled
+  Chromium (Chrome Headless Shell 160.0.8195.19, installed with the
+  owner's approval).
+- `main` at `cac2edf` and this branch at `85dd9f5`, each checked out as a
+  worktree in the scratchpad. App and test code unchanged.
+- Runner: `node run-e2e.js <checkout> <delayMs>`. It wraps
+  `createTestDb()`, and when the delay is above 0 it adds the `BEFORE
+  INSERT` trigger with `pg_sleep`.
+- Chain: `c20.sh`, 2026-12-16 13:21:50Z to 13:25:50Z, under
+  `caffeinate -ims`.
+
+| Run | main | branch |
+|---|---|---|
+| natural, 10 each | 10 of 10 passed, 2 to 4 s each | 10 of 10 passed, 2 to 3 s each |
+| session insert delayed 300 ms, 3 each | 3 of 3 failed at step 1 | 3 of 3 failed at step 1 |
+
+1. **Held: the bug is pre-existing and the same on main.**
+2. **Held: natural runs failed rarely,** 0 of 10 on each branch, within the
+   predicted 0 to 2. The race needs a session save slower than the
+   browser's next request. This laptop's local Postgres doesn't give one;
+   CI's runner did once.
+3. **Held: a delayed save failed every time, at step 1.**
+   - All 6 delayed runs failed at "1. sign up two users". Playwright
+     reported `navigated to ".../pages/auth_required.html"`.
+   - In each, the server log has `GET /pages/dashboard.html 302` and then
+     `GET /pages/auth_required.html 200` before `POST /auth 200`. That is
+     the order CI logged.
+4. **Held: an explicit save costs a second write.**
+   - Setup: `count-writes.js` puts an `AFTER INSERT OR UPDATE` trigger on
+     `session`, which logs each write. It then signs up, and signs in once
+     with `POST /auth`.
+   - Without the change: 1 write (an INSERT), in 3 of 3 runs.
+   - With `req.session.save(cb)` before `res.json` (scratch worktree
+     only): 2 writes, an INSERT then an UPDATE of the same session ID, in
+     3 of 3 runs.
+   - So the fix goes in the client, as decided before measuring. A
+     server-side save would add a round trip to every sign-in.
+
+**Other places checked.** The three predicted places are the only ones
+that navigate after changing a session. Every client-side navigation under
+`public/` is one of:
+- the three sign-in places above;
+- the redirect to the login page after a 401 (`ui/api.js`);
+- the "already signed in" check in `login.html` (`GET /get-user`);
+- after creating a group (`group_create.html`), which doesn't write the
+  session;
+- the redirect in `seeAll.html`.
+
+### 20: prediction for the fix
+
+**The fix.** At each of the three places, read the body before navigating.
+Its last byte arrives only after the session is saved.
+
+**The test.** The e2e test adds the 300 ms trigger permanently.
+
+**Predictions:**
+5. **The new test fails without the fix, every time.** With only the e2e
+   change, 1 of 1 runs fails at step 1.
+6. **With the fix, it passes every time.** 3 of 3 runs pass. Each run
+   takes 5 to 10 s, up from 2 to 4 s: about 12 to 14 session inserts at
+   300 ms each.
+7. **The test catches each place separately.** I'll undo one place at a
+   time and run once each:
+   - `registration.html` undone: fails at step 1;
+   - `login.html` password path undone: fails at step 2, the first
+     password sign-in on the login page;
+   - `login.html` passkey path undone: fails at step 4, the first passkey
+     sign-in.
