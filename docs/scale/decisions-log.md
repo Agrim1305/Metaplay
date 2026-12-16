@@ -2318,3 +2318,91 @@ Singapore.** The README's section 4 now adds three things.
   - *Redis sessions:* they add a store that can drop every session.
 - **What would change the decision:** real Australian users, a data
   residency requirement, or outgrowing Render's free tier.
+
+## 20. PR 12: e2e failed in CI at step 6. Prediction (2026-12-16)
+
+**What CI showed.** Step 6, "another user can't see or delete it", failed.
+`page.waitForURL` for the dashboard timed out because the browser landed on
+`auth_required.html`. The server log shows two requests out of order:
+1. `GET /pages/dashboard.html 302` to `auth_required.html`;
+2. `POST /auth 200 55.208 ms`, written after it.
+
+The `test` and `test-redis` jobs passed.
+
+**Predicted cause: the page goes to the dashboard before the new session
+is saved.**
+- **The server.** express-session 1.19.0's `res.end` proxy
+  (`node_modules/express-session/index.js` lines 264 to 370) works in
+  three stages:
+  1. it writes the headers, including the new session cookie, and every
+     byte of the body but the last;
+  2. it runs `store.set`;
+  3. it writes the last byte only once the save has finished.
+- **The client.** `fetch()` resolves as soon as the headers arrive. Three
+  places then go to the dashboard on `res.ok` without reading the body:
+  - `public/pages/login.html`, password sign-in;
+  - `public/pages/login.html`, passkey verify;
+  - `public/pages/registration.html`, its sign-in after sign-up.
+- **The race.** The dashboard request can therefore reach the session
+  store before the new row exists. It finds no session and redirects to
+  `auth_required.html`.
+- **Why the log order fits.** morgan writes a line when the response
+  finishes. So `POST /auth` is logged after the save, and after the
+  dashboard request. Its 55.208 ms is `:response-time`, which stops at
+  the headers.
+
+**Ruled out by reading the code, with defaults:**
+- **Logging:** morgan still uses `dev`, and the finish-time format is
+  only used with `LOG_FINISH_TIME=on`.
+- **Server-Timing and admission control:** both are mounted only when
+  switched on.
+- **Redis:** the fail-fast 503 handler is mounted only when
+  `utils/redis.js` has a client. `client` stays `null` unless a store is
+  `redis`.
+- **Pool size:** `PG_POOL_MAX` defaults to 10, as before.
+- **Unchanged files:** `git diff main..HEAD` is empty for
+  `routes/login.js`, `login.html`, `registration.html`, the e2e test,
+  `scripts/create-test-db.js` and `Schema.sql`.
+
+**Predictions:**
+1. **The bug is pre-existing and the same on main.** Main is at `cac2edf`,
+   an ancestor of this branch.
+2. **Natural runs fail rarely.** I'll run 10 times on each branch, on this
+   M4 laptop with Playwright's bundled Chromium. I expect 0 to 2 failures
+   per branch, and the same rate on both. A clean main would therefore
+   not show the bug is branch-only. Nothing in CI's runner is reproduced
+   here, including its disk, which sets how long a commit takes.
+3. **A delayed save fails every time, at step 1.** I'll delay only the
+   session write, with a 300 ms `pg_sleep` in a `BEFORE INSERT` trigger
+   on the test database's `session` table. That changes no app code. I
+   expect:
+   - 3 of 3 runs to fail on each branch, at step "1. sign up two users"
+     rather than step 6, because sign-up signs in through
+     `registration.html` first;
+   - each failure to be the same timeout on `waitForURL` for the
+     dashboard.
+4. **A server-side save would cost a second write.** I'd add
+   `req.session.save(cb)` after `regenerate` and before `res.json`. I
+   predict 2 session writes per sign-in instead of 1.
+   - `Store.prototype.regenerate` builds the new session with
+     `store.generate` (`index.js` line 158). That doesn't wrap `save`, so
+     the explicit save isn't recorded.
+   - The session ID has changed, so the `res.end` proxy saves the
+     session again.
+   - That is one more database round trip per sign-in: about 95 ms in
+     production, above the 8 the Stage B figures assume.
+
+**Fix, decided before measuring:**
+- **If prediction 4 holds:** fix the client. Read the body before going
+  to the dashboard, at all three places. The last byte arrives only after
+  the save, so the session exists by then. The server's queries and
+  every Stage B number stay as they are.
+- **If prediction 4 is wrong (1 write):** either fix would do. I'll
+  record the choice and why.
+
+**The test that fails without the fix:**
+- The e2e test adds the same 300 ms trigger on every session insert,
+  permanently.
+- Without the fix, it fails at step 1 every time.
+- With the fix, all steps pass. Each sign-in waits about 300 ms longer
+  for its save.
