@@ -2266,3 +2266,23 @@ changed the following, all in one commit with this note:
     inputs);
   - the break-even, 66.6 ms (was "about 65");
   - B's run 3, second 24: 8 refusals and 2 successes (was 2 and 8).
+
+## Step 10: full test runs (2026-12-16)
+
+Commit `7f147f2`, Node v24.14.0, Apple M4. All passed (exit 0):
+
+| Run | `.env` | Command |
+|---|---|---|
+| local | in place | `npm test` |
+| local | in place | `PW_CHANNEL=chrome npm run test:e2e` |
+| local, Redis stores | in place | `SESSION_STORE=redis RATE_LIMIT_STORE=redis REDIS_URL=redis://127.0.0.1:6390 npm test` |
+| CI-style | moved aside | the same three |
+
+- Redis was a temporary local container (`redis:7-alpine` on 127.0.0.1:6390),
+  stopped afterwards.
+- `.env`'s SHA-256 matched before and after.
+- **One difference from CI:** the e2e test ran on the installed Chrome
+  (`PW_CHANNEL=chrome`, the local option the test documents), not CI's
+  Playwright Chromium, which isn't downloaded here.
+- The e2e test rewrites `docs/passkeys/screenshots/`; those files were
+  restored to their committed versions.
