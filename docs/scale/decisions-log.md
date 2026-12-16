@@ -1455,3 +1455,73 @@ SUSPECT if it lasts over a minute longer than warm-up plus duration.
 in about a minute, so the 20-per-5-minutes sign-in limit returned 429. It
 now sets `PASSKEY_LOGIN_RATE_LIMIT` (the benchmark knob) for its server.
 Re-run unchanged otherwise.
+
+**E9b actual (re-run).** Same command as section 16, under `caffeinate
+-ims`, 2026-12-16 09:07:30Z to 09:22:42Z, commit 655cdb4 (uncommitted:
+only `.gitignore`). Result: `docs/scale/results/e9b-postgres-pool10.json`.
+Every step lasted 36 to 44 s; none flagged. No false accepts or false
+rejects in any step.
+
+Completed sign-ins per second, and verify p50 / p99 in ms, runs 1 / 2 / 3:
+
+| Offered /s | Completed /s | Keeps up | Verify p50 | Verify p99 |
+|---|---|---|---|---|
+| 4 to 12 | equal to offered (to 0.1) | yes, all | 570.2 to 590.4 | 594.8 to 608.8 |
+| 13 | 12.7 / 12.8 / 12.9 | no / yes / yes | 948.9 / 761.7 / 686.1 | 1,184.5 / 992.7 / 969.5 |
+| 14 | 12.1 / 12.2 / 12.2 | no, all | 2,833.5 / 2,798.6 / 2,797.6 | 4,228.6 / 4,140.3 / 4,112.2 |
+| 16 | not run / 10.8 / 10.8 | no | – / 7,025.2 / 7,189.6 | – / 9,995.3 / 9,972.8 |
+
+Run 1 stopped after 14/s (13 and 14 both failed to keep up); runs 2 and 3
+after 16/s. Errors: 0 everywhere except run 2 at 16/s, 2.917% (requests
+that reached the 10 s timeout).
+
+4. *Throughput ceiling 12 or 13/s in every run:* **held**: 12 / 13 / 13.
+   Little's law gave 13.2.
+5. *At 14 and 16/s completions stay flat at 12.3 to 13.4, with no
+   errors:* **wrong.** Completions fell as the offered rate rose: 12.1 to
+   12.2 at 14/s, 10.8 at 16/s, and run 2 at 16/s had 2.9% timeouts. The
+   miss is up to 12% below the predicted range.
+   **Why:** the pool queues each query on its own, not each sign-in.
+   Every sign-in in flight waits again for each of its 8 queries, so all
+   of them slow down together, like processor sharing. The pool's work
+   is spread over a growing number of half-finished sign-ins, and fewer
+   finish per second. A fluid model of that (each of N sign-ins in flight
+   gets 1/N of the pool's 105.5 queries/s; the sign-ins in flight grow at
+   the offered rate minus the completion rate) gives 12.4/s at 14/s and
+   10.7/s at 16/s, against 12.1 to 12.2 and 10.8 measured. I worked this
+   model out after seeing the first attempt's clean run 1, which showed
+   the same pattern; it was not part of the prediction. **Consequence:**
+   past the ceiling, one instance does less useful work, not the same.
+   Queuing sign-ins rather than queries (admission control, E7, not done)
+   would hold completions at 13.2/s.
+6. *SLO ceiling none:* **held.** Verify's p99 was 594.8 ms or more at
+   every rate.
+7. *App CPU under 15%, Postgres under 10%:* **held**: at most 10% and 8%.
+   The limit is connections × round trip, not CPU.
+
+**E9c actual (re-run).** `node scripts/scale/latency-budget.js --runs 3
+--latency 93 --signins 21 --check 100`, 09:22:42Z to 09:24:32Z, commit
+655cdb4. Result: `docs/scale/results/e9-latency-budget.json`. 20 measured
+sign-ins per run, medians, runs 1 / 2 / 3:
+
+8. *Node proxy check 94.5 to 96.3 ms (gate 94 to 96):* **held, gate
+   passed**: 95.9 / 95.7 / 95.7.
+9. **Held on every part:**
+
+   | Part | Predicted | Measured |
+   |---|---|---|
+   | each of the 8 queries | 94 to 99 | 95.5 to 96.6 |
+   | signature check (`verify_ms`) | 1 to 6 | 1.73 / 1.75 / 1.77 |
+   | everything else, options | under 15 | 5.5 / 5.5 / 5.6 |
+   | everything else, verify | under 15 | 7.7 / 7.6 / 7.6 |
+   | handler `duration_ms` | 383 to 400 | 387.5 / 388.3 / 386.9 (production: 394) |
+
+   Whole sign-in: 782.8 / 782.4 / 782.6 ms, of which options 197.5 to
+   198.2, the client's signing 0.4, and verify 583.9 to 584.4.
+
+**What E9 decides.** At production's 95 ms round trip, the 8 database round
+trips are 98% of a sign-in (about 768 of 782 ms). The signature check is
+0.2% and the app's own code under 2%. Faster code or crypto can't move
+the SLO, and fewer or shorter round trips are the only lever. Verify takes
+about 580 ms to the last byte with Postgres sessions (SLO: 500), and one
+instance with pool 10 tops out at 12 to 13 sign-ins/s, with CPU under 10%.
