@@ -2478,3 +2478,60 @@ Its last byte arrives only after the session is saved.
      password sign-in on the login page;
    - `login.html` passkey path undone: fails at step 4, the first passkey
      sign-in.
+
+### 20: actuals for predictions 5 to 7, and the full suite
+
+**Runs.** All are `npm run test:e2e` with Playwright's bundled Chromium.
+`PW_CHANNEL` was unset.
+- The fix is in `public/pages/login.html`, both paths, and
+  `public/pages/registration.html`. The test is the trigger in
+  `test/e2e/passkeys.e2e.js`.
+- Chain `c20b.sh`, 2026-12-16 13:27:54Z to 13:30:06Z, under
+  `caffeinate -ims`.
+
+5. **Held.** Test change only, no fix: failed at step 1 and landed on
+   `auth_required.html`, 1 of 1.
+6. **The pass count held; the duration was wrong.**
+   - With the fix: 3 of 3 passed.
+   - They took 11, 11 and 10 s against the predicted 5 to 10 s.
+   - **Why:** I predicted 12 to 14 delayed inserts. One more run with a
+     `BEFORE INSERT` logging trigger counted 25: 9 new sessions and 16
+     saves of existing sessions, which I hadn't counted. 25 × 300 ms =
+     7.5 s, on top of the 2 to 4 s base, which accounts for the 10 to 11 s.
+   - The same run logged 56 UPDATEs. 16 of them are those saves; the other
+     40 are session touches. `rolling: true` makes connect-pg-simple's
+     `touch` a plain `UPDATE`, which the trigger doesn't delay.
+   - The miss is 10%, under the 25% that calls for the advisor.
+7. **Held.** With one place undone and the other two fixed, 1 run each:
+   - `registration.html`: failed at step 1;
+   - `login.html`, password: failed at step 2;
+   - `login.html`, passkey: failed at step 4.
+
+   Each landed on `auth_required.html`. Each mutated file was restored
+   from a saved copy, and `git diff` afterwards showed only the fix.
+
+**Full suite at the fix commit.** All runs exited 0. I ran these three
+twice: with `.env` in place, and with it moved aside as in CI.
+- `npm test`;
+- `npm test` with `SESSION_STORE=redis RATE_LIMIT_STORE=redis
+  REDIS_URL=redis://127.0.0.1:6390`, against a temporary `redis:7-alpine`
+  container, stopped afterwards;
+- `npm run test:e2e` on the bundled Chromium. This closes the gap noted in
+  step 10, which used the installed Chrome.
+
+`.env`'s SHA-256 matched before and after. Each e2e run rewrites the
+tracked screenshots; they were restored every time.
+
+**What the fix costs.**
+- The page now goes to the dashboard after the session is saved, not
+  before. That is one session write later: one database round trip, about
+  95 ms today.
+- The server does no more work. A server-side `req.session.save` would
+  have done more: 2 writes per sign-in (prediction 4).
+- No Stage B figure changes. Server-Timing still stops at the headers, and
+  the load generator's figures still run to the last byte. Neither path
+  changed.
+
+**Not tested.** How often real users hit this in production. Their
+dashboard request has to cross the internet first, which usually gives the
+save time to land. Nothing here measured that.
