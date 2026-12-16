@@ -1525,3 +1525,225 @@ trips are 98% of a sign-in (about 768 of 782 ms). The signature check is
 the SLO, and fewer or shorter round trips are the only lever. Verify takes
 about 580 ms to the last byte with Postgres sessions (SLO: 500), and one
 instance with pool 10 tops out at 12 to 13 sign-ins/s, with CPU under 10%.
+
+**Advisor consult (before the designs of sections 17 and 18).** This consult
+also covered E9a's prediction 3, which missed by more than 25% (verify's
+p99 was 75.8 ms above its p50 against a bound of 60). No follow-up: that
+is the second-slowest of 150 sign-ins, and verify already fails at p50.
+What the advisor changed:
+- every remaining measurement runs under `caffeinate -ims`;
+- section 17 predicts connection counts per step from Little's law
+  instead of "the pool size". It quotes the measured offsets and the p99
+  rises exactly, derives the ranking's multiples from the predictions,
+  and records a 0 ms fallback by what was measured;
+- section 18 adds a limiter-only configuration, so "open or closed" can
+  be observed. The 503 comes from app-level error handling, not the
+  routes. Runs after the change get their own names, steps stay at 30 s,
+  and the cut runs on the load generator's clock. The pinning test uses a
+  raw TCP proxy. The claims are scoped (closed connections only; data
+  loss on a real restart not covered). The fail-closed trade-off for
+  Postgres sessions with a Redis limiter is stated;
+- I chose a fail-fast check in the two stores over node-redis's
+  `disableOfflineQueue`, which would also have rejected start-up
+  commands sent before the first connection and changed the RAWG cache.
+
+## 17. Comparing fixes at production's round trip: prediction
+
+**Question.** Which change lifts the sign-in SLO and ceiling most, and at
+what cost? Baseline: E9b (Postgres sessions, pool 10, toxiproxy 91 ms,
+measured round trip 94.8 ms). One instance, no attacks, 3 runs each.
+
+**Harness change (committed with this prediction):** after each step,
+`run.js` records the number of connections open to Postgres
+(`pg_stat_activity`, client backends, excluding its own query). The pool
+opens connections as concurrency needs them and keeps idle ones for 30 s,
+so right after a step this is about the most the step (or the one before
+it) needed at once, not the pool size. Smoke check (5 s at 20/s, no added
+latency, not a measurement): 2.
+
+**Calibrating "same region".** Toxiproxy's p50 round trip was above its
+setting by a median of 3.8 ms at 91 and 4.2 ms at 95 (single readings 3.4
+to 5.05 above; sections 13 and 15), and 0.02 to 0.16 ms at 0 ms.
+Whether that extra is fixed or grows with the setting is unknown, so the
+same-region setting is measured first:
+
+    node scripts/scale/rtt-check.js --runs 3 --latency 2 --out rtt-calibrate-2
+
+Rule set now: use 2 ms if the median of the extended back-to-back p50s is 1
+to 3 ms; otherwise 0 ms (toxiproxy in the path, no added latency), recorded
+as whatever section 13 measured for it (0.12 to 0.13 ms back to back, 1.37
+to 1.46 ms paced), not as "about 2 ms". Prediction: **2.1 to 6 ms** (I
+can't call it; that is why it's measured). The decision can't hinge on
+the exact value: verify's 6 round trips at 2 ms add about 12 ms against a
+500 ms target, and the ceiling lands in the hundreds per second either way,
+against 12 to 13 today.
+
+**Runs**, one chain under `caffeinate -ims` (all `--instances 1 --runs 3 --duration 30 --warmup 5
+--load-args "--attack-ratio 0" --env APP_PGHOST=toxiproxy`):
+
+| Name | Change | `--rates` | `--db-latency` |
+|---|---|---|---|
+| `e17-pool20` | `--env PG_POOL_MAX=20` | 13,20,24,26,28,32 | 91 |
+| `e17-redis` | `--env SESSION_STORE=redis` | 13,20,24,26,28,32 | 91 |
+| `e17-same-region` | none | 5,100,200,300,400,500,600 | 2 or 0 |
+
+The baseline's latency at 5/s is E9a; pool size can't change a single
+request's time, so `e17-pool20` has no 5/s step. Redis sessions at 5/s are
+E9a's `e9a-redis-95ms`.
+
+**Predictions.**
+
+1. *Pool 20:* throughput ceiling **24 or 26/s** (Little's law: 20 /
+   (8 × 0.0948) = 26.4); SLO ceiling **none** (verify still makes 6 round
+   trips, about 580 ms). Connections to Postgres after each step (Little's
+   law: busy connections = rate × 8 × 0.0948 s, plus bursts): **10 to 15**
+   at 13/s, **15 to 20** at 20/s, **20** at 24/s and above. Against Neon's
+   0.25 CU compute (about 105 for the app), 20 is about a fifth.
+2. *Redis sessions, pool 10:* throughput ceiling **24 or 26/s** (4 queries
+   per sign-in: 10 / (4 × 0.0948) = 26.4); SLO ceiling **20 or 24/s**.
+   Verify's p99 was 307 to 327 ms at 5/s (E9a), leaving about 180 ms for
+   queueing. In E9b, verify's p99 at 12/s (91% of capacity) was the same as
+   at 4/s, and from 12 to 13/s (98%) it rose by 584, 396 and 372 ms (runs
+   1 to 3); 24/s is 91% of 26.4. Connections after each step: **5 to 9**
+   at 13/s, **8 to 10** at 20/s, **10** at 24/s and above.
+3. *Same region:* verify p50 at 5/s under **40 ms**, p99 under 80 ms. The
+   ceiling is wherever the pool or the CPU runs out first: with about 2.5
+   ms per query including the app's own handling, pool 10 allows 10 / (8
+   × 0.0025) = 500/s; E1b's CPU-bound ceiling without toxiproxy was 500 /
+   600 / 600, and toxiproxy now relays every query. SLO ceiling **300 to
+   500/s**. Connections after each step: **1 to 10**, reaching 10 only
+   where the pool limits.
+4. *Ranking* (from 1 to 3 and E9): same region first, with verify's p99
+   at least 7 times lower than today's (under 80 ms against 590 to 654)
+   and a ceiling 23 to 42 times higher (300 to 500/s against 12 to 13);
+   Redis sessions second, the only 95 ms fix that meets the SLO (p99 about
+   half of today's) with about twice the ceiling; pool 20 third, about
+   twice the ceiling and no change to latency.
+
+**Costs, from the providers' pages (fetched 2026-12-16):**
+
+- *Pool 20:* $0, one environment variable. Neon's 0.25 CU compute allows
+  max_connections 112, "about 105" for the app
+  (neon.com/docs/connect/connection-pooling); one instance at 20 uses about
+  a fifth of that. Compute hours: unchanged.
+- *Redis sessions:* Render Key Value free instance: $0, 25 MB, 50
+  connections, in memory only, so every session is lost (everyone signed
+  out) whenever Render restarts it, which it may do at any time; one free
+  instance per workspace. The cheapest persistent one is $10/month (256 MB,
+  250 connections) (render.com/pricing, render.com/docs/key-value).
+  Neither page confirms Key Value in Singapore. A second stateful service
+  and a new failure mode (section 18). Compute hours: Neon still wakes for
+  the other queries.
+- *Same region:* move the Neon project from Sydney (aws-ap-southeast-2) to
+  Singapore (aws-ap-southeast-1), $0 on the free plan. A project's region
+  can't be changed, so this means a new project, a dump and restore, a new
+  connection string and a short write freeze
+  (neon.com/docs/introduction/regions). No new moving parts. Compute
+  hours: unchanged.
+
+## 18. Redis failure during sign-ins: prediction
+
+**Question.** When Redis goes away mid-run, do sign-ins fail, hang or pass,
+and does the limiter fail open or closed? (Render's free Key Value instance
+can be restarted at any time, section 17.)
+
+**Harness change (committed with this prediction):**
+- `docker-compose.scale.yml`: `APP_REDIS_URL=redis://toxiproxy:6379`
+  routes the app's Redis through toxiproxy; default unchanged.
+- `run.js`: in that case, toxiproxy gets a `redis` proxy (6379 →
+  redis:6379).
+- `signin-load.js --cut <at_s>:<for_s>` disables that proxy `at_s`
+  seconds after its workers start, for `for_s` seconds. Disabling closes
+  open connections and refuses new ones, as a restarting instance would.
+  `--timeline` adds, per second of scheduled time, each outcome's count
+  and the median sign-in time. The cut and the timeline both run on the
+  load generator's clock, and the result records when the cut started and
+  ended on the timeline's scale.
+- Smoke check (not a measurement): one 10 s run at 10/s with both stores
+  on Redis and a 3 s cut. Every sign-in succeeded. Those scheduled in the
+  cut's three seconds took 2.6 s, 1.6 s and 0.6 s at the median, so they
+  waited and then finished.
+
+**Two configurations,** because with Redis sessions no sign-in can succeed
+without Redis whatever the limiter does:
+- **A**, both stores on Redis: `--env SESSION_STORE=redis --env
+  RATE_LIMIT_STORE=redis`;
+- **B**, the limiter only: `--env RATE_LIMIT_STORE=redis` (sessions on
+  Postgres). Here, sign-ins succeeding during the cut means the limiter
+  fails open; failing means it fails closed.
+
+Each runs 3 times, one 30 s step at 10/s, with Redis cut from 10 to 25 s of
+scheduled time (5 s warm-up, then 5 s before the cut and 10 s after).
+Postgres is reached directly:
+
+    node scripts/scale/run.js --name e18-<a|b>-before --instances 1 --rates 10 --runs 3 \
+      --duration 30 --warmup 5 --load-args "--attack-ratio 0 --timeline --cut 10:15" \
+      --env APP_REDIS_URL=redis://toxiproxy:6379 <A or B's --env>
+
+**What the code says happens today** (node-redis 6.4.0 queues commands
+while it is disconnected, with no timeout, and `utils/redis.js` reconnects
+with backoff capped at 2 s; express-rate-limit 8.7.6 has `passOnStoreError`
+false):
+
+1. **Sign-ins hang, in A and B alike. The limiter neither opens nor
+   closes: it blocks.** Its counter increment, the first thing both routes
+   do, waits in node-redis's queue, and so does everything behind it.
+2. During the cut, **no sign-in completes**. Those sent in its first 5 to
+   7 s hit the load generator's 10 s timeout: **40 to 75 per run**, as
+   errors. The rest finish **within 3 s after Redis returns**, taking up to
+   10 s. A few requests in flight at the moment of the cut get a 500 (**0
+   to 5**).
+3. **No false accepts.**
+4. Sign-ins sent after Redis returns succeed at normal latency (median
+   under 50 ms) **from the first second after it is back** (reconnect
+   backoff at most 2 s).
+
+**Which behaviour is right for a sign-in endpoint: fail fast and closed.**
+- *Fast:* a hung sign-in holds the user, a socket and server memory, and
+  invites retries. A clear 503 at once is better than any wait.
+- *Closed, configuration A:* with Redis sessions a sign-in can't finish
+  without Redis anyway, so failing closed costs nothing.
+- *Closed, configuration B, with its cost stated:* failing closed makes
+  Redis a hard dependency of sign-in, which Postgres sessions don't
+  otherwise need. Failing open would let anyone who can disrupt Redis
+  switch the limit off, and each options call writes a challenge row and a
+  session row, so the limit is what stops a write flood. I choose closed.
+  Considered and not chosen: falling back to each instance's own memory
+  count while Redis is down (keeps sign-in open with N times the limit,
+  E4). More code for a configuration nobody runs yet.
+
+**Change, Redis stores only (default stores and production behaviour
+unchanged):**
+- `utils/redis.js`: once the client has connected, a session-store or
+  limiter command sent while it is reconnecting fails at once instead of
+  queueing. The error is tagged with the store that sent it. Before the
+  first connection the queue is kept, so start-up (the limiter loading its
+  script) behaves as today. The RAWG cache, which shares the client, is
+  not changed.
+- `app.js`: error-handling middleware answers a tagged store error with
+  503 and `Retry-After: 5`, and logs one line naming the store and the
+  route. It has to sit at app level, because express-session reads the
+  session before any route runs.
+
+Then the same runs under new names, `e18-a-after` and `e18-b-after`:
+
+5. **A and B:** during the cut every sign-in gets **503 at `options`**,
+   with that second's median under **100 ms**. **No timeouts, no false
+   accepts**, and in B no sign-in succeeds (fails closed).
+6. Recovery as in 4.
+
+**Test that pins it** (in `test/redis-stores.check.js`, which runs where
+`REDIS_URL` is set, as in CI's test-redis job): the app reaches Redis
+through a raw TCP proxy (new `test/helpers/tcp-proxy.js`) that can close
+its connections and listener and listen again on the same port. With it
+closed, in both configurations, options answers 503 within 1 s and
+nothing returns 200. In A, verify with an existing session cookie also
+answers 503 within 1 s. With it reopened, a sign-in succeeds within 5 s.
+
+**What this does not cover:**
+- *A silent connection* (a network partition, where the socket stays
+  open and nothing comes back): commands already sent still wait. Only
+  closed and refused connections are tested.
+- *Losing Redis's data:* a toxiproxy cut keeps Redis's data. A free Key
+  Value restart loses it, so everyone is signed out and every limiter
+  count starts again from zero.

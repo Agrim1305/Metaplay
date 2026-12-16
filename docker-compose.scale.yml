@@ -30,7 +30,8 @@ x-app-env: &app-env
   SESSION_STORE: ${SESSION_STORE:-postgres}
   RATE_LIMIT_STORE: ${RATE_LIMIT_STORE:-memory}
   RAWG_CACHE_STORE: ${RAWG_CACHE_STORE:-memory}
-  REDIS_URL: redis://redis:6379
+  # Section 18: APP_REDIS_URL=redis://toxiproxy:6379 routes the app's Redis through toxiproxy.
+  REDIS_URL: ${APP_REDIS_URL:-redis://redis:6379}
   PG_POOL_MAX: ${PG_POOL_MAX:-10}
   ADMISSION_MAX_INFLIGHT: ${ADMISSION_MAX_INFLIGHT:-0}
   NODE_OPTIONS: ${APP_NODE_OPTIONS:-}

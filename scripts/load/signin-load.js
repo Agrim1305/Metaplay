@@ -36,14 +36,22 @@ if (isMainThread) {
     workers: arg('workers', 2),
     attackRatio: arg('attack-ratio', 0.05),
     timeoutMs: arg('timeout-ms', 10000),
-    singleIp: arg('single-ip', '')
+    singleIp: arg('single-ip', ''),
+    // Section 18: --cut <at_s>:<for_s> disables toxiproxy's "redis" proxy
+    // at_s seconds after the workers start, for for_s seconds (open
+    // connections closed, new ones refused); --timeline adds outcomes per
+    // second. Both on this process's clock, so they line up.
+    cut: arg('cut', ''),
+    timeline: process.argv.includes('--timeline')
   };
   const parts = Array.from({ length: cfg.workers }, (_, w) => new Promise((resolve, reject) => {
     const worker = new Worker(__filename, { workerData: { ...cfg, w } });
     worker.once('message', resolve);
     worker.once('error', reject);
   }));
-  Promise.all(parts).then((all) => {
+  const cut = cfg.cut ? cutRedis(cfg.cut) : null;
+  cut?.catch(() => {}); // reported when awaited below
+  Promise.all(parts).then(async (all) => {
     const everything = all.flat();
     const rows = everything.filter((r) => r.s >= cfg.warmupS * 1000);
     // Throughput by completion time: legitimate sign-ins that finished inside
@@ -54,13 +62,49 @@ if (isMainThread) {
     const to = from + cfg.durationS * 1000;
     const done = everything.filter((r) => r.kind === 'legit' && r.status === 200 && r.s + r.ms >= from && r.s + r.ms < to);
     const completed = { completed_per_s: Math.round((10 * done.length) / cfg.durationS) / 10 };
-    console.log(`RESULT ${JSON.stringify({ config: cfg, ...summarise(rows, cfg), ...completed })}`);
+    const extra = {};
+    const base = Math.min(...everything.map((r) => r.e));
+    if (cut) extra.cut = await cut.then(({ start, end }) => ({ start_s: r1((start - base) / 1000), end_s: r1((end - base) / 1000) }));
+    if (cfg.timeline) extra.timeline = timeline(everything, base);
+    console.log(`RESULT ${JSON.stringify({ config: cfg, ...summarise(rows, cfg), ...completed, ...extra })}`);
   }).catch((err) => {
     console.error('signin-load failed:', err);
     process.exit(1);
   });
 } else {
   runWorker(workerData).then((rows) => parentPort.postMessage(rows));
+}
+
+// Disables toxiproxy's "redis" proxy at+for seconds from now and returns the
+// epoch times it went down and came back.
+async function cutRedis(spec) {
+  const [at, len] = spec.split(':').map(Number);
+  const set = async (enabled) => {
+    const res = await fetch('http://toxiproxy:8474/proxies/redis', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled })
+    });
+    if (!res.ok) throw new Error(`toxiproxy: ${res.status} ${await res.text()}`);
+    return Date.now();
+  };
+  await sleep(at * 1000);
+  const start = await set(false);
+  await sleep(len * 1000);
+  return { start, end: await set(true) };
+}
+
+// Per second of scheduled time (warm-up included): how many sign-ins were
+// sent, the outcome of each ("<step> <status>"), and their median time.
+function timeline(rows, base) {
+  const secs = [];
+  for (const r of rows) {
+    const k = Math.floor((r.e - base) / 1000);
+    const b = (secs[k] ||= { s: k, sent: 0, outcomes: {}, ms: [] });
+    b.sent += 1;
+    const key = r.kind === 'legit' && r.status === 200 ? 'ok' : `${r.step} ${r.status}`;
+    b.outcomes[key] = (b.outcomes[key] || 0) + 1;
+    b.ms.push(r.ms);
+  }
+  return secs.filter(Boolean).map(({ ms, ...b }) => ({ ...b, p50_ms: r1(pct(ms.sort((x, y) => x - y), 50)) }));
 }
 
 // Nearest-rank percentile, as in scripts/passkey-benchmark.js.
@@ -175,7 +219,7 @@ async function runWorker(c) {
     } catch (err) {
       status = err.name === 'TimeoutError' ? 'timeout' : `network:${err.cause?.code || err.name}`;
     }
-    rows.push({ s: scheduled - t0, lag, ms: performance.now() - scheduled, opt, ver, kind, status, step });
+    rows.push({ s: scheduled - t0, e: performance.timeOrigin + scheduled, lag, ms: performance.now() - scheduled, opt, ver, kind, status, step });
   }
 
   const t0 = performance.now() + 100;
