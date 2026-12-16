@@ -173,8 +173,8 @@ const { rateLimitStore } = require('../config');
 const sharedStore = (name) => {
   if (rateLimitStore !== 'redis') return {};
   const { RedisStore } = require('rate-limit-redis');
-  const { client } = require('../utils/redis');
-  return { store: new RedisStore({ prefix: `rl:${name}:`, sendCommand: (...args) => client.sendCommand(args) }) };
+  const { command } = require('../utils/redis');
+  return { store: new RedisStore({ prefix: `rl:${name}:`, sendCommand: (...args) => command(args) }) };
 };
 const loginLimiter = (name) => rateLimit({
   ...sharedStore(name),

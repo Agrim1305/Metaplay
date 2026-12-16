@@ -1900,8 +1900,9 @@ none timed out, and none was falsely accepted.
    makes.
 2. "40 to 75 timeouts per run; 0 to 5 errors of 500; the rest finish
    within 3 s after Redis returns": **wrong** on timeouts (0) and errors
-   (100 per run); **held** for the rest (those sent in the cut's last 5 s
-   finished 0.1 to 0.7 s after it ended).
+   (100 per run); **held** for the rest. Those sent in the cut's last 5 s
+   waited and finished once it ended: their medians fall by about 1 s per
+   second sent, to 578 to 689 ms for the last second.
 3. No false accepts: **held**.
 4. Normal latency from the first second after Redis returned: **held**
    (median 14 to 27 ms from 25 s on).
@@ -1922,3 +1923,220 @@ was the cause. Predictions 5 and 6 stand unchanged.
 
 This miss was over 25%, so the advisor was consulted (below, with E7's
 design).
+
+## Advisor consult on sections 17 and 18 and E7's design (2026-12-16)
+
+Section 18's miss was over 25%, and the owner asked for E7's design to go
+to the advisor, so one consult covered both. It changed the following.
+
+**Corrections to section 17's actuals.**
+
+1. *"Not CPU" is a laptop result.* The app had one full M4 core. Render's
+   free web service is "0.1 CPU / 512 MB RAM" (render.com/docs/free,
+   glossary; render.com/pricing gives no CPU for Free). The cheapest paid
+   plans are 0.5 CPU at $7/month and 1 CPU at $25/month
+   (render.com/pricing). A bound from my data:
+   - Fitting the app's CPU against the rate, over passing steps of all three
+     runs, gives 5.6 ms of one core per sign-in for E9b (4 to 12/s), 3.0
+     for pool 20, 3.3 for Redis sessions and 1.0 for same region (5 to
+     400/s). They disagree by more than 5 times, and the low-rate fits rest
+     on whole-number readings of 4 to 17%.
+   - Production's signature check takes 4.5 ms against 1.73 to 1.77 here,
+     2.5 to 2.6 times slower. Scaled by that, a sign-in costs about 2.5 to
+     14.5 ms of a core there, so 0.1 CPU (100 ms a second) would run out at
+     about **7 to 39 sign-ins/s**.
+   - That range includes 12 to 13, so **whether production's limit is round
+     trips or CPU is open**. The README says "on one laptop core". The
+     same-region 500 to 600/s is a laptop number, not what production would
+     reach after the move; there CPU would limit it first, by this estimate.
+   - The decision stands: moving the database is about latency.
+2. *SLO ceiling, same region, run 2.* Section 13 defined it as "the
+   highest rate that meets the SLO", which doesn't say what happens when a
+   lower step failed. I apply it strictly, to every experiment: **the
+   highest rate at which that step and every lower one met the SLO**. Only
+   same region's run 2 is affected: 400/s strictly, 600 by the literal
+   wording. Its failure at 500/s:
+   - options p99 1,836 ms and verify p99 2,898 ms while their p50s stayed at
+     1.2 and 2.3 ms;
+   - the app was throttled in 161 of 362 periods;
+   - the load generator's send lag p99 was 20.9 ms, against 1.4 to 10.2 at
+     the run's other steps, and its CPU peaked at 129% of its 2 cores' 200.
+   
+   Run 1's 611.9 completed at 600/s offered counts by finish time, so it
+   includes sign-ins started in the warm-up that finished in the window. I
+   cite it only as "kept up".
+3. *"A real same-region round trip is likely 1 to 2 ms" had no source.* It
+   is replaced by a break-even from my data:
+   - Verify's p99 ≈ 6 round trips + R. E9a's worst run, p99 654.1 ms at a
+     median round trip of 94.8, gives R = 654.1 − 6 × 94.8 = 85.3 ms of app
+     time and tail.
+   - On production's slower CPU (× 2.6), E9c's 9.3 to 9.5 ms of app time per
+     verify adds about 15 ms, so R ≈ 100 ms.
+   - Verify meets the SLO for any round trip under (500 − 100) / 6 ≈ **65
+     ms**. Today's, Singapore to Sydney, is 95. So the decision holds for any
+     same-region round trip under about 65 ms.
+   - The 36 to 46 and 38 to 50 times multipliers stay out of the README:
+     they come from running at about 0.1 ms on a laptop core, and they change
+     no decision.
+
+**Correction to section 18's actuals.**
+
+4. *Recovery "from the first second" was timing luck.* After a refused
+   connection, `utils/redis.js` waits 100 × 2ⁿ ms, capped at 2 s, before
+   the next attempt, and refusals are instant. After the cut at 9.9 s,
+   attempts fall at about 10.0, 10.2, 10.6, 11.4, 13.0, 15.0 and every 2 s
+   after that, to 25.0. Redis returned at 24.9 and was caught 0.1 s later.
+   - The worst case is the 2 s cap.
+   - After the change, that means up to about 2 s of 503s after Redis
+     returns. Prediction 6 can miss for that reason, although the after-runs
+     use the same timing.
+
+**Step 6, as built** (it differs from section 18's description, which stays
+as written):
+- **E8's code went first** (below), so only the two stores use the Redis
+  client.
+- **One function, not a tag per store.** `utils/redis.js` exports
+  `command(args)`, and both stores send every command through it. Once the
+  client has connected, a command sent while it is reconnecting is refused
+  at once with node-redis's `ClientOfflineError`; otherwise it goes to
+  `client.sendCommand`. The session store now sends `GET`, `SET … EX`,
+  `EXPIRE` and `DEL` through it.
+- **Why not node-redis's own `disableOfflineQueue: true`** (the advisor's
+  suggestion): it also refuses commands before the first connection. The
+  limiter loads its script when it is built, while the client is still
+  connecting (`rate-limit-redis` `init`), and express-rate-limit then logs
+  "async error during store initialization" with a stack trace
+  (`index.cjs` lines 909 to 924). That would happen on every start.
+  rate-limit-redis would recover through its NOSCRIPT path. This is read from
+  the code, not run.
+- **The 503 handler** (`app.js`, only when a Redis store is configured)
+  matches node-redis's error classes, directly or as `cause`:
+  `ClientOfflineError`, `ClientClosedError`, `SocketClosedUnexpectedlyError`
+  and `TimeoutError`.
+  - It answers 503 with `Retry-After: 5`, unless the headers are already
+    sent.
+  - A silent partition still waits for node-redis's 5 s timeout, but then
+    gets a 503, not a 500.
+  - The log line names the error class and the route, not the store.
+- **Pinning test:** case 5 of `test/redis-stores.check.js`, with the new
+  `test/helpers/tcp-proxy.js`.
+  - Passed against a local Redis: options 503 in 6 and 15 ms (A, B); in A, a
+    verify with a session 503 in 3 ms; after restore, sign-ins on both
+    succeeded after 537 ms.
+  - With the fail-fast line disabled, it fails: "A: options took 5010 ms".
+
+**E8 removed** (the owner's call, 2026-12-16). E8, a shared RAWG cache under
+read load, was never measured, and nothing in Stage B's decision depends on
+it. Removed:
+- the `RAWG_CACHE_STORE` option (`config.js`, `utils/redis.js`, the
+  compose file, CI's `test-redis` job);
+- `routes/rawg.js`'s Redis branch, restored to its version before
+  `f638fb6`;
+- `scripts/load/read-load.js` and `run.js`'s `--load read`;
+- the guard test's lines that only covered it (the REDIS_URL format check
+  now uses `SESSION_STORE`).
+
+**A test bug of mine, found by running CI's Redis job locally.**
+`test/timing.check.js` (`b5be0b4`) expected verify's 5 queries and a
+database save after the headers. With `SESSION_STORE=redis` there are 3,
+and the save goes to Redis. CI's `test-redis` job would have failed on it.
+It now expects 3 and skips the save check when sessions are on Redis.
+
+**E7:** the advisor found a false claim in my draft ("an admitted verify
+doesn't push the count past the cap"). A new options request can take the
+slot an options request frees before its verify arrives. It is corrected
+in section 19 to "rarely, by one".
+
+## 19. E7, brought back: admission control past the ceiling: prediction
+
+**History.** E7 (admission control) was cut from Stage B as not needed. E9b
+then found that past the ceiling one instance does less work, not the same:
+- at 14/s offered, completions were 12.1 to 12.2/s, and at 16/s, 10.8/s
+  (13.2 was possible);
+- verify's p99 reached 4.1 s and 10 s.
+
+Admission control is the direct fix, so on 2026-12-16 the owner brought E7
+back as one small experiment.
+
+**Design: shed new sign-ins, finish the ones in progress.**
+- Today's opt-in middleware (`ADMISSION_MAX_INFLIGHT`, default off) refused
+  any request once the cap was reached. A refused verify is the worst
+  outcome: the user has already touched the sensor, and their options
+  request's two queries are wasted.
+- Changed, still opt-in: passkey `verify` requests, for sign-in and
+  registration, are always admitted, and still counted.
+- Everything else, `options` included, gets 503 with `Retry-After: 1` once
+  the count reaches the cap. This happens before the session middleware,
+  so a refused request costs no database query.
+- An admitted verify usually takes the slot its own options request has
+  just freed. **Rarely, by one**, it goes over the cap: a new options
+  request can take that slot in the moment before the verify arrives. The
+  cost is one query waiting about 95 ms.
+- The exemption is keyed on the path, so a bogus verify is admitted too.
+  The per-IP sign-in limit still applies to it.
+- I chose this over reserving slots for verify because it needs no second
+  number and makes verify refusals zero by construction.
+
+**The cap: 10, the pool size.** Each request runs its queries one after
+another, so it holds at most one pool connection at a time. With at most
+10 requests in progress, no query waits for a connection, so the
+processor-sharing collapse can't start.
+- A request spends about 97% of its time in queries (options: 190 of about
+  195 ms), so 10 leaves the pool about 3% idle. A higher cap would use that
+  3% and let the queue back in.
+- Little's law at the ceiling gives the same number: 13.2 sign-ins/s ×
+  (0.195 + 0.58 s) = 10.2 requests in progress.
+
+**Harness change (committed with this prediction):** `signin-load.js`
+reports refusals (503) separately for options and verify
+(`refused_options`, `refused_verify`), and their p99 from send to response
+(`refused_p99_ms`).
+
+**Run** (3 runs, in one chain with section 18's after-runs, under
+`caffeinate -ims`):
+
+    node scripts/scale/run.js --name e7-admission --instances 1 --rates 14,16 \
+      --runs 3 --duration 30 --warmup 5 --load-args "--attack-ratio 0" \
+      --env APP_PGHOST=toxiproxy --db-latency 91 --env ADMISSION_MAX_INFLIGHT=10
+
+**Model.**
+- Once the cap is reached, admitted sign-ins can't exceed 10 / 0.775 s =
+  12.9/s.
+- Each time a verify finishes, its slot stays empty until the next options
+  request arrives: up to 71 ms at 14/s and 62 ms at 16/s, against a 775 ms
+  cycle. That puts admitted sign-ins at about 12.3/s at 14/s and 12.4/s at
+  16/s.
+- The rest are refused at options: about 12% of sign-ins at 14/s and 22% at
+  16/s. The owner's estimate, from a 12.7/s capacity, was 9% and 20%.
+
+**Prediction**, each run (E9b, without admission control, in brackets).
+Refusals are counted per sign-in. Only options is refused, and every
+sign-in starts with one, so that is the same as per options request.
+
+1. Completed sign-ins: **12.0 to 13.0/s** at both 14/s [12.1 to 12.2] and
+   16/s [10.8].
+2. Refused at options: **7 to 15%** of sign-ins at 14/s and **18 to 26%**
+   at 16/s, with p99 **under 50 ms**. Refused at verify: **0**.
+3. Admitted sign-ins: verify p99 **under 700 ms** [4,112 to 4,229 ms at
+   14/s, 9,973 to 9,995 at 16/s]; whole-ceremony p99 under 900 ms.
+4. **No timeouts** [2.9% in one run at 16/s], no false accepts.
+5. SLO: still **fails**, because verify makes 6 round trips and refusals
+   count as errors. Admission control limits the damage of overload; it
+   can't make a request shorter.
+
+**Not tested, and what it would change:**
+- *Retries:* the load generator never retries a 503, but real browsers or
+  users might after `Retry-After: 1`. That would add the shed load back as
+  new attempts.
+- *Several instances:* the cap is per instance, and so is the pool. Neon's
+  connection limit (about 105 for the app at 0.25 CU) is shared, so the
+  real budget is the sum of the pools across instances, not one pool.
+
+**Test that pins it** (`test/admission.check.js`, in `npm test`): with a
+cap of 1 and 100 ms added to every query, while one options request is in
+progress:
+- another options request gets 503 with `Retry-After: 1` within 50 ms;
+- a verify for a ceremony started earlier is still admitted and succeeds.
+
+It passed (refused in 3 ms). With the exemption removed, it fails: "the
+ceremony in progress still finishes".

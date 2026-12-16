@@ -18,6 +18,10 @@ const { SoftAuthenticator } = require('./helpers/soft-authenticator');
 
 const ORIGIN = 'https://metaplay.test';
 const LATENCY = 40;
+// CI's Redis job runs this with SESSION_STORE=redis: verify then makes 3
+// queries before its headers, not 5, and saves the session to Redis, so no
+// database round trip follows the headers.
+const PG_SESSIONS = (process.env.SESSION_STORE || 'postgres') === 'postgres';
 
 async function withServer(env, fn) {
   const db = await createTestDb();
@@ -71,8 +75,8 @@ async function verifyLine(server, n) {
     assert.strictEqual(verify.status, 200);
     const timing = verify.headers.get('server-timing');
     const [, app, db, n] = timing.match(/^app;dur=([\d.]+);desc="to headers", db;dur=([\d.]+);desc="(\d+) queries"$/);
-    assert.strictEqual(Number(n), 5, timing);
-    assert.ok(Number(db) >= 5 * LATENCY && Number(app) >= Number(db), timing);
+    assert.strictEqual(Number(n), PG_SESSIONS ? 5 : 3, timing);
+    assert.ok(Number(db) >= Number(n) * LATENCY && Number(app) >= Number(db), timing);
 
     const bad = await new Client(server.base).passkeySignIn(auth, { tamperSignature: true });
     assert.notStrictEqual(bad.status, 200);
@@ -81,7 +85,7 @@ async function verifyLine(server, n) {
     const line = await verifyLine(server, 1);
     assert.match(line, / 200 /);
     const [, headers, finish] = line.match(/ ([\d.]+) ms - .*\(finish ([\d.]+) ms\)/);
-    assert.ok(Number(finish) - Number(headers) >= LATENCY, `the session save comes after the headers: ${line}`);
+    if (PG_SESSIONS) assert.ok(Number(finish) - Number(headers) >= LATENCY, `the session save comes after the headers: ${line}`);
     console.log(`  on:  ${line.trim()}`);
     console.log(`       Server-Timing: ${timing}`);
   });

@@ -137,6 +137,10 @@ function summarise(rows, cfg) {
   const optLat = ok.map((r) => r.opt).sort((a, b) => a - b);
   const verLat = ok.map((r) => r.ver).sort((a, b) => a - b);
   const lag = rows.map((r) => r.lag).sort((a, b) => a - b);
+  // Refused with 503 (admission control, or Redis down), by the step that
+  // was refused, and how long each refusal took from send to response.
+  const refused = legit.filter((r) => r.status === 503);
+  const refusedMs = refused.map((r) => (r.step === 'verify' ? r.ver : r.opt)).sort((a, b) => a - b);
   return {
     ceremonies: rows.length,
     legit: legit.length,
@@ -159,6 +163,9 @@ function summarise(rows, cfg) {
     false_accepts: falseAccepts.length,
     false_rejects: falseRejects.size,
     outcomes: byStatus,
+    refused_options: refused.filter((r) => r.step === 'options').length,
+    refused_verify: refused.filter((r) => r.step === 'verify').length,
+    refused_p99_ms: r1(pct(refusedMs, 99)),
     send_lag_p50_ms: r1(pct(lag, 50)),
     send_lag_p99_ms: r1(pct(lag, 99)),
     send_lag_max_ms: r1(lag[lag.length - 1] ?? null)

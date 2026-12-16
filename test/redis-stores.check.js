@@ -6,6 +6,11 @@
 //      both. Control, the default memory store: each instance allows L, so the
 //      pair allows 2L. That is the cross-instance bypass E4 measures.
 //   4. Redis configured but unreachable: exit 1, never accepts a connection.
+//   5. Redis goes away after start-up (docs/scale/decisions-log.md, section
+//      18): sign-in fails fast and closed, with 503 within 1 s and nothing
+//      200, with both stores on Redis (A) and with only the limiter (B); in A
+//      a verify with an existing session also gets 503. When Redis returns, a
+//      sign-in succeeds within 5 s (reconnect backoff is at most 2 s).
 // Needs a local Redis in REDIS_URL. Without it this check is skipped, so the
 // default `npm test` needs no Redis; CI's test-redis job sets it.
 const assert = require('assert');
@@ -13,6 +18,7 @@ const { Client: PgClient } = require('pg');
 const { createTestDb } = require('../scripts/create-test-db');
 const { startServer, spawnApp, firstAccept, hasExited, Client } = require('./helpers/server');
 const { SoftAuthenticator } = require('./helpers/soft-authenticator');
+const { tcpProxy } = require('./helpers/tcp-proxy');
 
 if (!process.env.REDIS_URL) {
   console.log('redis store checks skipped (REDIS_URL not set)');
@@ -87,6 +93,42 @@ const MEMORY = { ...RP, SESSION_STORE: 'redis', RATE_LIMIT_STORE: 'memory', REDI
     assert.strictEqual(code, 1, `must exit 1:\n${bad.output}`);
     assert.match(bad.output, /\[redis\] connection failed/);
     console.log('  ok 4. unreachable Redis: exit 1, never listened');
+
+    // 5. Redis cut after start-up, through a proxy that refuses connections.
+    const { hostname, port } = new URL(process.env.REDIS_URL);
+    const proxy = await tcpProxy({ host: hostname, port: Number(port || 6379) });
+    const viaProxy = { REDIS_URL: `redis://127.0.0.1:${proxy.port}`, PASSKEY_LOGIN_RATE_LIMIT: '1000' };
+    const [both, limiterOnly] = await Promise.all([
+      start({ ...REDIS, ...viaProxy }),
+      start({ ...REDIS, ...viaProxy, SESSION_STORE: 'postgres' })
+    ]);
+    const midCeremony = new Client(both.base);
+    const opts = await midCeremony.post('/auth/passkey/login/options');
+    assert.strictEqual(opts.status, 200);
+    await proxy.cut();
+    await new Promise((r) => setTimeout(r, 200));
+    const timed = async (fn) => { const t0 = Date.now(); const r = await fn(); return { r, ms: Date.now() - t0 }; };
+    for (const [name, s] of [['A', both], ['B', limiterOnly]]) {
+      const { r, ms } = await timed(() => new Client(s.base).post('/auth/passkey/login/options'));
+      assert.strictEqual(r.status, 503, `${name}: options with Redis down`);
+      assert.strictEqual(r.headers.get('retry-after'), '5');
+      assert.ok(ms < 1000, `${name}: options took ${ms} ms`);
+      console.log(`  ok 5. ${name}, Redis down: options 503 with Retry-After in ${ms} ms`);
+    }
+    const { r: v, ms } = await timed(() => midCeremony.post('/auth/passkey/login/verify', { response: auth.signIn(opts.json) }));
+    assert.strictEqual(v.status, 503, 'A: verify with an existing session, Redis down');
+    assert.ok(ms < 1000, `A: verify took ${ms} ms`);
+    console.log(`  ok 5. A, Redis down: verify with a session 503 in ${ms} ms`);
+    await proxy.restore();
+    const t0 = Date.now();
+    for (;;) {
+      if ((await new Client(limiterOnly.base).passkeySignIn(auth)).status === 200
+        && (await new Client(both.base).passkeySignIn(auth)).status === 200) break;
+      assert.ok(Date.now() - t0 < 5000, 'a sign-in must succeed within 5 s of Redis returning');
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    console.log(`  ok 5. Redis back: sign-in succeeds on A and B after ${Date.now() - t0} ms`);
+    await proxy.close();
     console.log('redis store checks passed');
   } finally {
     await Promise.all(servers.map((s) => s.stop()));

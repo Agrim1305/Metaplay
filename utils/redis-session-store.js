@@ -14,30 +14,31 @@ const ttl = (sess) => (sess && sess.cookie && sess.cookie.expires
   : DAY_S);
 
 class RedisSessionStore extends session.Store {
-  constructor({ client, prefix = 'sess:' }) {
+  // command: utils/redis.js's, which fails at once while Redis is down.
+  constructor({ command, prefix = 'sess:' }) {
     super();
-    this.client = client;
+    this.command = command;
     this.prefix = prefix;
   }
 
   get(sid, cb) {
-    this.client.get(this.prefix + sid).then((v) => cb(null, v ? JSON.parse(v) : null), cb);
+    this.command(['GET', this.prefix + sid]).then((v) => cb(null, v ? JSON.parse(v) : null), cb);
   }
 
   set(sid, sess, cb = () => {}) {
     const seconds = ttl(sess);
     if (seconds <= 0) return this.destroy(sid, cb);
-    return this.client.set(this.prefix + sid, JSON.stringify(sess), { EX: seconds }).then(() => cb(null), cb);
+    return this.command(['SET', this.prefix + sid, JSON.stringify(sess), 'EX', String(seconds)]).then(() => cb(null), cb);
   }
 
   touch(sid, sess, cb = () => {}) {
     const seconds = ttl(sess);
     if (seconds <= 0) return this.destroy(sid, cb);
-    return this.client.expire(this.prefix + sid, seconds).then(() => cb(null), cb);
+    return this.command(['EXPIRE', this.prefix + sid, String(seconds)]).then(() => cb(null), cb);
   }
 
   destroy(sid, cb = () => {}) {
-    this.client.del(this.prefix + sid).then(() => cb(null), cb);
+    this.command(['DEL', this.prefix + sid]).then(() => cb(null), cb);
   }
 }
 
