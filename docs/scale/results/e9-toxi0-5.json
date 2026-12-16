@@ -1,0 +1,436 @@
+{
+  "meta": {
+    "command": "node scripts/scale/run.js --instances 1 --rates 5 --runs 3 --duration 30 --warmup 5 --name e9-toxi0-5 --load-args --attack-ratio 0 --env APP_PGHOST=toxiproxy --db-latency 0",
+    "commit": "fc74e6f2ccd772118d7036f3ab33c3ea679bcd97",
+    "dirty": [
+      "gitignore"
+    ],
+    "date": "2026-12-16T01:29:50.809Z",
+    "node": "v24.14.0",
+    "machine": "Apple M4, 10 cores, 16 GB RAM, Darwin 27.0.0 arm64",
+    "host_loadavg_1_5_15": [
+      2.92,
+      2.54,
+      2.8
+    ],
+    "docker": "Docker 29.1.3, VM 10 CPUs, 8 GB",
+    "cpu_limits": {
+      "postgres": 2,
+      "loadgen": 2,
+      "app_each": 1,
+      "nginx": 1,
+      "redis": 1,
+      "rawg-mock": 1,
+      "toxiproxy": 1
+    },
+    "instances": 1,
+    "rates": [
+      5
+    ],
+    "duration_s": 30,
+    "warmup_s": 5,
+    "users": 2000,
+    "workers": 2,
+    "load": "signin",
+    "load_args": "--attack-ratio 0",
+    "env": {
+      "APP_PGHOST": "toxiproxy"
+    },
+    "slo": {
+      "verify_p99_ms": 500,
+      "options_p99_ms": 500,
+      "error_rate": 0.001,
+      "read_p99_ms": 500
+    },
+    "db_latency_ms": 0
+  },
+  "runs": [
+    {
+      "run": 1,
+      "max_passing_rate": 5,
+      "requests": {
+        "app-1": 174
+      },
+      "client_ips": {
+        "distinct": 174,
+        "not_simulated": [],
+        "sample": [
+          "10.0.0.0",
+          "10.1.0.0",
+          "10.1.0.1"
+        ]
+      },
+      "steps": [
+        {
+          "rate": 5,
+          "pass": true,
+          "keeps_up": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 5,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 148,
+          "legit": 148,
+          "attacks": 0,
+          "signins_ok": 148,
+          "signins_per_s": 4.9,
+          "offered_legit_per_s": 4.9,
+          "options_p50_ms": 9.2,
+          "options_p95_ms": 20.9,
+          "options_p99_ms": 26.8,
+          "verify_p50_ms": 10.8,
+          "verify_p95_ms": 15.9,
+          "verify_p99_ms": 67.4,
+          "p50_ms": 23.9,
+          "p95_ms": 48.5,
+          "p99_ms": 91.3,
+          "max_ms": 101,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {},
+          "send_lag_p50_ms": 2.6,
+          "send_lag_p99_ms": 36.3,
+          "send_lag_max_ms": 37.1,
+          "completed_per_s": 4.9,
+          "cpu": {
+            "loadgen": {
+              "mean": 4,
+              "max": 11,
+              "n": 13
+            },
+            "nginx": {
+              "mean": 1,
+              "max": 2,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 4,
+              "max": 11,
+              "n": 15
+            },
+            "redis": {
+              "mean": 1,
+              "max": 1,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 4,
+              "max": 5,
+              "n": 15
+            },
+            "toxiproxy": {
+              "mean": 1,
+              "max": 1,
+              "n": 15
+            }
+          },
+          "throttling": {
+            "app-1": {
+              "periods": 196,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "nginx-1": {
+              "periods": 201,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "postgres-1": {
+              "periods": 241,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "rawg-mock-1": {
+              "periods": 4,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "redis-1": {
+              "periods": 297,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "toxiproxy-1": {
+              "periods": null,
+              "throttled": null,
+              "throttled_ms": null
+            }
+          },
+          "wall_s": 35
+        }
+      ]
+    },
+    {
+      "run": 2,
+      "max_passing_rate": 5,
+      "requests": {
+        "app-1": 174
+      },
+      "client_ips": {
+        "distinct": 174,
+        "not_simulated": [],
+        "sample": [
+          "10.1.0.0",
+          "10.0.0.0",
+          "10.1.0.1"
+        ]
+      },
+      "steps": [
+        {
+          "rate": 5,
+          "pass": true,
+          "keeps_up": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 5,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 148,
+          "legit": 148,
+          "attacks": 0,
+          "signins_ok": 148,
+          "signins_per_s": 4.9,
+          "offered_legit_per_s": 4.9,
+          "options_p50_ms": 8.8,
+          "options_p95_ms": 11.6,
+          "options_p99_ms": 22.2,
+          "verify_p50_ms": 10.6,
+          "verify_p95_ms": 14.4,
+          "verify_p99_ms": 18.9,
+          "p50_ms": 23.8,
+          "p95_ms": 29.9,
+          "p99_ms": 38.1,
+          "max_ms": 39.5,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {},
+          "send_lag_p50_ms": 3.8,
+          "send_lag_p99_ms": 6.7,
+          "send_lag_max_ms": 6.8,
+          "completed_per_s": 4.9,
+          "cpu": {
+            "loadgen": {
+              "mean": 3,
+              "max": 11,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 1,
+              "max": 1,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 4,
+              "max": 7,
+              "n": 15
+            },
+            "redis": {
+              "mean": 1,
+              "max": 2,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 4,
+              "max": 5,
+              "n": 15
+            },
+            "toxiproxy": {
+              "mean": 1,
+              "max": 1,
+              "n": 15
+            }
+          },
+          "throttling": {
+            "app-1": {
+              "periods": 187,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "nginx-1": {
+              "periods": 168,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "postgres-1": {
+              "periods": 235,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "rawg-mock-1": {
+              "periods": 2,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "redis-1": {
+              "periods": 294,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "toxiproxy-1": {
+              "periods": null,
+              "throttled": null,
+              "throttled_ms": null
+            }
+          },
+          "wall_s": 35
+        }
+      ]
+    },
+    {
+      "run": 3,
+      "max_passing_rate": 5,
+      "requests": {
+        "app-1": 174
+      },
+      "client_ips": {
+        "distinct": 174,
+        "not_simulated": [],
+        "sample": [
+          "10.1.0.0",
+          "10.0.0.0",
+          "10.1.0.1"
+        ]
+      },
+      "steps": [
+        {
+          "rate": 5,
+          "pass": true,
+          "keeps_up": true,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 5,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0,
+            "timeoutMs": 10000,
+            "singleIp": ""
+          },
+          "ceremonies": 148,
+          "legit": 148,
+          "attacks": 0,
+          "signins_ok": 148,
+          "signins_per_s": 4.9,
+          "offered_legit_per_s": 4.9,
+          "options_p50_ms": 9.4,
+          "options_p95_ms": 13.8,
+          "options_p99_ms": 19,
+          "verify_p50_ms": 10.5,
+          "verify_p95_ms": 13.6,
+          "verify_p99_ms": 14.3,
+          "p50_ms": 23.6,
+          "p95_ms": 29.1,
+          "p99_ms": 34,
+          "max_ms": 34.9,
+          "errors": 0,
+          "error_rate": 0,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {},
+          "send_lag_p50_ms": 2.1,
+          "send_lag_p99_ms": 7.1,
+          "send_lag_max_ms": 8.1,
+          "completed_per_s": 4.9,
+          "cpu": {
+            "loadgen": {
+              "mean": 3,
+              "max": 11,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 0,
+              "max": 1,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 4,
+              "max": 11,
+              "n": 15
+            },
+            "redis": {
+              "mean": 1,
+              "max": 3,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 4,
+              "max": 6,
+              "n": 15
+            },
+            "toxiproxy": {
+              "mean": 1,
+              "max": 1,
+              "n": 15
+            }
+          },
+          "throttling": {
+            "app-1": {
+              "periods": 180,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "nginx-1": {
+              "periods": 170,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "postgres-1": {
+              "periods": 231,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "rawg-mock-1": {
+              "periods": 4,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "redis-1": {
+              "periods": 303,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "toxiproxy-1": {
+              "periods": null,
+              "throttled": null,
+              "throttled_ms": null
+            }
+          },
+          "wall_s": 35
+        }
+      ]
+    }
+  ]
+}

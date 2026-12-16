@@ -1192,3 +1192,53 @@ instead of inferred from a two-point line; the host's load average is
 recorded with every result. Advisor consults still to come: before E9's
 design, before the fix comparison, before the Redis failure test, on any
 miss over 25%, and before the final report.
+
+**Section 13 actual.** All runs at commit fc74e6f (uncommitted: only
+`.gitignore`), 2026-12-16 01:16:57Z to 01:32:00Z, Node v24.14.0. Results:
+`docs/scale/results/rtt-check.json`, `e9-direct-5.json`, `e9-toxi0-5.json`.
+p50 round trips in ms, runs 1 / 2 / 3.
+
+1. *Direct back to back 0.1 to 0.5 ms; toxiproxy adds 0.05 to 1 ms:*
+   **partly wrong, on the low side.** Direct was faster than predicted:
+   simple 0.05 / 0.03 / 0.03, extended 0.11 / 0.09 / 0.10. Toxiproxy added
+   0.16 / 0.09 / 0.08 (simple) and 0.02 / 0.03 / 0.03 (extended), so the
+   proxy itself costs even less than predicted.
+2. *At 95 ms, toxiproxy adds 95 to 97 ms; pass:* **the range is wrong; the
+   pass holds.** Added (toxiproxy minus direct, same query type and pacing):
+   back to back 98.53 / 99.16 / 99.08 (simple), 98.74 / 98.60 / 99.17
+   (extended); paced 99.22 / 97.76 / 98.22 (simple), 97.86 / 98.72 / 98.12
+   (extended). All 12 are within the ±5 ms criterion. Each simulated round
+   trip is therefore about 98 to 99 ms, 3 to 4% above production's 95 ms
+   median, and E9's predictions use the measured value, not 95. Cause of
+   the extra 3 to 4 ms not established; about 1 ms of it matches the idle
+   penalty in 3 (every query waits 95 ms with nothing else to do).
+3. *Paced slower by 0.2 to 3 ms; toxiproxy's extra under 1.5 ms:*
+   **held.** Paced minus back to back at 0 ms: direct 0.98 to 1.07,
+   proxied 1.00 to 1.34. Toxiproxy's extra when paced: 0.10 to 0.30.
+4. *Direct ceremony p50 18 to 30 ms; toxiproxy at 0 ms within 5 ms:*
+   **held.** Ceremony p50 direct 21.5 / 21.7 / 25.4, toxiproxy 23.9 /
+   23.8 / 23.6 (+2.4, +2.1, −1.8 paired by run). Options 8.5 / 8.4 / 9.1
+   against 9.2 / 8.8 / 9.4; verify 9.7 / 9.8 / 11.8 against 10.8 / 10.6 /
+   10.5. All six runs met the SLO. Toxiproxy run 1 had a load-generator
+   hiccup (send lag p99 36.3 ms, ceremony p99 91.3 ms).
+5. *The low-rate penalty is per container hand-off, a laptop artefact:*
+   **partly wrong.** The idle cost is real and is not toxiproxy's: about 1
+   ms per idle round trip (0.5 ms per hand-off). But the per-request
+   timings contradict counting hand-offs: verify makes 4 more queries than
+   options yet is only 1.2 to 2.7 ms slower, which the signature check
+   alone (about 2.3 ms in the latency-budget smoke check) covers. So the
+   penalty is paid about once per request (roughly 7 ms), not once per
+   query, and it is **not yet explained**. What bounds production: there
+   a one-query request logs 95 ms against a 95 ms round trip, so inside
+   the app production has no 7 ms per-request penalty; nothing here covers
+   what happens before the request reaches the app. **Decision impact:
+   none**, as long as every latency result is compared with a 0 ms baseline
+   at the same rate. At 95 ms it is under 4% of verify's time, and the SLO
+   verdict for verify depends on a 75 ms margin. A test that tells the
+   options apart (the app's own morgan time at 5/s) needs its own
+   prediction and an advisor check first.
+6. *Nothing to subtract beyond toxiproxy's sub-millisecond cost:* **held,
+   with the correction from 2**: at 95 ms configured, a round trip is 98
+   to 99 ms.
+
+The instrument passes: E9 results count.
