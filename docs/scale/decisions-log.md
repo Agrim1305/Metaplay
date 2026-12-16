@@ -2140,3 +2140,92 @@ progress:
 
 It passed (refused in 3 ms). With the exemption removed, it fails: "the
 ceremony in progress still finishes".
+
+## 18 and 19: actuals after the change
+
+One chain under `caffeinate -ims`, 2026-12-16 12:14:38Z to 12:23:06Z,
+commit `14cbaac` (only `.gitignore` modified, not used by the runs), same
+machine and Node as section 17. Every step took 35 or 36 s; none flagged.
+
+**Section 18, after the change** (`e18-a-after.json`, `e18-b-after.json`;
+same commands as before, new names). Redis was cut from 9.7 to 9.9 s, for
+15 s.
+
+| Sent at (s) | Outcome per second (10 sent) | Median time (ms), A / B |
+|---|---|---|
+| 0 to 9 | 10 ok | 15.4 to 30.5 / 12.8 to 29.4 |
+| during the cut | 10 × `options 503` | 6.1 to 14.9 / 4.5 to 13.0 |
+| from the end of the cut | 10 ok | 15.4 to 26.0 / 9.7 to 35.2 |
+
+All six runs refused 150 sign-ins (50%), every one at `options`, and the
+p99 of a refusal was 7.7 to 8.8 ms (A) and 8.5 to 28.8 ms (B). None timed
+out, none was falsely accepted, and in B none succeeded during the cut. In
+B's run 3 the cut fell 0.2 s early, so seconds 9 and 24 each had 2
+refusals and 8 successes.
+
+5. *503 at options during the cut, that second's median under 100 ms; no
+   timeouts or false accepts; B fails closed:* **held.**
+6. *Recovery from the first second after Redis returns, median under 50
+   ms:* **held** (9.7 to 25.0 ms in the first full second). As the advisor
+   noted, this is the same timing luck as before: the reconnect attempt
+   came about 0.1 s after Redis returned.
+
+**What the change costs.** Before it, sign-ins sent in the cut's last 5 s
+waited and then succeeded (50 per run). Now they get 503 at once, so 150
+fail instead of 100. Every failure now takes milliseconds instead of 5 s,
+and comes with `Retry-After: 5`, so a client that retries succeeds once
+Redis is back. A sign-in held for up to 5 s for a chance of success isn't
+worth the held sockets and the retries it invites, so the change stays.
+
+**Section 19, E7** (`e7-admission.json`), runs 1 / 2 / 3 (E9b, without
+admission control, in brackets):
+
+| Offered /s | Completed /s | Refused at options | Refused at verify | Refusal p99 | Verify p99 (admitted) | Ceremony p99 |
+|---|---|---|---|---|---|---|
+| 14 | 11.7 / 11.7 / 11.7 [12.1 to 12.2] | 70 of 420 (16.7%), every run | 0 | 23.8 / 5.9 / 7.7 ms | 592.6 / 639.3 / 587.5 [4,112 to 4,229] | 792.5 / 834.4 / 784.6 |
+| 16 | 11.4 / 11.4 / 11.4 [10.8] | 140 of 480 (29.2%), every run | 0 | 6.0 / 6.5 / 6.5 ms | 584.8 / 585.0 / 592.8 [9,973 to 9,995] | 785.6 / 793.6 / 792.3 |
+
+No timeouts, false accepts or false rejects. App CPU 10 to 11%, Postgres 7
+to 8%, 10 connections to Postgres after every step.
+
+1. *Completed 12.0 to 13.0/s at both rates:* **wrong**, below the range
+   by 2.5% at 14/s (11.7) and 5% at 16/s (11.4).
+2. *Refused at options 7 to 15% at 14/s and 18 to 26% at 16/s, p99 under
+   50 ms; 0 at verify:* **wrong** on the share (16.7% and 29.2%, above the
+   range by about 2 and 3 points); **held** on the p99 (5.9 to 23.8 ms) and
+   on verify (0 of 690 admitted verifies refused per rate, over 3 runs).
+3. *Admitted verify p99 under 700 ms, ceremony p99 under 900 ms:*
+   **held** (584.8 to 639.3 and 784.6 to 834.4).
+4. *No timeouts, no false accepts:* **held.**
+5. *SLO still fails:* **held** (verify's p99 is over 500 ms and refusals
+   are 16.7% and 29.2% errors).
+
+**Why 1 and 2 missed (not checked).** The 6 runs give identical counts:
+exactly 1 sign-in in 6 refused at 14/s and 7 in 24 at 16/s. So an
+admitted sign-in holds its slot for about 10 / 11.7 = 0.855 s at 14/s
+(10 / 11.4 = 0.877 at 16/s), against the 0.772 s it spends in options and
+verify. A slot stands empty for 83 to 105 ms after each verify, where I
+modelled at most 71 and 62. Two candidate explanations; I saved no
+per-request arrival times, so I can't tell them apart:
+- *Arrivals come in near pairs.* The load generator's 2 workers each keep
+  their own fixed schedule, so a freed slot can wait up to one pair
+  interval (143 ms at 14/s, 125 at 16/s), not one arrival interval.
+- *Over-cap verifies.* A new options request sometimes takes the slot its
+  predecessor's verify is about to need (section 19's "rarely, by one").
+  Then 11 requests share 10 connections and a query waits. That is more
+  likely at 16/s, which fits completions being lower there than at 14/s.
+
+Neither miss is over 25%, and neither changes what E7 decides.
+
+**What E7 decides.**
+- Past the ceiling, admission control with a cap equal to the pool size
+  holds completions near flat at 11.4 to 11.7/s. It keeps every admitted
+  sign-in at its normal speed: verify p99 585 to 639 ms, against 4.1 s and
+  10 s without it.
+- It refuses the rest within milliseconds, with `Retry-After`, and refuses
+  no ceremony already in progress.
+- The cost is about 3 to 4% fewer completions at 14/s (11.7 against 12.1
+  to 12.2); at 16/s it completes 6% more (11.4 against 10.8).
+- Production doesn't need it at today's load. If load ever nears the
+  ceiling, turn it on with the cap at the pool size (per instance). A cap
+  of 11 might recover the idle-slot loss; that wasn't tested.

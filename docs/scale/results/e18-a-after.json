@@ -1,0 +1,1322 @@
+{
+  "meta": {
+    "command": "node scripts/scale/run.js --name e18-a-after --instances 1 --rates 10 --runs 3 --duration 30 --warmup 5 --env APP_REDIS_URL=redis://toxiproxy:6379 --load-args --attack-ratio 0 --timeline --cut 10:15 --env SESSION_STORE=redis --env RATE_LIMIT_STORE=redis",
+    "commit": "14cbaac32f1e718d068f03ce31f57922ebc609c9",
+    "dirty": [
+      "gitignore"
+    ],
+    "date": "2026-12-16T12:14:39.148Z",
+    "node": "v24.14.0",
+    "machine": "Apple M4, 10 cores, 16 GB RAM, Darwin 27.0.0 arm64",
+    "host_loadavg_1_5_15": [
+      2.12,
+      1.98,
+      2.36
+    ],
+    "docker": "Docker 29.1.3, VM 10 CPUs, 8 GB",
+    "cpu_limits": {
+      "postgres": 2,
+      "loadgen": 2,
+      "app_each": 1,
+      "nginx": 1,
+      "redis": 1,
+      "rawg-mock": 1,
+      "toxiproxy": 1
+    },
+    "instances": 1,
+    "rates": [
+      10
+    ],
+    "duration_s": 30,
+    "warmup_s": 5,
+    "users": 2000,
+    "workers": 2,
+    "load": "signin",
+    "load_args": "--attack-ratio 0 --timeline --cut 10:15",
+    "env": {
+      "APP_REDIS_URL": "redis://toxiproxy:6379",
+      "SESSION_STORE": "redis",
+      "RATE_LIMIT_STORE": "redis"
+    },
+    "slo": {
+      "verify_p99_ms": 500,
+      "options_p99_ms": 500,
+      "error_rate": 0.001
+    },
+    "db_latency_ms": 0
+  },
+  "runs": [
+    {
+      "run": 1,
+      "max_passing_rate": null,
+      "requests": {
+        "app-1": 200
+      },
+      "client_ips": {
+        "distinct": 200,
+        "not_simulated": [],
+        "sample": [
+          "10.0.0.0",
+          "10.1.0.0",
+          "10.0.0.1"
+        ]
+      },
+      "steps": [
+        {
+          "rate": 10,
+          "pass": false,
+          "keeps_up": false,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 10,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0,
+            "timeoutMs": 10000,
+            "singleIp": "",
+            "cut": "10:15",
+            "timeline": true
+          },
+          "ceremonies": 300,
+          "legit": 300,
+          "attacks": 0,
+          "signins_ok": 150,
+          "signins_per_s": 5,
+          "offered_legit_per_s": 10,
+          "options_p50_ms": 8.1,
+          "options_p95_ms": 10.8,
+          "options_p99_ms": 19,
+          "verify_p50_ms": 8.2,
+          "verify_p95_ms": 10.3,
+          "verify_p99_ms": 16.2,
+          "p50_ms": 20.3,
+          "p95_ms": 27.3,
+          "p99_ms": 35.3,
+          "max_ms": 35.4,
+          "errors": 150,
+          "error_rate": 0.5,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "legit options 503": 150
+          },
+          "refused_options": 150,
+          "refused_verify": 0,
+          "refused_p99_ms": 8.8,
+          "send_lag_p50_ms": 2.5,
+          "send_lag_p99_ms": 10.5,
+          "send_lag_max_ms": 11.8,
+          "completed_per_s": 5,
+          "cut": {
+            "start_s": 9.9,
+            "end_s": 24.9
+          },
+          "timeline": [
+            {
+              "s": 0,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 25
+            },
+            {
+              "s": 1,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 15.9
+            },
+            {
+              "s": 2,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 19
+            },
+            {
+              "s": 3,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 18.2
+            },
+            {
+              "s": 4,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 19.5
+            },
+            {
+              "s": 5,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 18.8
+            },
+            {
+              "s": 6,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 17.5
+            },
+            {
+              "s": 7,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 15.4
+            },
+            {
+              "s": 8,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 19
+            },
+            {
+              "s": 9,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 20.3
+            },
+            {
+              "s": 10,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 6.6
+            },
+            {
+              "s": 11,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 6.7
+            },
+            {
+              "s": 12,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 6.7
+            },
+            {
+              "s": 13,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 7.7
+            },
+            {
+              "s": 14,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 6.4
+            },
+            {
+              "s": 15,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 10.3
+            },
+            {
+              "s": 16,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 6.2
+            },
+            {
+              "s": 17,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 8.4
+            },
+            {
+              "s": 18,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 6.4
+            },
+            {
+              "s": 19,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 11.3
+            },
+            {
+              "s": 20,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 11.3
+            },
+            {
+              "s": 21,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 9.9
+            },
+            {
+              "s": 22,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 11.5
+            },
+            {
+              "s": 23,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 8.7
+            },
+            {
+              "s": 24,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 7.1
+            },
+            {
+              "s": 25,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 20
+            },
+            {
+              "s": 26,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 18.6
+            },
+            {
+              "s": 27,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 22.1
+            },
+            {
+              "s": 28,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 20.5
+            },
+            {
+              "s": 29,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 21.9
+            },
+            {
+              "s": 30,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 19.8
+            },
+            {
+              "s": 31,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 20.2
+            },
+            {
+              "s": 32,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 18.3
+            },
+            {
+              "s": 33,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 21.1
+            },
+            {
+              "s": 34,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 22.9
+            }
+          ],
+          "cpu": {
+            "loadgen": {
+              "mean": 4,
+              "max": 7,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 1,
+              "max": 1,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 5,
+              "max": 10,
+              "n": 15
+            },
+            "redis": {
+              "mean": 1,
+              "max": 1,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 3,
+              "max": 5,
+              "n": 15
+            },
+            "toxiproxy": {
+              "mean": 0,
+              "max": 1,
+              "n": 15
+            }
+          },
+          "throttling": {
+            "app-1": {
+              "periods": 352,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "nginx-1": {
+              "periods": 282,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "postgres-1": {
+              "periods": 238,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "rawg-mock-1": {
+              "periods": 2,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "redis-1": {
+              "periods": 331,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "toxiproxy-1": {
+              "periods": null,
+              "throttled": null,
+              "throttled_ms": null
+            }
+          },
+          "pg_connections": 2,
+          "wall_s": 35,
+          "suspect": false
+        }
+      ]
+    },
+    {
+      "run": 2,
+      "max_passing_rate": null,
+      "requests": {
+        "app-1": 200
+      },
+      "client_ips": {
+        "distinct": 200,
+        "not_simulated": [],
+        "sample": [
+          "10.1.0.0",
+          "10.0.0.0",
+          "10.0.0.1"
+        ]
+      },
+      "steps": [
+        {
+          "rate": 10,
+          "pass": false,
+          "keeps_up": false,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 10,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0,
+            "timeoutMs": 10000,
+            "singleIp": "",
+            "cut": "10:15",
+            "timeline": true
+          },
+          "ceremonies": 300,
+          "legit": 300,
+          "attacks": 0,
+          "signins_ok": 150,
+          "signins_per_s": 5,
+          "offered_legit_per_s": 10,
+          "options_p50_ms": 8.4,
+          "options_p95_ms": 11,
+          "options_p99_ms": 17,
+          "verify_p50_ms": 8.5,
+          "verify_p95_ms": 12.7,
+          "verify_p99_ms": 15.7,
+          "p50_ms": 21.9,
+          "p95_ms": 32.1,
+          "p99_ms": 38.4,
+          "max_ms": 38.6,
+          "errors": 150,
+          "error_rate": 0.5,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "legit options 503": 150
+          },
+          "refused_options": 150,
+          "refused_verify": 0,
+          "refused_p99_ms": 7.7,
+          "send_lag_p50_ms": 5,
+          "send_lag_p99_ms": 11.4,
+          "send_lag_max_ms": 11.6,
+          "completed_per_s": 5,
+          "cut": {
+            "start_s": 9.9,
+            "end_s": 24.9
+          },
+          "timeline": [
+            {
+              "s": 0,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 24.5
+            },
+            {
+              "s": 1,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 19.4
+            },
+            {
+              "s": 2,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 22.1
+            },
+            {
+              "s": 3,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 19.4
+            },
+            {
+              "s": 4,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 19.4
+            },
+            {
+              "s": 5,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 19.8
+            },
+            {
+              "s": 6,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 23.2
+            },
+            {
+              "s": 7,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 25.1
+            },
+            {
+              "s": 8,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 20.2
+            },
+            {
+              "s": 9,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 24.9
+            },
+            {
+              "s": 10,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 9.3
+            },
+            {
+              "s": 11,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 6.1
+            },
+            {
+              "s": 12,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 9.6
+            },
+            {
+              "s": 13,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 9.2
+            },
+            {
+              "s": 14,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 6.9
+            },
+            {
+              "s": 15,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 8.8
+            },
+            {
+              "s": 16,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 6.2
+            },
+            {
+              "s": 17,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 11.6
+            },
+            {
+              "s": 18,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 6.9
+            },
+            {
+              "s": 19,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 9.9
+            },
+            {
+              "s": 20,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 8
+            },
+            {
+              "s": 21,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 7.4
+            },
+            {
+              "s": 22,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 10.9
+            },
+            {
+              "s": 23,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 14.9
+            },
+            {
+              "s": 24,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 8
+            },
+            {
+              "s": 25,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 25
+            },
+            {
+              "s": 26,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 18.8
+            },
+            {
+              "s": 27,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 19.8
+            },
+            {
+              "s": 28,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 19.8
+            },
+            {
+              "s": 29,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 23.5
+            },
+            {
+              "s": 30,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 24.2
+            },
+            {
+              "s": 31,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 18.9
+            },
+            {
+              "s": 32,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 21.7
+            },
+            {
+              "s": 33,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 26
+            },
+            {
+              "s": 34,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 20.5
+            }
+          ],
+          "cpu": {
+            "loadgen": {
+              "mean": 4,
+              "max": 8,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 1,
+              "max": 1,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 5,
+              "max": 11,
+              "n": 15
+            },
+            "redis": {
+              "mean": 1,
+              "max": 1,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 4,
+              "max": 5,
+              "n": 15
+            },
+            "toxiproxy": {
+              "mean": 0,
+              "max": 1,
+              "n": 15
+            }
+          },
+          "throttling": {
+            "app-1": {
+              "periods": 352,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "nginx-1": {
+              "periods": 294,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "postgres-1": {
+              "periods": 246,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "rawg-mock-1": {
+              "periods": 2,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "redis-1": {
+              "periods": 337,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "toxiproxy-1": {
+              "periods": null,
+              "throttled": null,
+              "throttled_ms": null
+            }
+          },
+          "pg_connections": 2,
+          "wall_s": 35,
+          "suspect": false
+        }
+      ]
+    },
+    {
+      "run": 3,
+      "max_passing_rate": null,
+      "requests": {
+        "app-1": 200
+      },
+      "client_ips": {
+        "distinct": 200,
+        "not_simulated": [],
+        "sample": [
+          "10.1.0.0",
+          "10.0.0.0",
+          "10.0.0.1"
+        ]
+      },
+      "steps": [
+        {
+          "rate": 10,
+          "pass": false,
+          "keeps_up": false,
+          "config": {
+            "target": "http://nginx:8080",
+            "rate": 10,
+            "durationS": 30,
+            "warmupS": 5,
+            "users": 2000,
+            "workers": 2,
+            "attackRatio": 0,
+            "timeoutMs": 10000,
+            "singleIp": "",
+            "cut": "10:15",
+            "timeline": true
+          },
+          "ceremonies": 300,
+          "legit": 300,
+          "attacks": 0,
+          "signins_ok": 150,
+          "signins_per_s": 5,
+          "offered_legit_per_s": 10,
+          "options_p50_ms": 8.1,
+          "options_p95_ms": 10.6,
+          "options_p99_ms": 16.6,
+          "verify_p50_ms": 8.6,
+          "verify_p95_ms": 11.3,
+          "verify_p99_ms": 12.5,
+          "p50_ms": 20.4,
+          "p95_ms": 29,
+          "p99_ms": 30.7,
+          "max_ms": 31,
+          "errors": 150,
+          "error_rate": 0.5,
+          "false_accepts": 0,
+          "false_rejects": 0,
+          "outcomes": {
+            "legit options 503": 150
+          },
+          "refused_options": 150,
+          "refused_verify": 0,
+          "refused_p99_ms": 8.2,
+          "send_lag_p50_ms": 3.2,
+          "send_lag_p99_ms": 10.8,
+          "send_lag_max_ms": 11,
+          "completed_per_s": 5,
+          "cut": {
+            "start_s": 9.8,
+            "end_s": 24.8
+          },
+          "timeline": [
+            {
+              "s": 0,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 30.5
+            },
+            {
+              "s": 1,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 22.7
+            },
+            {
+              "s": 2,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 19
+            },
+            {
+              "s": 3,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 16.1
+            },
+            {
+              "s": 4,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 21.5
+            },
+            {
+              "s": 5,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 26.1
+            },
+            {
+              "s": 6,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 20.3
+            },
+            {
+              "s": 7,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 19.9
+            },
+            {
+              "s": 8,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 19.4
+            },
+            {
+              "s": 9,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 19.7
+            },
+            {
+              "s": 10,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 9.8
+            },
+            {
+              "s": 11,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 9.3
+            },
+            {
+              "s": 12,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 8.4
+            },
+            {
+              "s": 13,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 9
+            },
+            {
+              "s": 14,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 7.7
+            },
+            {
+              "s": 15,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 9.5
+            },
+            {
+              "s": 16,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 6.3
+            },
+            {
+              "s": 17,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 7.7
+            },
+            {
+              "s": 18,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 7.6
+            },
+            {
+              "s": 19,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 7.6
+            },
+            {
+              "s": 20,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 9
+            },
+            {
+              "s": 21,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 8.3
+            },
+            {
+              "s": 22,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 8.2
+            },
+            {
+              "s": 23,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 9.3
+            },
+            {
+              "s": 24,
+              "sent": 10,
+              "outcomes": {
+                "options 503": 10
+              },
+              "p50_ms": 7
+            },
+            {
+              "s": 25,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 19.4
+            },
+            {
+              "s": 26,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 17.1
+            },
+            {
+              "s": 27,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 23.8
+            },
+            {
+              "s": 28,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 20.3
+            },
+            {
+              "s": 29,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 17.6
+            },
+            {
+              "s": 30,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 18.9
+            },
+            {
+              "s": 31,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 22.9
+            },
+            {
+              "s": 32,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 22.5
+            },
+            {
+              "s": 33,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 19.8
+            },
+            {
+              "s": 34,
+              "sent": 10,
+              "outcomes": {
+                "ok": 10
+              },
+              "p50_ms": 22.4
+            }
+          ],
+          "cpu": {
+            "loadgen": {
+              "mean": 5,
+              "max": 11,
+              "n": 14
+            },
+            "nginx": {
+              "mean": 1,
+              "max": 1,
+              "n": 15
+            },
+            "app-1": {
+              "mean": 5,
+              "max": 11,
+              "n": 15
+            },
+            "redis": {
+              "mean": 1,
+              "max": 1,
+              "n": 15
+            },
+            "rawg-mock": {
+              "mean": 0,
+              "max": 0,
+              "n": 15
+            },
+            "postgres": {
+              "mean": 4,
+              "max": 5,
+              "n": 15
+            },
+            "toxiproxy": {
+              "mean": 0,
+              "max": 1,
+              "n": 15
+            }
+          },
+          "throttling": {
+            "app-1": {
+              "periods": 352,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "nginx-1": {
+              "periods": 298,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "postgres-1": {
+              "periods": 243,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "rawg-mock-1": {
+              "periods": 4,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "redis-1": {
+              "periods": 332,
+              "throttled": 0,
+              "throttled_ms": 0
+            },
+            "toxiproxy-1": {
+              "periods": null,
+              "throttled": null,
+              "throttled_ms": null
+            }
+          },
+          "pg_connections": 2,
+          "wall_s": 35,
+          "suspect": false
+        }
+      ]
+    }
+  ]
+}
