@@ -84,11 +84,18 @@ function positiveInt(v, name) {
 }
 
 function usage(error) {
-  const head = fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 39)
+  const head = fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 34)
     .map((l) => l.replace(/^\/\/ ?/, '')).join('\n');
   if (error) console.error(`flake-detector: ${error}\n`);
   console.error(head);
   process.exit(error ? 2 : 0);
+}
+
+// Each run is its own process group, so killing it also takes what the command
+// started (the app server, the browser), not just the shell.
+let running = null;
+function killRun(child) {
+  try { process.kill(-child.pid, 'SIGKILL'); } catch { /* already gone */ }
 }
 
 // One run: spawn the command, collect output, parse step lines.
@@ -98,16 +105,20 @@ function runOnce(opts, index) {
     const child = spawn(opts.cmd, {
       cwd: root,
       shell: true,
+      detached: true,
       env: { ...process.env, ...opts.env },
       stdio: ['ignore', 'pipe', 'pipe']
     });
+    running = child;
     let out = '';
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { out += d; });
     let timedOut = false;
-    const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, opts.timeoutS * 1000);
-    child.on('exit', (code, signal) => {
+    const timer = setTimeout(() => { timedOut = true; killRun(child); }, opts.timeoutS * 1000);
+    // 'close', not 'exit': at 'exit' the last lines may not have been read yet.
+    child.on('close', (code, signal) => {
       clearTimeout(timer);
+      running = null;
       const steps = [];
       for (const line of out.split('\n')) {
         const at = line.indexOf(STEP_PREFIX);
@@ -171,14 +182,17 @@ function summarise(runs) {
     const times = [];
     for (const r of runs) {
       if (name === WHOLE_RUN) {
-        if (anySteps && !r.unattributed_failure) { t.not_run++; continue; }
-        if (r.ok) { t.passed++; times.push(r.duration_ms); } else {
+        // Every passing run counts as a pass here. A run that failed at a
+        // step is "not run": that step already carries the failure.
+        if (r.ok) { t.passed++; times.push(r.duration_ms); } else if (!anySteps || r.unattributed_failure) {
           t.failed++;
           t.failures.push({ run: r.run, message: r.signal === 'timeout' ? 'timed out' : `exit code ${r.exit_code}` });
-        }
+        } else t.not_run++;
         continue;
       }
-      const s = r.steps.find((x) => x.name === name);
+      // A failed line wins: a step can report passed and then fail in teardown.
+      const mine = r.steps.filter((x) => x.name === name);
+      const s = mine.find((x) => x.status === 'failed') || mine[0];
       if (!s) { t.not_run++; continue; }
       if (s.status === 'passed') { t.passed++; times.push(s.ms); } else {
         t.failed++;
@@ -252,6 +266,10 @@ function printTable(tests, runs) {
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const info = meta(opts);
+  // Runs are in their own process group, so Ctrl-C no longer reaches them.
+  for (const [sig, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
+    process.on(sig, () => { if (running) killRun(running); process.exit(code); });
+  }
   const runs = [];
   let failedRuns = 0;
   for (let i = 1; i <= opts.runs; i++) {
@@ -286,7 +304,9 @@ async function main() {
     tests,
     runs: runs.map(({ tail, ...r }) => (tail ? { ...r, tail } : r))
   };
-  fs.writeFileSync(path.resolve(root, opts.json), `${JSON.stringify(report, null, 2)}\n`);
+  const reportPath = path.resolve(root, opts.json);
+  fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+  fs.writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
   printTable(tests, runs);
   const ub = report.summary.run_failure_rate_upper_95;
   console.log(`\nWhole run: ${report.summary.runs_passed} of ${runs.length} passed; ` +
