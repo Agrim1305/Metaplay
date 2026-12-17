@@ -1,0 +1,2014 @@
+{
+  "schema": "metaplay.flake-report/1",
+  "meta": {
+    "tool": "scripts/flake-detector.js",
+    "command": "node test/e2e/passkeys.e2e.js",
+    "env": {},
+    "runs_requested": 30,
+    "commit": "cf104e749ccbb7c2a0ff29ec1e766e13699765ee",
+    "dirty": [],
+    "node": "v24.14.0",
+    "playwright": "1.66.0",
+    "machine": "Apple M4, 10 cores, 16 GB RAM, darwin arm64",
+    "started": "2026-12-17T01:18:34.768Z",
+    "finished": "2026-12-17T01:23:57.954Z",
+    "runs_completed": 30
+  },
+  "summary": {
+    "runs": 30,
+    "runs_passed": 30,
+    "run_failure_rate_upper_95": 0.1135,
+    "run_duration_ms": {
+      "p50": 10745.9,
+      "p95": 11060.9,
+      "max": 11141.6
+    },
+    "flaky": [],
+    "failing": [],
+    "verdict": "stable"
+  },
+  "tests": [
+    {
+      "name": "startup",
+      "passed": 30,
+      "failed": 0,
+      "not_run": 0,
+      "failures": [],
+      "pass_rate": 1,
+      "failure_rate_upper_95": 0.1135,
+      "verdict": "stable",
+      "duration_ms": {
+        "n": 30,
+        "p50": 553.5,
+        "p95": 662.9,
+        "max": 994.8,
+        "mean": 539.6,
+        "cv": 0.196
+      }
+    },
+    {
+      "name": "1. sign up two users",
+      "passed": 30,
+      "failed": 0,
+      "not_run": 0,
+      "failures": [],
+      "pass_rate": 1,
+      "failure_rate_upper_95": 0.1135,
+      "verdict": "stable",
+      "duration_ms": {
+        "n": 30,
+        "p50": 2488.3,
+        "p95": 2555,
+        "max": 2597.7,
+        "mean": 2494.9,
+        "cv": 0.014
+      }
+    },
+    {
+      "name": "2. add a passkey on Edit profile",
+      "passed": 30,
+      "failed": 0,
+      "not_run": 0,
+      "failures": [],
+      "pass_rate": 1,
+      "failure_rate_upper_95": 0.1135,
+      "verdict": "stable",
+      "duration_ms": {
+        "n": 30,
+        "p50": 1609,
+        "p95": 1733.7,
+        "max": 1735.6,
+        "mean": 1633.8,
+        "cv": 0.038
+      }
+    },
+    {
+      "name": "3. same device cannot register twice",
+      "passed": 30,
+      "failed": 0,
+      "not_run": 0,
+      "failures": [],
+      "pass_rate": 1,
+      "failure_rate_upper_95": 0.1135,
+      "verdict": "stable",
+      "duration_ms": {
+        "n": 30,
+        "p50": 438.2,
+        "p95": 448,
+        "max": 449.7,
+        "mean": 438,
+        "cv": 0.017
+      }
+    },
+    {
+      "name": "4. sign out, sign in with only the passkey",
+      "passed": 30,
+      "failed": 0,
+      "not_run": 0,
+      "failures": [],
+      "pass_rate": 1,
+      "failure_rate_upper_95": 0.1135,
+      "verdict": "stable",
+      "duration_ms": {
+        "n": 30,
+        "p50": 1435.3,
+        "p95": 1467.3,
+        "max": 1475.5,
+        "mean": 1437.1,
+        "cv": 0.013
+      }
+    },
+    {
+      "name": "5. \"last used\" updates",
+      "passed": 30,
+      "failed": 0,
+      "not_run": 0,
+      "failures": [],
+      "pass_rate": 1,
+      "failure_rate_upper_95": 0.1135,
+      "verdict": "stable",
+      "duration_ms": {
+        "n": 30,
+        "p50": 96,
+        "p95": 112.8,
+        "max": 113.3,
+        "mean": 98.8,
+        "cv": 0.064
+      }
+    },
+    {
+      "name": "6. another user can't see or delete it",
+      "passed": 30,
+      "failed": 0,
+      "not_run": 0,
+      "failures": [],
+      "pass_rate": 1,
+      "failure_rate_upper_95": 0.1135,
+      "verdict": "stable",
+      "duration_ms": {
+        "n": 30,
+        "p50": 1249.1,
+        "p95": 1251.2,
+        "max": 1266.8,
+        "mean": 1240.8,
+        "cv": 0.012
+      }
+    },
+    {
+      "name": "7. owner removes it",
+      "passed": 30,
+      "failed": 0,
+      "not_run": 0,
+      "failures": [],
+      "pass_rate": 1,
+      "failure_rate_upper_95": 0.1135,
+      "verdict": "stable",
+      "duration_ms": {
+        "n": 30,
+        "p50": 1605.1,
+        "p95": 1697.6,
+        "max": 1767.6,
+        "mean": 1612.1,
+        "cv": 0.027
+      }
+    },
+    {
+      "name": "8. removed passkey can no longer sign in",
+      "passed": 30,
+      "failed": 0,
+      "not_run": 0,
+      "failures": [],
+      "pass_rate": 1,
+      "failure_rate_upper_95": 0.1135,
+      "verdict": "stable",
+      "duration_ms": {
+        "n": 30,
+        "p50": 1112.7,
+        "p95": 1138,
+        "max": 1180.1,
+        "mean": 1111,
+        "cv": 0.017
+      }
+    },
+    {
+      "name": "9. the request log redacts the credential ID",
+      "passed": 30,
+      "failed": 0,
+      "not_run": 0,
+      "failures": [],
+      "pass_rate": 1,
+      "failure_rate_upper_95": 0.1135,
+      "verdict": "stable",
+      "duration_ms": {
+        "n": 30,
+        "p50": 0.1,
+        "p95": 0.1,
+        "max": 0.1,
+        "mean": 0.1,
+        "cv": 0
+      }
+    }
+  ],
+  "runs": [
+    {
+      "run": 1,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 11139.4,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 994.8
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2543.8
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1608.8
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 437.6
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1381.6
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 97.9
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1215.8
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1600.2
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1088.6
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 2,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10660,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 558.6
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2478.5
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1615.7
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 439.2
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1433.1
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 97.4
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1215.7
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1587.5
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1062
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 3,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10544.6,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 543.2
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2419
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1558.5
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 430.4
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1446.4
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 96.3
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1215.8
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1553.3
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1113
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 4,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10637.4,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 447
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2491.6
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1559.1
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 433
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1475.5
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 111.9
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1249.6
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1616.1
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1081.9
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 5,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10780.2,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 587.8
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2535.4
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1687.4
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 424.4
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1392.6
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 98
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1199.3
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1569.2
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1108
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 6,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10818.5,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 557.7
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2553.8
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1572.7
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 449.7
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1435.1
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 95.1
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1250.9
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1620.3
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1113
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 7,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10691.6,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 476.2
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2497
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1582.7
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 430.9
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1461.2
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 111.8
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1248.3
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1605
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1109.9
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 8,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10838,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 557.9
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2524.2
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1725.6
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 445.3
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1434.7
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 112.3
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1215.9
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1554.2
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1093.7
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 9,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10800.7,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 565
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2508.8
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1589.5
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 439.9
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1452
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 113.3
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1247.8
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1605.9
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1112.4
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 10,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10816.3,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 458.9
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2555.9
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1721.9
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 444.1
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1433.7
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 95.9
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1250
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1587.9
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1112.9
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 11,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10947,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 558.2
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2478.4
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1592.1
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 442.4
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1435.7
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 113.2
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1248.6
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1734.3
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1180.1
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 12,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10700.7,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 554.8
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2448.7
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1590.5
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 443.2
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1431.8
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 97.5
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1249.9
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1604.2
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1112.9
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 13,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10682.1,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 554.2
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2486.4
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1573.9
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 432.1
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1423.6
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 97.1
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1249.8
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1588.3
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1112.3
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 14,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10759.4,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 554.3
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2482.1
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1604.9
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 434.3
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1431.7
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 94.7
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1249.3
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1623.4
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1101.2
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 15,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 11141.6,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 724.4
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2488.8
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1734
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 443.8
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1437.1
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 95.6
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1233.7
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1620.8
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1145.2
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 16,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10786.2,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 563.8
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2508.6
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1609.2
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 436.9
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1435.5
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 94.8
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1249.7
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1588.4
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1129.2
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 17,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10731.8,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 552.8
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2476.9
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1599.6
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 419.7
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1433.7
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 96.1
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1249.4
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1622.1
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1113.8
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 18,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10630.5,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 452.1
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2488.5
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1574.3
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 435.4
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1437.6
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 95.6
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1249.6
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1621.7
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1112.9
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 19,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10898.2,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 564.9
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2492.6
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1700.6
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 447
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1433.1
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 95.6
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1266.8
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1621.1
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1108.5
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 20,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10916.5,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 572.1
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2468.7
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1735.6
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 446.5
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1465.9
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 95.2
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1249.5
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1605.7
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1112.5
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 21,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10650.3,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 465
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2494.1
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1623.8
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 434.1
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1436.9
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 95.4
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1251.5
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1586
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1113.9
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 22,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10682.5,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 461.7
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2494.8
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1635
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 436.1
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1450.4
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 96.2
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1250.9
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1600.6
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1100.6
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 23,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10683.7,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 464.3
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2597.7
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1564.4
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 438.8
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1437.8
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 95.2
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1249.8
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1585.6
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1099.4
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 24,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10964.9,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 478.1
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2487.7
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1733.3
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 428.8
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1468.5
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 95.5
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1232.4
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1767.6
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1116.9
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 25,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10732.4,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 455.6
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2476.2
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1719.1
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 448.9
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1432.4
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 95.2
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1233.5
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1603.7
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1113.3
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 26,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10634.1,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 459.6
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2464.7
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1623.5
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 440.8
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1432
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 97.3
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1232.9
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1605.1
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1113.1
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 27,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10715.6,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 554.4
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2488.1
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1577.5
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 435
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1435.2
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 95.6
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1248.9
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1606.2
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1111.7
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 28,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10815.4,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 542.6
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2482.2
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1702.1
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 442.7
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1434.2
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 97.6
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1233
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1604.3
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1112.8
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 29,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10768.1,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 450.5
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2472.1
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1703.9
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 446.2
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1435.4
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 95.1
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1234.8
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1652.8
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1113.1
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    },
+    {
+      "run": 30,
+      "ok": true,
+      "exit_code": 0,
+      "signal": null,
+      "duration_ms": 10613.5,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 457.6
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 2461.2
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "passed",
+          "ms": 1595.4
+        },
+        {
+          "name": "3. same device cannot register twice",
+          "status": "passed",
+          "ms": 432.6
+        },
+        {
+          "name": "4. sign out, sign in with only the passkey",
+          "status": "passed",
+          "ms": 1439.8
+        },
+        {
+          "name": "5. \"last used\" updates",
+          "status": "passed",
+          "ms": 94.8
+        },
+        {
+          "name": "6. another user can't see or delete it",
+          "status": "passed",
+          "ms": 1250.5
+        },
+        {
+          "name": "7. owner removes it",
+          "status": "passed",
+          "ms": 1621.4
+        },
+        {
+          "name": "8. removed passkey can no longer sign in",
+          "status": "passed",
+          "ms": 1112.5
+        },
+        {
+          "name": "9. the request log redacts the credential ID",
+          "status": "passed",
+          "ms": 0.1
+        }
+      ],
+      "unattributed_failure": false
+    }
+  ]
+}
