@@ -121,3 +121,6 @@ routes-mysql.zip
 README-MIGRATION.md
 .impeccable/
 .claude/
+
+# scripts/flake-detector.js output
+flake-report.json

@@ -12,6 +12,8 @@
 //   7. user 1 removes it
 //   8. the removed passkey can no longer sign in
 //   9. the server output never contains the raw credential ID
+// Each step prints one "[e2e-step]" JSON line (name, passed/failed, ms), which
+// scripts/flake-detector.js reads to report pass rates and timing per step.
 // Screenshots go to docs/passkeys/screenshots/.
 //
 // Run (from the repo root): npm run test:e2e
@@ -31,6 +33,13 @@ const PASSWORD = 'correct horse battery staple';
   let server;
   let browser;
   let step = 'startup';
+  // One machine-readable line per step, for scripts/flake-detector.js:
+  //   [e2e-step] {"name":"...","status":"passed|failed","ms":...}
+  let stepStart = performance.now();
+  const report = (status, extra = {}) => console.log(`[e2e-step] ${JSON.stringify({
+    name: step, status, ms: Math.round((performance.now() - stepStart) * 10) / 10, ...extra
+  })}`);
+  const beginStep = (name) => { report('passed'); step = name; stepStart = performance.now(); };
   try {
     const db = await createTestDb();
     // Every session insert waits 300 ms, like a slow disk or a distant
@@ -41,8 +50,12 @@ const PASSWORD = 'correct horse battery staple';
       host: db.PGHOST, port: Number(db.PGPORT), user: db.PGUSER, password: db.PGPASSWORD, database: db.PGDATABASE
     });
     await pg.connect();
+    // E2E_SESSION_DELAY_MS changes it: a number ("0" turns it off) or a range
+    // ("0-40") for a random delay per insert, which makes a race intermittent
+    // instead of certain (used to check scripts/flake-detector.js).
+    const [lo, hi] = sessionDelayMs(process.env.E2E_SESSION_DELAY_MS);
     await pg.query(`CREATE FUNCTION slow_session_insert() RETURNS trigger LANGUAGE plpgsql
-      AS $$ BEGIN PERFORM pg_sleep(0.3); RETURN NEW; END $$`);
+      AS $$ BEGIN PERFORM pg_sleep((${lo} + random() * ${hi - lo}) / 1000.0); RETURN NEW; END $$`);
     await pg.query('CREATE TRIGGER slow_session_insert BEFORE INSERT ON "session" FOR EACH ROW EXECUTE FUNCTION slow_session_insert()');
     await pg.end();
     // The default GOOGLE_CALLBACK_URL from the helper is http://localhost:<port>,
@@ -100,14 +113,14 @@ const PASSWORD = 'correct horse battery staple';
     };
     const passkeyItems = () => page.locator('#pk-list .pk-item');
 
-    step = '1. sign up two users';
+    beginStep('1. sign up two users');
     await signUp('e2e_one');
     await shot('01-signed-up');
     await signOut();
     await signUp('e2e_two');
     await signOut();
 
-    step = '2. add a passkey on Edit profile';
+    beginStep('2. add a passkey on Edit profile');
     await page.goto(`${base}/pages/login.html`);
     await page.fill('input[name=username]', 'e2e_one');
     await page.fill('input[name=password]', PASSWORD);
@@ -123,13 +136,13 @@ const PASSWORD = 'correct horse battery staple';
     const { credentials } = await cdp.send('WebAuthn.getCredentials', { authenticatorId });
     assert.strictEqual(credentials.length, 1, 'one credential on the virtual device');
 
-    step = '3. same device cannot register twice';
+    beginStep('3. same device cannot register twice');
     await page.click('#pk-add');
     await page.waitForFunction(() => document.getElementById('pk-msg').textContent.includes('already has a MetaPlay passkey'));
     await assertCount(passkeyItems(), 1);
     await shot('03-same-device-blocked');
 
-    step = '4. sign out, sign in with only the passkey';
+    beginStep('4. sign out, sign in with only the passkey');
     await signOut();
     await page.goto(`${base}/pages/login.html`);
     await page.click('#passkey'); // no username, no password typed
@@ -137,14 +150,14 @@ const PASSWORD = 'correct horse battery staple';
     assert.strictEqual((await api('GET', '/get-user')).json.username, 'e2e_one');
     await shot('04-signed-in-with-passkey');
 
-    step = '5. "last used" updates';
+    beginStep('5. "last used" updates');
     await editProfile();
     await assertCount(passkeyItems(), 1);
     assert.match(await passkeyItems().first().textContent(), /Last used/);
     assert.ok((await api('GET', '/auth/passkey')).json[0].lastUsedAt, 'lastUsedAt is set');
     await shot('05-last-used');
 
-    step = "6. another user can't see or delete it";
+    beginStep("6. another user can't see or delete it");
     await signOut();
     await page.goto(`${base}/pages/login.html`);
     await page.fill('input[name=username]', 'e2e_two');
@@ -158,7 +171,7 @@ const PASSWORD = 'correct horse battery staple';
     await assertCount(passkeyItems(), 0);
     await shot('06-other-user-sees-nothing');
 
-    step = '7. owner removes it';
+    beginStep('7. owner removes it');
     await signOut();
     await page.goto(`${base}/pages/login.html`);
     await page.click('#passkey'); // still works: user 2's delete did nothing
@@ -171,7 +184,7 @@ const PASSWORD = 'correct horse battery staple';
     await assertCount(passkeyItems(), 0);
     await shot('07-removed');
 
-    step = '8. removed passkey can no longer sign in';
+    beginStep('8. removed passkey can no longer sign in');
     await signOut();
     await page.goto(`${base}/pages/login.html`);
     await page.click('#passkey'); // the device still has it; the server must refuse
@@ -182,15 +195,17 @@ const PASSWORD = 'correct horse battery staple';
     const refused = server.audit().filter((a) => a.event === 'signin_failure');
     assert.strictEqual(refused[refused.length - 1].reason, 'unknown_credential');
 
-    step = '9. the request log redacts the credential ID';
+    beginStep('9. the request log redacts the credential ID');
     assert.match(server.output, /DELETE \/auth\/passkey\/\[redacted\] \S*200/);
     assert.ok(!server.output.includes(mine.id), 'raw credential ID in the server output');
 
+    report('passed');
     console.log('passkey e2e checks passed (screenshots in docs/passkeys/screenshots/)');
     await browser.close();
     await server.stop();
     process.exit(0);
   } catch (err) {
+    report('failed', { message: err.message.split('\n')[0] });
     console.log(`passkey e2e FAILED at step "${step}": ${err.message}`);
     if (server) console.log(server.output.split('\n').slice(-30).join('\n'));
     if (browser) await browser.close();
@@ -198,6 +213,15 @@ const PASSWORD = 'correct horse battery staple';
     process.exit(1);
   }
 })();
+
+function sessionDelayMs(value = '300') {
+  const m = /^(\d+)(?:-(\d+))?$/.exec(value);
+  if (!m) throw new Error(`E2E_SESSION_DELAY_MS must be like "300" or "0-40", got "${value}"`);
+  const lo = Number(m[1]);
+  const hi = m[2] === undefined ? lo : Number(m[2]);
+  if (hi < lo) throw new Error(`E2E_SESSION_DELAY_MS range is backwards: "${value}"`);
+  return [lo, hi];
+}
 
 async function assertCount(locator, n) {
   for (let i = 0; i < 50; i++) {
