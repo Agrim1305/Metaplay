@@ -125,3 +125,46 @@ dashboard, so each sign-in is lost roughly one time in three or more.
 
 It would be wrong if every run passed (the browser is slower than 15 ms) or
 every run failed at step 1 (the browser is much faster than I think).
+
+### Actual
+
+Run on 17 December 2026 at `e612707`, the commit that holds the prediction
+above, with the two sign-in pages reverted
+([report](race-reintroduced-20.json)). Apple M4, Node 24.14.0, Playwright
+1.66.0 with its bundled Chromium.
+
+| Step | Verdict | Passed | Not run | Failure bound (95%) |
+|---|---|---|---|---|
+| startup | stable | 20/20 | 0 | 16.1% |
+| 1. sign up two users | **flaky** | 1/20 | 0 | 99.1% |
+| 2. add a passkey on Edit profile | failing | 0/1 | 19 | 100% |
+
+0 of 20 runs passed. All 20 failures were the 30 s `waitForURL` timeout, with
+`auth_required.html` in the output.
+
+| Prediction | Result |
+|---|---|
+| 14 to 20 runs fail | Held: 20 |
+| Failures only at steps 1, 2, 4, 6, 7, most at step 1 | Held: 19 at step 1, 1 at step 2 |
+| Step 1 is flaky, not failing | Held, barely: 1 pass |
+| Each failure is the `waitForURL` timeout | Held |
+| Later steps show as "not run" | **Wrong** for steps 3 to 9 |
+
+- **The guess about speed was off.** Step 1 passing 1 time in 20 suggests each
+  sign-in is lost about 3 times in 4, not 1 in 3. The browser asks for the
+  dashboard sooner than I thought. One pass is a small sample.
+- **A step no run reaches is not listed at all.** The detector only knows the
+  step names it has seen, so steps 3 to 9 are missing from the table, not
+  marked "not run".
+- **Steps 4, 6 and 7 were never tested here.** Almost every run stopped at
+  step 1. Step 2's "failing" rests on a single attempt; its bound of 100% says
+  as much.
+
+## Result on the unchanged code
+
+30 runs with the fix in place and the default 300 ms delay, at `cf104e7`
+([report](main-30.json)). The app code at that commit is the same as `main` at
+`facbed5`; the commit adds only the detector, its check and the e2e step lines.
+
+All 30 runs passed and every step is **stable** at 30/30, so each failure bound
+is 11.3%. A run took 10.7 s at the median and 11.1 s at most.

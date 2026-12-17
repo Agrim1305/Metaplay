@@ -13,6 +13,15 @@ MetaPlay is a full-stack game library tracker built on the RAWG catalogue of ove
 
 > **Try it:** open the live link, register (or sign in with Google), and add a game to a shelf. It runs on free hosting with external uptime checks every 5 minutes, which keep it awake; if it has been idle, the first load takes about 20 to 25 seconds.
 
+## Engineering evidence
+
+- **A CI-only session race, reproduced with a 300 ms database delay:** [e2e test](test/e2e/passkeys.e2e.js), [decisions log §20](docs/scale/decisions-log.md#20-pr-12-e2e-failed-in-ci-at-step-6-prediction-2026-12-16).
+- **Passkey attack suite; it found a double-session race, 20 of 20 before the fix and 0 of 20 after:** [suite](test/passkeys.attacks.check.js), [decisions log §1](docs/passkeys/decisions-log.md#1-concurrent-verify-race-2026-12-11).
+- **Hermetic CI, tests never read `.env`:** [test/helpers/server.js](test/helpers/server.js), commit [c4f017f](https://github.com/Agrim1305/Metaplay/commit/c4f017f).
+- **Graceful shutdown in production:** npm did not pass Render's SIGTERM on to the app, so production starts `node bin/www` ([note](#run-it-locally), [bin/www](bin/www), [test](test/shutdown.check.js)).
+- **Flake detector, unchanged app code:** 30 of 30 end-to-end runs passed ([results](docs/flake/main-30.json)).
+- **Flake detector, race put back:** 0 of 20 runs passed and step 1 was reported flaky ([results](docs/flake/race-reintroduced-20.json), [how](docs/flake/README.md)).
+
 ## Features
 
 - **Three shelves.** Move any game between Wishlist, Playing and Completed in one click, from any card.

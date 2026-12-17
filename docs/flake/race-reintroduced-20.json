@@ -1,0 +1,644 @@
+{
+  "schema": "metaplay.flake-report/1",
+  "meta": {
+    "tool": "scripts/flake-detector.js",
+    "command": "node test/e2e/passkeys.e2e.js",
+    "env": {
+      "E2E_SESSION_DELAY_MS": "0-15"
+    },
+    "runs_requested": 20,
+    "commit": "e612707629e97976f1c4bcbcc17d2c6ccef67d78",
+    "dirty": [
+      "public/pages/login.html",
+      "public/pages/registration.html"
+    ],
+    "node": "v24.14.0",
+    "playwright": "1.66.0",
+    "machine": "Apple M4, 10 cores, 16 GB RAM, darwin arm64",
+    "started": "2026-12-17T01:24:09.989Z",
+    "finished": "2026-12-17T01:34:30.273Z",
+    "runs_completed": 20
+  },
+  "summary": {
+    "runs": 20,
+    "runs_passed": 0,
+    "run_failure_rate_upper_95": 1,
+    "run_duration_ms": {
+      "p50": 30897.4,
+      "p95": 31267.9,
+      "max": 31698.7
+    },
+    "flaky": [
+      "1. sign up two users"
+    ],
+    "failing": [
+      "2. add a passkey on Edit profile"
+    ],
+    "verdict": "flaky"
+  },
+  "tests": [
+    {
+      "name": "startup",
+      "passed": 20,
+      "failed": 0,
+      "not_run": 0,
+      "failures": [],
+      "pass_rate": 1,
+      "failure_rate_upper_95": 0.1611,
+      "verdict": "stable",
+      "duration_ms": {
+        "n": 20,
+        "p50": 581.6,
+        "p95": 656.5,
+        "max": 991.2,
+        "mean": 600.9,
+        "cv": 0.164
+      }
+    },
+    {
+      "name": "1. sign up two users",
+      "passed": 1,
+      "failed": 19,
+      "not_run": 0,
+      "failures": [
+        {
+          "run": 1,
+          "ms": 30511.6,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        },
+        {
+          "run": 2,
+          "ms": 30090.8,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        },
+        {
+          "run": 3,
+          "ms": 30412.8,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        },
+        {
+          "run": 4,
+          "ms": 30094.1,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        },
+        {
+          "run": 5,
+          "ms": 30099.7,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        },
+        {
+          "run": 6,
+          "ms": 30405,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        },
+        {
+          "run": 7,
+          "ms": 30099.9,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        },
+        {
+          "run": 8,
+          "ms": 30095.1,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        },
+        {
+          "run": 9,
+          "ms": 30098.1,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        },
+        {
+          "run": 10,
+          "ms": 30098.6,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        },
+        {
+          "run": 11,
+          "ms": 30088.4,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        },
+        {
+          "run": 12,
+          "ms": 30104.4,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        },
+        {
+          "run": 13,
+          "ms": 30094,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        },
+        {
+          "run": 14,
+          "ms": 30380.5,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        },
+        {
+          "run": 15,
+          "ms": 30414,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        },
+        {
+          "run": 16,
+          "ms": 30088.7,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        },
+        {
+          "run": 17,
+          "ms": 30095.1,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        },
+        {
+          "run": 18,
+          "ms": 30415.3,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        },
+        {
+          "run": 19,
+          "ms": 30119.1,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        }
+      ],
+      "pass_rate": 0.05,
+      "failure_rate_upper_95": 0.9911,
+      "verdict": "flaky",
+      "duration_ms": {
+        "n": 1,
+        "p50": 547.8,
+        "p95": 547.8,
+        "max": 547.8,
+        "mean": 547.8,
+        "cv": null
+      }
+    },
+    {
+      "name": "2. add a passkey on Edit profile",
+      "passed": 0,
+      "failed": 1,
+      "not_run": 19,
+      "failures": [
+        {
+          "run": 20,
+          "ms": 30056.6,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        }
+      ],
+      "pass_rate": 0,
+      "failure_rate_upper_95": 1,
+      "verdict": "failing",
+      "duration_ms": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "max": null,
+        "mean": null,
+        "cv": null
+      }
+    }
+  ],
+  "runs": [
+    {
+      "run": 1,
+      "ok": false,
+      "exit_code": 1,
+      "signal": null,
+      "duration_ms": 31698.7,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 991.2
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "failed",
+          "ms": 30511.6,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        }
+      ],
+      "unattributed_failure": false,
+      "tail": "\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.372 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m2.880 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m2.936 ms - 76868\u001b[0m\n\u001b[0mGET /fonts/jetbrains-mono-500.woff2 \u001b[32m200 \u001b[0m1.587 ms - 21876\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m1.540 ms - 29288\u001b[0m\n\u001b[0mPOST /signup \u001b[32m201 \u001b[0m124.195 ms - 54\u001b[0m\n\u001b[0mGET /pages/dashboard.html \u001b[36m302 \u001b[0m0.538 ms - 54\u001b[0m\n\u001b[0mGET /pages/auth_required.html \u001b[32m200 \u001b[0m0.194 ms - 1326\u001b[0m\n\u001b[0mPOST /auth \u001b[32m200 \u001b[0m58.947 ms - 68\u001b[0m\n\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.191 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.446 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.522 ms - 29288\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.486 ms - 76868\u001b[0m\n\n"
+    },
+    {
+      "run": 2,
+      "ok": false,
+      "exit_code": 1,
+      "signal": null,
+      "duration_ms": 30839.7,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 567.4
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "failed",
+          "ms": 30090.8,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        }
+      ],
+      "unattributed_failure": false,
+      "tail": "\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.374 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.807 ms - 29288\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.704 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.967 ms - 76868\u001b[0m\n\u001b[0mGET /fonts/jetbrains-mono-500.woff2 \u001b[32m200 \u001b[0m1.443 ms - 21876\u001b[0m\n\u001b[0mPOST /signup \u001b[32m201 \u001b[0m61.146 ms - 54\u001b[0m\n\u001b[0mGET /pages/dashboard.html \u001b[36m302 \u001b[0m8.031 ms - 54\u001b[0m\n\u001b[0mGET /pages/auth_required.html \u001b[32m200 \u001b[0m0.432 ms - 1326\u001b[0m\n\u001b[0mPOST /auth \u001b[32m200 \u001b[0m52.112 ms - 68\u001b[0m\n\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.281 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.621 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.719 ms - 76868\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.657 ms - 29288\u001b[0m\n\n"
+    },
+    {
+      "run": 3,
+      "ok": false,
+      "exit_code": 1,
+      "signal": null,
+      "duration_ms": 31168.9,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 566.7
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "failed",
+          "ms": 30412.8,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        }
+      ],
+      "unattributed_failure": false,
+      "tail": "\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.185 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.869 ms - 29288\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m1.013 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.937 ms - 76868\u001b[0m\n\u001b[0mGET /fonts/jetbrains-mono-500.woff2 \u001b[32m200 \u001b[0m0.748 ms - 21876\u001b[0m\n\u001b[0mPOST /signup \u001b[32m201 \u001b[0m54.506 ms - 54\u001b[0m\n\u001b[0mGET /pages/dashboard.html \u001b[36m302 \u001b[0m0.414 ms - 54\u001b[0m\n\u001b[0mPOST /auth \u001b[32m200 \u001b[0m49.849 ms - 68\u001b[0m\n\u001b[0mGET /pages/auth_required.html \u001b[32m200 \u001b[0m2.212 ms - 1326\u001b[0m\n\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.196 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.371 ms - 76868\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.402 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.449 ms - 29288\u001b[0m\n\n"
+    },
+    {
+      "run": 4,
+      "ok": false,
+      "exit_code": 1,
+      "signal": null,
+      "duration_ms": 30851.9,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 566.1
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "failed",
+          "ms": 30094.1,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        }
+      ],
+      "unattributed_failure": false,
+      "tail": "\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.440 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m1.018 ms - 29288\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.754 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/jetbrains-mono-500.woff2 \u001b[32m200 \u001b[0m1.193 ms - 21876\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.972 ms - 76868\u001b[0m\n\u001b[0mPOST /signup \u001b[32m201 \u001b[0m61.231 ms - 54\u001b[0m\n\u001b[0mGET /pages/dashboard.html \u001b[36m302 \u001b[0m8.191 ms - 54\u001b[0m\n\u001b[0mGET /pages/auth_required.html \u001b[32m200 \u001b[0m0.422 ms - 1326\u001b[0m\n\u001b[0mPOST /auth \u001b[32m200 \u001b[0m52.390 ms - 68\u001b[0m\n\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.249 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.668 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.951 ms - 29288\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.699 ms - 76868\u001b[0m\n\n"
+    },
+    {
+      "run": 5,
+      "ok": false,
+      "exit_code": 1,
+      "signal": null,
+      "duration_ms": 30863.2,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 573.8
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "failed",
+          "ms": 30099.7,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        }
+      ],
+      "unattributed_failure": false,
+      "tail": "\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.556 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.900 ms - 29288\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.576 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/jetbrains-mono-500.woff2 \u001b[32m200 \u001b[0m1.307 ms - 21876\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.858 ms - 76868\u001b[0m\n\u001b[0mPOST /signup \u001b[32m201 \u001b[0m61.839 ms - 54\u001b[0m\n\u001b[0mGET /pages/dashboard.html \u001b[36m302 \u001b[0m10.067 ms - 54\u001b[0m\n\u001b[0mPOST /auth \u001b[32m200 \u001b[0m52.822 ms - 68\u001b[0m\n\u001b[0mGET /pages/auth_required.html \u001b[32m200 \u001b[0m0.506 ms - 1326\u001b[0m\n\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.252 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.961 ms - 76868\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m1.067 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m1.000 ms - 29288\u001b[0m\n\n"
+    },
+    {
+      "run": 6,
+      "ok": false,
+      "exit_code": 1,
+      "signal": null,
+      "duration_ms": 31213.4,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 612
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "failed",
+          "ms": 30405,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        }
+      ],
+      "unattributed_failure": false,
+      "tail": "\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.216 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.581 ms - 29288\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.646 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/jetbrains-mono-500.woff2 \u001b[32m200 \u001b[0m0.458 ms - 21876\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.663 ms - 76868\u001b[0m\n\u001b[0mPOST /signup \u001b[32m201 \u001b[0m53.780 ms - 54\u001b[0m\n\u001b[0mGET /pages/dashboard.html \u001b[36m302 \u001b[0m0.440 ms - 54\u001b[0m\n\u001b[0mGET /pages/auth_required.html \u001b[32m200 \u001b[0m2.366 ms - 1326\u001b[0m\n\u001b[0mPOST /auth \u001b[32m200 \u001b[0m49.946 ms - 68\u001b[0m\n\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.178 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.509 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.530 ms - 76868\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.578 ms - 29288\u001b[0m\n\n"
+    },
+    {
+      "run": 7,
+      "ok": false,
+      "exit_code": 1,
+      "signal": null,
+      "duration_ms": 30885.2,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 589.8
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "failed",
+          "ms": 30099.9,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        }
+      ],
+      "unattributed_failure": false,
+      "tail": "\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.607 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.772 ms - 29288\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.660 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.813 ms - 76868\u001b[0m\n\u001b[0mGET /fonts/jetbrains-mono-500.woff2 \u001b[32m200 \u001b[0m1.327 ms - 21876\u001b[0m\n\u001b[0mPOST /signup \u001b[32m201 \u001b[0m63.326 ms - 54\u001b[0m\n\u001b[0mGET /pages/dashboard.html \u001b[36m302 \u001b[0m10.363 ms - 54\u001b[0m\n\u001b[0mGET /pages/auth_required.html \u001b[32m200 \u001b[0m0.521 ms - 1326\u001b[0m\n\u001b[0mPOST /auth \u001b[32m200 \u001b[0m52.977 ms - 68\u001b[0m\n\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.253 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.799 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.831 ms - 29288\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.917 ms - 76868\u001b[0m\n\n"
+    },
+    {
+      "run": 8,
+      "ok": false,
+      "exit_code": 1,
+      "signal": null,
+      "duration_ms": 30895.2,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 606.4
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "failed",
+          "ms": 30095.1,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        }
+      ],
+      "unattributed_failure": false,
+      "tail": "\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.442 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.866 ms - 29288\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.762 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.928 ms - 76868\u001b[0m\n\u001b[0mGET /fonts/jetbrains-mono-500.woff2 \u001b[32m200 \u001b[0m1.035 ms - 21876\u001b[0m\n\u001b[0mPOST /signup \u001b[32m201 \u001b[0m62.262 ms - 54\u001b[0m\n\u001b[0mGET /pages/dashboard.html \u001b[36m302 \u001b[0m10.805 ms - 54\u001b[0m\n\u001b[0mGET /pages/auth_required.html \u001b[32m200 \u001b[0m0.542 ms - 1326\u001b[0m\n\u001b[0mPOST /auth \u001b[32m200 \u001b[0m52.781 ms - 68\u001b[0m\n\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.297 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.704 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.822 ms - 29288\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.815 ms - 76868\u001b[0m\n\n"
+    },
+    {
+      "run": 9,
+      "ok": false,
+      "exit_code": 1,
+      "signal": null,
+      "duration_ms": 30884.7,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 589.4
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "failed",
+          "ms": 30098.1,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        }
+      ],
+      "unattributed_failure": false,
+      "tail": "\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.414 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m1.050 ms - 29288\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.670 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.954 ms - 76868\u001b[0m\n\u001b[0mGET /fonts/jetbrains-mono-500.woff2 \u001b[32m200 \u001b[0m1.438 ms - 21876\u001b[0m\n\u001b[0mPOST /signup \u001b[32m201 \u001b[0m63.271 ms - 54\u001b[0m\n\u001b[0mGET /pages/dashboard.html \u001b[36m302 \u001b[0m9.860 ms - 54\u001b[0m\n\u001b[0mGET /pages/auth_required.html \u001b[32m200 \u001b[0m0.418 ms - 1326\u001b[0m\n\u001b[0mPOST /auth \u001b[32m200 \u001b[0m52.878 ms - 68\u001b[0m\n\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.243 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.837 ms - 76868\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.734 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.744 ms - 29288\u001b[0m\n\n"
+    },
+    {
+      "run": 10,
+      "ok": false,
+      "exit_code": 1,
+      "signal": null,
+      "duration_ms": 30847.5,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 560.2
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "failed",
+          "ms": 30098.6,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        }
+      ],
+      "unattributed_failure": false,
+      "tail": "\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.437 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.754 ms - 29288\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.691 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.897 ms - 76868\u001b[0m\n\u001b[0mGET /fonts/jetbrains-mono-500.woff2 \u001b[32m200 \u001b[0m1.405 ms - 21876\u001b[0m\n\u001b[0mPOST /signup \u001b[32m201 \u001b[0m63.179 ms - 54\u001b[0m\n\u001b[0mGET /pages/dashboard.html \u001b[36m302 \u001b[0m5.600 ms - 54\u001b[0m\n\u001b[0mGET /pages/auth_required.html \u001b[32m200 \u001b[0m0.834 ms - 1326\u001b[0m\n\u001b[0mPOST /auth \u001b[32m200 \u001b[0m52.299 ms - 68\u001b[0m\n\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.320 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.715 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.775 ms - 29288\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.828 ms - 76868\u001b[0m\n\n"
+    },
+    {
+      "run": 11,
+      "ok": false,
+      "exit_code": 1,
+      "signal": null,
+      "duration_ms": 30850.2,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 569.4
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "failed",
+          "ms": 30088.4,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        }
+      ],
+      "unattributed_failure": false,
+      "tail": "\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.484 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.806 ms - 29288\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.792 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m1.060 ms - 76868\u001b[0m\n\u001b[0mGET /fonts/jetbrains-mono-500.woff2 \u001b[32m200 \u001b[0m1.550 ms - 21876\u001b[0m\n\u001b[0mPOST /signup \u001b[32m201 \u001b[0m61.272 ms - 54\u001b[0m\n\u001b[0mGET /pages/dashboard.html \u001b[36m302 \u001b[0m10.248 ms - 54\u001b[0m\n\u001b[0mGET /pages/auth_required.html \u001b[32m200 \u001b[0m0.448 ms - 1326\u001b[0m\n\u001b[0mPOST /auth \u001b[32m200 \u001b[0m53.088 ms - 68\u001b[0m\n\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.250 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.632 ms - 76868\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.752 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.784 ms - 29288\u001b[0m\n\n"
+    },
+    {
+      "run": 12,
+      "ok": false,
+      "exit_code": 1,
+      "signal": null,
+      "duration_ms": 30912.8,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 613.5
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "failed",
+          "ms": 30104.4,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        }
+      ],
+      "unattributed_failure": false,
+      "tail": "\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.421 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.908 ms - 29288\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.919 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.946 ms - 76868\u001b[0m\n\u001b[0mGET /fonts/jetbrains-mono-500.woff2 \u001b[32m200 \u001b[0m1.592 ms - 21876\u001b[0m\n\u001b[0mPOST /signup \u001b[32m201 \u001b[0m63.384 ms - 54\u001b[0m\n\u001b[0mGET /pages/dashboard.html \u001b[36m302 \u001b[0m10.448 ms - 54\u001b[0m\n\u001b[0mGET /pages/auth_required.html \u001b[32m200 \u001b[0m0.563 ms - 1326\u001b[0m\n\u001b[0mPOST /auth \u001b[32m200 \u001b[0m53.087 ms - 68\u001b[0m\n\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.231 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.856 ms - 76868\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.898 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.879 ms - 29288\u001b[0m\n\n"
+    },
+    {
+      "run": 13,
+      "ok": false,
+      "exit_code": 1,
+      "signal": null,
+      "duration_ms": 30899.6,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 612.1
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "failed",
+          "ms": 30094,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        }
+      ],
+      "unattributed_failure": false,
+      "tail": "\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.433 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.722 ms - 29288\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.442 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.573 ms - 76868\u001b[0m\n\u001b[0mGET /fonts/jetbrains-mono-500.woff2 \u001b[32m200 \u001b[0m0.936 ms - 21876\u001b[0m\n\u001b[0mPOST /signup \u001b[32m201 \u001b[0m61.580 ms - 54\u001b[0m\n\u001b[0mGET /pages/dashboard.html \u001b[36m302 \u001b[0m10.292 ms - 54\u001b[0m\n\u001b[0mPOST /auth \u001b[32m200 \u001b[0m52.898 ms - 68\u001b[0m\n\u001b[0mGET /pages/auth_required.html \u001b[32m200 \u001b[0m0.443 ms - 1326\u001b[0m\n\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.251 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.854 ms - 76868\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.790 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.799 ms - 29288\u001b[0m\n\n"
+    },
+    {
+      "run": 14,
+      "ok": false,
+      "exit_code": 1,
+      "signal": null,
+      "duration_ms": 31132.8,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 560.4
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "failed",
+          "ms": 30380.5,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        }
+      ],
+      "unattributed_failure": false,
+      "tail": "\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.182 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m1.356 ms - 29288\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m1.359 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/jetbrains-mono-500.woff2 \u001b[32m200 \u001b[0m1.267 ms - 21876\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m1.403 ms - 76868\u001b[0m\n\u001b[0mPOST /signup \u001b[32m201 \u001b[0m53.097 ms - 54\u001b[0m\n\u001b[0mGET /pages/dashboard.html \u001b[36m302 \u001b[0m0.429 ms - 54\u001b[0m\n\u001b[0mGET /pages/auth_required.html \u001b[32m200 \u001b[0m0.954 ms - 1326\u001b[0m\n\u001b[0mPOST /auth \u001b[32m200 \u001b[0m49.878 ms - 68\u001b[0m\n\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.223 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.340 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.657 ms - 29288\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.734 ms - 76868\u001b[0m\n\n"
+    },
+    {
+      "run": 15,
+      "ok": false,
+      "exit_code": 1,
+      "signal": null,
+      "duration_ms": 31194.8,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 590.2
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "failed",
+          "ms": 30414,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        }
+      ],
+      "unattributed_failure": false,
+      "tail": "\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.163 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.514 ms - 29288\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.493 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/jetbrains-mono-500.woff2 \u001b[32m200 \u001b[0m0.660 ms - 21876\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.871 ms - 76868\u001b[0m\n\u001b[0mPOST /signup \u001b[32m201 \u001b[0m53.523 ms - 54\u001b[0m\n\u001b[0mGET /pages/dashboard.html \u001b[36m302 \u001b[0m0.409 ms - 54\u001b[0m\n\u001b[0mPOST /auth \u001b[32m200 \u001b[0m49.885 ms - 68\u001b[0m\n\u001b[0mGET /pages/auth_required.html \u001b[32m200 \u001b[0m2.272 ms - 1326\u001b[0m\n\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.199 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.531 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.518 ms - 76868\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.507 ms - 29288\u001b[0m\n\n"
+    },
+    {
+      "run": 16,
+      "ok": false,
+      "exit_code": 1,
+      "signal": null,
+      "duration_ms": 30830.2,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 560.4
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "failed",
+          "ms": 30088.7,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        }
+      ],
+      "unattributed_failure": false,
+      "tail": "\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.459 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.682 ms - 29288\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.514 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/jetbrains-mono-500.woff2 \u001b[32m200 \u001b[0m0.763 ms - 21876\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.548 ms - 76868\u001b[0m\n\u001b[0mPOST /signup \u001b[32m201 \u001b[0m60.946 ms - 54\u001b[0m\n\u001b[0mGET /pages/dashboard.html \u001b[36m302 \u001b[0m5.215 ms - 54\u001b[0m\n\u001b[0mGET /pages/auth_required.html \u001b[32m200 \u001b[0m0.423 ms - 1326\u001b[0m\n\u001b[0mPOST /auth \u001b[32m200 \u001b[0m51.687 ms - 68\u001b[0m\n\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.277 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.402 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.496 ms - 76868\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.566 ms - 29288\u001b[0m\n\n"
+    },
+    {
+      "run": 17,
+      "ok": false,
+      "exit_code": 1,
+      "signal": null,
+      "duration_ms": 30845.9,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 567.5
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "failed",
+          "ms": 30095.1,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        }
+      ],
+      "unattributed_failure": false,
+      "tail": "\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.404 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.576 ms - 29288\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.559 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/jetbrains-mono-500.woff2 \u001b[32m200 \u001b[0m0.646 ms - 21876\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.604 ms - 76868\u001b[0m\n\u001b[0mPOST /signup \u001b[32m201 \u001b[0m61.565 ms - 54\u001b[0m\n\u001b[0mGET /pages/dashboard.html \u001b[36m302 \u001b[0m9.923 ms - 54\u001b[0m\n\u001b[0mGET /pages/auth_required.html \u001b[32m200 \u001b[0m0.442 ms - 1326\u001b[0m\n\u001b[0mPOST /auth \u001b[32m200 \u001b[0m52.789 ms - 68\u001b[0m\n\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.243 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.841 ms - 76868\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.907 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.946 ms - 29288\u001b[0m\n\n"
+    },
+    {
+      "run": 18,
+      "ok": false,
+      "exit_code": 1,
+      "signal": null,
+      "duration_ms": 31235.7,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 614.8
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "failed",
+          "ms": 30415.3,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        }
+      ],
+      "unattributed_failure": false,
+      "tail": "\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.233 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.283 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.646 ms - 29288\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.505 ms - 76868\u001b[0m\n\u001b[0mGET /fonts/jetbrains-mono-500.woff2 \u001b[32m200 \u001b[0m0.650 ms - 21876\u001b[0m\n\u001b[0mPOST /signup \u001b[32m201 \u001b[0m54.028 ms - 54\u001b[0m\n\u001b[0mGET /pages/dashboard.html \u001b[36m302 \u001b[0m0.458 ms - 54\u001b[0m\n\u001b[0mGET /pages/auth_required.html \u001b[32m200 \u001b[0m2.080 ms - 1326\u001b[0m\n\u001b[0mPOST /auth \u001b[32m200 \u001b[0m50.045 ms - 68\u001b[0m\n\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.203 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.714 ms - 76868\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.482 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.497 ms - 29288\u001b[0m\n\n"
+    },
+    {
+      "run": 19,
+      "ok": false,
+      "exit_code": 1,
+      "signal": null,
+      "duration_ms": 30981.9,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 638.9
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "failed",
+          "ms": 30119.1,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        }
+      ],
+      "unattributed_failure": false,
+      "tail": "\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.652 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.481 ms - 29288\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.604 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/jetbrains-mono-500.woff2 \u001b[32m200 \u001b[0m0.742 ms - 21876\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.667 ms - 76868\u001b[0m\n\u001b[0mPOST /signup \u001b[32m201 \u001b[0m64.522 ms - 54\u001b[0m\n\u001b[0mGET /pages/dashboard.html \u001b[36m302 \u001b[0m9.222 ms - 54\u001b[0m\n\u001b[0mGET /pages/auth_required.html \u001b[32m200 \u001b[0m0.439 ms - 1326\u001b[0m\n\u001b[0mPOST /auth \u001b[32m200 \u001b[0m52.012 ms - 68\u001b[0m\n\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.275 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.895 ms - 76868\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.884 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.746 ms - 29288\u001b[0m\n\n"
+    },
+    {
+      "run": 20,
+      "ok": false,
+      "exit_code": 1,
+      "signal": null,
+      "duration_ms": 31245.2,
+      "steps": [
+        {
+          "name": "startup",
+          "status": "passed",
+          "ms": 468.3
+        },
+        {
+          "name": "1. sign up two users",
+          "status": "passed",
+          "ms": 547.8
+        },
+        {
+          "name": "2. add a passkey on Edit profile",
+          "status": "failed",
+          "ms": 30056.6,
+          "message": "page.waitForURL: Timeout 30000ms exceeded."
+        }
+      ],
+      "unattributed_failure": false,
+      "tail": "\u001b[0mGET /vendor/simplewebauthn-browser.js \u001b[32m200 \u001b[0m0.926 ms - 9269\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.408 ms - 29288\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.648 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/jetbrains-mono-500.woff2 \u001b[32m200 \u001b[0m0.906 ms - 21876\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.967 ms - 76868\u001b[0m\n\u001b[0mGET /get-user \u001b[33m401 \u001b[0m1.474 ms - 25\u001b[0m\n\u001b[0mGET /pages/dashboard.html \u001b[36m302 \u001b[0m0.499 ms - 54\u001b[0m\n\u001b[0mGET /pages/auth_required.html \u001b[32m200 \u001b[0m0.196 ms - 1326\u001b[0m\n\u001b[0mPOST /auth \u001b[32m200 \u001b[0m51.587 ms - 68\u001b[0m\n\u001b[0mGET /stylesheets/landing.css \u001b[32m200 \u001b[0m0.188 ms - 10711\u001b[0m\n\u001b[0mGET /fonts/instrument-sans.woff2 \u001b[32m200 \u001b[0m0.498 ms - 29904\u001b[0m\n\u001b[0mGET /fonts/bricolage-grotesque.woff2 \u001b[32m200 \u001b[0m0.560 ms - 76868\u001b[0m\n\u001b[0mGET /fonts/geist.woff2 \u001b[32m200 \u001b[0m0.479 ms - 29288\u001b[0m\n\n"
+    }
+  ]
+}
