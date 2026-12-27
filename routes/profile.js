@@ -5,6 +5,7 @@ const bcrypt = require('bcrypt');
 const pool = require('../db');
 const { ensureAuth, getLoggedInUserId } = require('../utils/auth');
 const { logError } = require('../utils/log-error');
+const { PASSWORD_LENGTH, validNewPassword } = require('../utils/password');
 
 const router = express.Router();
 
@@ -35,6 +36,7 @@ router.put('/', async (req, res) => {
   if (!newUsername && !newPassword && newBio === null) {
     return res.status(400).json({ error: 'Nothing to update' });
   }
+  if (newPassword && !validNewPassword(newPassword)) return res.status(400).json({ error: PASSWORD_LENGTH });
 
   try {
     const fields = [];

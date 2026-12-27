@@ -313,6 +313,42 @@ test('sign-in: a hash is compared even when there is none for that name', async 
   for (const h of hashes) assert.strictEqual(bcrypt.getRounds(h), 10, 'the same cost as a real one');
 });
 
+// ---------- Password length ----------
+const LENGTH = { error: 'Password must be 8 to 72 characters. Accented letters and emoji count as more than one.' };
+// [password, accepted]: bytes are counted, because bcrypt ignores all after 72.
+const LENGTHS = [
+  ['1234567', false], ['12345678', true], ['x'.repeat(72), true], ['x'.repeat(73), false],
+  ['é'.repeat(36), true], ['é'.repeat(37), false], ['🎮🎮', true], [12345678, false], [['12345678'], false]
+];
+
+test('password: 8 to 72 bytes at sign-up', async () => {
+  for (const [password, ok] of LENGTHS) {
+    const username = unique('length');
+    const res = await new Client(base).post('/signup', { username, email: `${username}@example.test`, password });
+    assert.strictEqual(res.status, ok ? 201 : 400, JSON.stringify(password));
+    if (ok) assert.strictEqual((await signIn(username, password)).status, 200);
+    else assert.deepStrictEqual(res.json, LENGTH);
+  }
+});
+
+test('password: 8 to 72 bytes when it is changed', async () => {
+  for (const [password, ok] of LENGTHS) {
+    const user = await signedIn();
+    const res = await user.request('PUT', '/profile', { currentPassword: PASSWORD, password });
+    assert.strictEqual(res.status, ok ? 200 : 400, JSON.stringify(password));
+    if (!ok) assert.deepStrictEqual(res.json, LENGTH);
+    assert.strictEqual((await signIn(user.name, ok ? password : PASSWORD)).status, 200);
+  }
+});
+
+test('password: one set before the length rule still signs in', async () => {
+  const user = await signedIn();
+  for (const password of ['short', 'x'.repeat(100)]) {
+    await db.query('UPDATE MPUser SET Password = $1 WHERE User_ID = $2', [await require('bcrypt').hash(password, 10), user.id]);
+    assert.strictEqual((await signIn(user.name, password)).status, 200);
+  }
+});
+
 (async () => {
   await createTestDb();
   await flushRedisOnce();

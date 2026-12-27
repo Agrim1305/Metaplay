@@ -4,6 +4,7 @@ const express = require('express');
 const bcrypt = require('bcrypt');
 const pool = require('../db');
 const { logError } = require('../utils/log-error');
+const { PASSWORD_LENGTH, validNewPassword } = require('../utils/password');
 const { limiter, MINUTE_MS } = require('../utils/rate-limit');
 
 const router = express.Router();
@@ -30,6 +31,7 @@ router.post('/', signupLimiter, async (req, res) => {
       .status(400)
       .json({ error: 'Username, email, and password are required.' });
   }
+  if (!validNewPassword(password)) return res.status(400).json({ error: PASSWORD_LENGTH });
 
   try {
     // Check if username exists

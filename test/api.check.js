@@ -303,7 +303,7 @@ const review = { gameId: 1, rating: 5 };
 // Every route that answers 500 from a catch block, except /rawg/games/batch,
 // whose catch nothing can reach: [method, route pattern, body, real path].
 const FAILING = [
-  ['POST', '/signup/', { username: 'x', email: 'x@example.test', password: 'x' }],
+  ['POST', '/signup/', { username: 'x', email: 'x@example.test', password: 'long enough' }],
   ['POST', '/auth/', { username: 'x', password: 'x' }],
   ['PUT', '/profile/', { username: 'x' }],
   ['GET', '/admin/users'],
