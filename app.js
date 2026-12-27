@@ -9,6 +9,7 @@ const logger = require('morgan');
 const session = require('express-session');
 const PgSession = require('connect-pg-simple')(session);
 const passport = require('passport');
+const { DatabaseError } = require('pg');
 const pool = require('./db');
 
 const app = express();
@@ -361,16 +362,33 @@ app.get(
   passport.authenticate('google', { scope: ['profile', 'email'], prompt: 'select_account' })
 );
 
+// Every way the callback can fail ends here. The page turns the flag into its
+// own fixed text; nothing from Google's reply or the query string is passed on.
+const googleFailed = (res) => res.redirect('/pages/login.html?error=google');
 app.get(
   '/auth/google/callback',
-  passport.authenticate('google', { failureRedirect: '/pages/login.html' }),
-  (req, res) => {
+  // No code (the user cancelled, or the URL was typed in): passport would start
+  // a new sign-in instead of refusing.
+  (req, res, next) => (req.query.code ? next() : googleFailed(res)),
+  passport.authenticate('google', { failureRedirect: '/pages/login.html?error=google' }),
+  (req, res, next) => {
     req.session.username = req.user.Username;
     req.session.userId = req.user.User_ID;
     req.session.isAdmin = req.user.Role === 'admin';
-    return res.redirect('/pages/dashboard.html');
+    // Saved before the redirect, which the browser follows at once
+    // (docs/scale/decisions-log.md section 20).
+    req.session.save((err) => (err ? next(err) : res.redirect('/pages/dashboard.html')));
   }
 );
+// Also catches a session that can't be loaded, which fails before the route.
+// Only the error's class is logged, plus the SQLSTATE for a database error:
+// the message and `code` of the others are copied from the query string or
+// from Google's reply.
+app.use('/auth/google/callback', (err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  console.error('[auth] google callback failed:', err.constructor.name, ...(err instanceof DatabaseError ? [err.code] : []));
+  return googleFailed(res);
+});
 
 // Logout
 app.get('/auth/logout', (req, res, next) => {

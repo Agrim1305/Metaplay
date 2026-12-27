@@ -18,6 +18,7 @@ const tests = [];
 const test = (name, fn) => tests.push({ name, fn });
 let db; // a direct connection to the test database
 let base;
+let app;
 let google; // the app's passport strategy
 let output = ''; // everything the app printed
 
@@ -140,12 +141,107 @@ test('google: a link that fails half way changes nothing', async () => {
   assert.ok(await isSignedIn(user));
 });
 
+// ---------- OAuth state and the callback ----------
+const FAILED_SIGN_IN = '/pages/login.html?error=google';
+const SECRET = 'Zq7Vx2Kw9Jp4';
+const INJECTED = `${SECRET}\n[auth] forged line`;
+// Stands in for Google: `token` and `userinfo` are what its two endpoints answer.
+function fakeGoogle({ token, userinfo } = {}) {
+  const calls = [];
+  google._oauth2.getOAuthAccessToken = (code, params, cb) => {
+    calls.push(code);
+    return token ? cb(token) : cb(null, 'access', 'refresh', {});
+  };
+  google._oauth2.get = (url, accessToken, cb) => (userinfo.data ? cb(userinfo) : cb(null, JSON.stringify(userinfo)));
+  return calls;
+}
+async function startGoogle(client) {
+  const res = await client.get('/auth/google');
+  assert.strictEqual(res.status, 302);
+  return new URL(res.headers.get('location'));
+}
+const callback = (client, params) => client.get(`/auth/google/callback?${new URLSearchParams(params)}`);
+function assertRefused(res, label) {
+  assert.deepStrictEqual([res.status, res.headers.get('location')], [302, FAILED_SIGN_IN], label);
+}
+
+test('oauth: a sign-in carries a state, and the callback accepts it once', async () => {
+  const calls = fakeGoogle({ userinfo: { sub: 'g-flow', email: 'flow@example.test', email_verified: true, name: 'Flow' } });
+  const client = new Client(base);
+  const url = await startGoogle(client);
+  assert.strictEqual(url.host, 'accounts.google.com');
+  const state = url.searchParams.get('state');
+  assert.ok(state && state.length >= 20, 'the redirect to Google has a state');
+
+  const res = await callback(client, { code: 'c1', state });
+  assert.deepStrictEqual([res.status, res.headers.get('location')], [302, '/pages/dashboard.html']);
+  assert.strictEqual((await client.get('/get-user')).json.username, 'Flow');
+  assertRefused(await callback(client, { code: 'c2', state }), 'the same state again');
+  assert.deepStrictEqual(calls, ['c1']);
+});
+
+test('oauth: a callback without its own state is refused before Google is asked', async () => {
+  const calls = fakeGoogle({ userinfo: { sub: 'g-evil', email: 'evil@example.test', email_verified: true } });
+  const stolen = (await startGoogle(new Client(base))).searchParams.get('state');
+  for (const params of [{ code: 'c' }, { code: 'c', state: 'wrong' }, { code: 'c', state: stolen }, { state: stolen }, {}]) {
+    const client = new Client(base);
+    await startGoogle(client);
+    assertRefused(await callback(client, params), JSON.stringify(params));
+    assertRefused(await callback(new Client(base), params), `no session, ${JSON.stringify(params)}`);
+    assert.ok(!await isSignedIn(client));
+  }
+  assert.deepStrictEqual(calls, []);
+});
+
+test('oauth: a failure goes to the sign-in page and nothing from outside is logged', async () => {
+  const before = output.length;
+  for (const error of ['access_denied', 'server_error', SECRET]) {
+    const client = new Client(base);
+    const state = (await startGoogle(client)).searchParams.get('state');
+    for (const extra of [{}, { code: SECRET, state }]) {
+      assertRefused(await callback(client, { error, error_description: INJECTED, error_uri: INJECTED, ...extra }), error);
+    }
+  }
+  const reply = (body) => ({ statusCode: 400, data: JSON.stringify(body) });
+  const good = { sub: 'g-fail', email: `${SECRET}@example.test`, email_verified: true, name: SECRET };
+  for (const [label, answers] of Object.entries({
+    'token refused': { token: reply({ error: SECRET, error_description: INJECTED }) },
+    'token reply is not JSON': { token: { statusCode: 500, data: INJECTED } },
+    'network error': { token: new Error(INJECTED) },
+    'userinfo refused': { userinfo: reply({ error: SECRET, error_description: INJECTED }) },
+    'userinfo refused, other format': { userinfo: reply({ error: { message: INJECTED, code: SECRET } }) },
+    'email not verified': { userinfo: { ...good, email_verified: false } },
+    // Longer than the column, so Postgres rejects it.
+    'database error': { userinfo: { ...good, name: SECRET.repeat(10) } }
+  })) {
+    fakeGoogle(answers);
+    const client = new Client(base);
+    const state = (await startGoogle(client)).searchParams.get('state');
+    assertRefused(await callback(client, { code: SECRET, state }), label);
+  }
+  const store = app.get('sessionStore');
+  const { get } = store;
+  const client = new Client(base);
+  await startGoogle(client);
+  store.get = (sid, cb) => cb(new Error(INJECTED));
+  try {
+    assertRefused(await callback(client, { code: SECRET, state: 'x' }), 'session store down');
+  } finally {
+    store.get = get;
+  }
+  await new Promise((r) => { setTimeout(r, 50); }); // the last request's log line
+  const logged = output.slice(before);
+  assert.ok(!logged.includes(SECRET) && !logged.includes('forged'), logged);
+  assert.match(logged, /^\[auth\] google callback failed: TokenError$/m);
+  assert.match(logged, /^\[auth\] google callback failed: DatabaseError 22001$/m);
+});
+
 (async () => {
   await createTestDb();
   await flushRedisOnce();
   const port = await freePort();
   Object.assign(process.env, serverEnv({ port }));
-  const app = require('../app');
+  app = require('../app');
   await Promise.all([require('../db').ready, require('../utils/redis').ready]);
   google = require('passport')._strategy('google');
   await new Promise((r) => { app.listen(port, '127.0.0.1', r); });

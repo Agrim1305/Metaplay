@@ -100,6 +100,11 @@ const PASSWORD = 'correct horse battery staple';
     };
     const passkeyItems = () => page.locator('#pk-list .pk-item');
 
+    step = '0. a failed Google sign-in ends on the sign-in page with a message';
+    await page.goto(`${base}/auth/google/callback?error=access_denied&error_description=from-the-url`);
+    assert.strictEqual(new URL(page.url()).pathname, '/pages/login.html');
+    await page.waitForFunction(() => document.getElementById('msg').textContent.startsWith('Google sign-in didn’t finish.'));
+
     step = '1. sign up two users';
     await signUp('e2e_one');
     await shot('01-signed-up');

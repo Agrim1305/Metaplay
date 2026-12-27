@@ -10,11 +10,14 @@
   <link rel="stylesheet" href="/stylesheets/landing.css">
   <script src="/vendor/simplewebauthn-browser.js"></script>
   <script type="module">
-    // Already signed in? Skip the form.
-    fetch('/get-user', { credentials: 'same-origin' }).then((r) => { if (r.ok) location.replace('/pages/dashboard.html'); }).catch(() => {});
-
     const form = document.getElementById('form');
     const msg = document.getElementById('msg');
+    if (new URLSearchParams(location.search).get('error') === 'google') {
+      msg.textContent = 'Google sign-in didn’t finish. Try again, or sign in another way.';
+    } else {
+      // Already signed in? Skip the form.
+      fetch('/get-user', { credentials: 'same-origin' }).then((r) => { if (r.ok) location.replace('/pages/dashboard.html'); }).catch(() => {});
+    }
     const btn = form.querySelector('button');
     form.addEventListener('submit', async (e) => {
       e.preventDefault();

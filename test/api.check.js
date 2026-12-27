@@ -400,7 +400,7 @@ test('request log: no query strings, and passkey ids stay redacted', () => withS
   const secret = 'Zq7Vx2Kw9Jp4';
   // error=access_denied: the callback answers without contacting Google.
   const callback = await user.get(`/auth/google/callback?error=access_denied&code=${secret}`);
-  assert.strictEqual(callback.headers.get('location'), '/pages/login.html');
+  assert.strictEqual(callback.headers.get('location'), '/pages/login.html?error=google');
   assert.strictEqual((await user.get(`/api/users/search?q=${secret}`)).status, 200);
   await user.get(`/?q=${secret}`);
   await user.del(`/auth/passkey/${secret}?q=${secret}`);
