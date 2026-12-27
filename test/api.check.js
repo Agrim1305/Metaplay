@@ -107,7 +107,7 @@ test('pool: idle connections closed by the database do not end the process', () 
      WHERE datname = current_database() AND pid <> pg_backend_pid()`
   );
   assert.ok(rowCount > 0, 'the app had an idle connection to close');
-  await waitForOutput(server, /^\[db\] idle connection error: 57P01$/m);
+  await waitForOutput(server, /^\[db\] connection error: 57P01$/m);
   assert.strictEqual((await fetch(`${server.base}/healthz`)).status, 200, 'the pool opens a new connection');
 }));
 
@@ -117,6 +117,61 @@ test('pool: idle connections are kept for 240 s', () => {
     { cwd: root, env: serverEnv({ port: 0 }), encoding: 'utf8' });
   assert.match(out, /^idle 240000$/m);
 });
+
+// Sends a request whose transaction writes one row, then blocks on `table`
+// (locked here), and closes its database connection at that point.
+async function cutMidTransaction(table, send) {
+  await db.query('BEGIN');
+  try {
+    await db.query(`LOCK TABLE ${table} IN SHARE MODE`); // blocks writes only
+    const pending = send();
+    pending.catch(() => {}); // awaited below
+    for (let cut = 0, i = 0; !cut; i++) {
+      assert.ok(i < 150, 'the request reached the locked table');
+      await new Promise((r) => setTimeout(r, 20));
+      cut = (await db.query(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'`)).rowCount;
+    }
+    return await pending;
+  } finally {
+    await db.query('ROLLBACK');
+  }
+}
+
+// One connection per pool, so a broken one put back would serve the next request.
+const ONE_CONNECTION = { env: { PG_POOL_MAX: '1' } };
+
+test('pool: a connection lost while creating a group', () => withServer(ONE_CONNECTION, async (server) => {
+  const user = await signedIn(server);
+  const create = () => user.post('/api/groups', { name: 'Cut off' });
+  const groups = async () => (await db.query(
+    "SELECT count(*)::int AS n FROM MPGroup WHERE Group_Name = 'Cut off'"
+  )).rows[0].n;
+  const res = await cutMidTransaction('Group_Membership', create);
+  assert.deepStrictEqual([res.status, res.json], [500, { error: 'Failed to create group' }]);
+  assert.strictEqual(await groups(), 0, 'no group without its owner as a member');
+  await waitForOutput(server, /^\[error\] POST \/api\/groups 57P01 /m); // the first error, not ROLLBACK's
+  assert.strictEqual((await create()).status, 201, 'the next request works');
+  assert.strictEqual(await groups(), 1);
+}));
+
+test('pool: a connection lost while accepting a friend request', () => withServer(ONE_CONNECTION, async (server) => {
+  const [a, b] = [await signedIn(server), await signedIn(server)];
+  const { rows: [{ id }] } = await db.query(
+    'INSERT INTO FriendRequests (Sender_ID, Receiver_ID) VALUES ($1, $2) RETURNING Request_ID AS id', [b.id, a.id]
+  );
+  const accept = () => a.post(`/api/friends/request/${id}`, { action: 'accept' });
+  const state = async () => (await db.query(
+    `SELECT Status AS status, (SELECT count(*)::int FROM Friends WHERE User_ID_1 = $2 AND User_ID_2 = $3) AS friends
+     FROM FriendRequests WHERE Request_ID = $1`, [id, b.id, a.id]
+  )).rows[0];
+  const res = await cutMidTransaction('Friends', accept);
+  assert.deepStrictEqual([res.status, res.json], [500, { error: 'Failed to handle friend request' }]);
+  assert.deepStrictEqual(await state(), { status: 'pending', friends: 0 });
+  await waitForOutput(server, /^\[error\] POST \/api\/friends\/request\/:requestId 57P01 /m);
+  assert.strictEqual((await accept()).status, 200, 'the next request works');
+  assert.deepStrictEqual(await state(), { status: 'accepted', friends: 1 });
+}));
 
 // ---------- Social ----------
 test('social: other users\' emails are neither returned nor searchable', () => withServer({}, async (server) => {

@@ -12,6 +12,25 @@ router.use(ensureAuth);
 // LIKE pattern for "contains this text": %, _ and \ match only themselves.
 const containing = (text) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
 
+// Runs work(client) in a transaction and returns its result. When something
+// fails, the caller gets that error, not one from ROLLBACK; if ROLLBACK fails
+// too, the connection is broken and is closed instead of going back to the pool.
+async function inTransaction(work) {
+  const client = await pool.connect();
+  let broken;
+  try {
+    await client.query('BEGIN');
+    const result = await work(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK').catch((rollbackErr) => { broken = rollbackErr; });
+    throw err;
+  } finally {
+    client.release(broken);
+  }
+}
+
 // Friend ids for a user, as a CTE body. Friends rows can point either way.
 const FRIEND_IDS = `
   SELECT DISTINCT CASE WHEN User_ID_1 = $1 THEN User_ID_2 ELSE User_ID_1 END AS fid
@@ -280,11 +299,7 @@ router.post('/friends/request/:requestId', async (req, res) => {
     const request = requests[0];
 
     if (action === 'accept') {
-      // Postgres transaction: use pool.connect() + BEGIN/COMMIT/ROLLBACK
-      const client = await pool.connect();
-      try {
-        await client.query('BEGIN');
-
+      await inTransaction(async (client) => {
         await client.query(
           'UPDATE FriendRequests SET Status = $1 WHERE Request_ID = $2',
           ['accepted', requestId]
@@ -294,15 +309,8 @@ router.post('/friends/request/:requestId', async (req, res) => {
           'INSERT INTO Friends (User_ID_1, User_ID_2) VALUES ($1, $2)',
           [request.Sender_ID, request.Receiver_ID]
         );
-
-        await client.query('COMMIT');
-        return res.json({ message: 'Friend request accepted' });
-      } catch (err) {
-        await client.query('ROLLBACK');
-        throw err;
-      } finally {
-        client.release();
-      }
+      });
+      return res.json({ message: 'Friend request accepted' });
     } else {
       await pool.query(
         'UPDATE FriendRequests SET Status = $1 WHERE Request_ID = $2',
@@ -473,38 +481,26 @@ router.post('/groups', async (req, res) => {
   }
 
   try {
-    // Postgres transaction
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-
-      const { rows: insertRows } = await client.query(
+    const groupId = await inTransaction(async (client) => {
+      const { rows } = await client.query(
         `INSERT INTO MPGroup (Group_Name, Bio, Group_Type, Owner_ID)
          VALUES ($1, $2, $3, $4) RETURNING Group_ID`,
         [name, bio, groupType || null, userId]
       );
 
-      const groupId = insertRows[0].group_id;
-
       await client.query(
         'INSERT INTO Group_Membership (User_ID, Group_ID) VALUES ($1, $2)',
-        [userId, groupId]
+        [userId, rows[0].group_id]
       );
-
-      await client.query('COMMIT');
-      return res.status(201).json({
-        message: 'Group created',
-        groupId,
-        name,
-        bio,
-        groupType
-      });
-    } catch (err) {
-      await client.query('ROLLBACK');
-      throw err;
-    } finally {
-      client.release();
-    }
+      return rows[0].group_id;
+    });
+    return res.status(201).json({
+      message: 'Group created',
+      groupId,
+      name,
+      bio,
+      groupType
+    });
   } catch (err) {
     logError(req, err);
     return res.status(500).json({ error: 'Failed to create group' });

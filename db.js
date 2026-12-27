@@ -37,12 +37,16 @@ const pool = new Pool({
   connectionTimeoutMillis: 10000
 });
 
-// The database closing an idle connection (a restart, for example) is
-// an 'error' event here, and without a listener it would end the process. The
-// pool has already dropped the connection and opens a new one when needed.
-pool.on('error', (err) => {
-  console.error('[db] idle connection error:', err.code || err.message);
+// A connection that drops (a database restart, for example) is an 'error'
+// event, which ends the process if nobody listens. The pool only listens
+// while a client is idle, so every client gets its own listener here, which
+// also covers one checked out for a transaction (routes/social.js).
+pool.on('connect', (client) => {
+  client.on('error', (err) => console.error('[db] connection error:', err.code || err.message));
 });
+// The pool repeats an idle client's error, already logged above; without a
+// listener that would end the process too.
+pool.on('error', () => {});
 
 // Startup check. bin/www starts listening only once this resolves, so an
 // instance that can't reach the database never accepts a connection; on
