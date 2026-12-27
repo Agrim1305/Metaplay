@@ -8,6 +8,9 @@ const { ensureAuth, getLoggedInUserId } = require('../utils/auth');
 // Apply ensureAuth to all /social routes
 router.use(ensureAuth);
 
+// LIKE pattern for "contains this text": %, _ and \ match only themselves.
+const containing = (text) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
+
 // Friend ids for a user, as a CTE body. Friends rows can point either way.
 const FRIEND_IDS = `
   SELECT DISTINCT CASE WHEN User_ID_1 = $1 THEN User_ID_2 ELSE User_ID_1 END AS fid
@@ -141,11 +144,11 @@ router.get('/users/search', async (req, res) => {
   try {
     const { rows: users } = await pool.query(
       `SELECT User_ID AS "User_ID", Username AS "Username",
-              Email AS "Email", Bio AS "Bio"
+              Bio AS "Bio"
        FROM MPUser
-       WHERE Username ILIKE $1 OR Email ILIKE $2
+       WHERE Username ILIKE $1
        LIMIT 10`,
-      [`%${searchTerm}%`, `%${searchTerm}%`]
+      [containing(searchTerm)]
     );
     return res.json(users);
   } catch (err) {
@@ -164,7 +167,7 @@ router.get('/friends/requests', async (req, res) => {
     const { rows: requests } = await pool.query(
       `SELECT fr.Request_ID AS "Request_ID", fr.Sender_ID AS "Sender_ID",
               fr.Status AS "Status", fr.Timestamp AS "Timestamp",
-              u.Username AS "Username", u.Email AS "Email", u.Bio AS "Bio"
+              u.Username AS "Username", u.Bio AS "Bio"
        FROM FriendRequests fr
        JOIN MPUser u ON fr.Sender_ID = u.User_ID
        WHERE fr.Receiver_ID = $1 AND fr.Status = 'pending'
@@ -314,7 +317,7 @@ router.get('/friends', async (req, res) => {
   try {
     const { rows: friends } = await pool.query(
       `SELECT u.User_ID AS "User_ID", u.Username AS "Username",
-              u.Email AS "Email", u.Bio AS "Bio",
+              u.Bio AS "Bio",
               f.Timestamp_When_Friended AS "Timestamp_When_Friended",
               np.Game_ID AS "nowPlayingId", npg.Title AS "nowPlayingTitle"
        FROM Friends f
@@ -384,7 +387,7 @@ router.get('/groups/search', async (req, res) => {
        GROUP BY g.Group_ID, u.Username
        ORDER BY COUNT(gm.User_ID) DESC, g.Group_Name
        LIMIT 12`,
-      [searchTerm, `%${searchTerm}%`, userId]
+      [searchTerm, containing(searchTerm), userId]
     );
     const mappedGroups = groups.map((g) => ({
       id: g.Group_ID,

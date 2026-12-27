@@ -109,6 +109,35 @@ test('pool: idle connections closed by the database do not end the process', () 
   assert.strictEqual((await fetch(`${server.base}/healthz`)).status, 200, 'the pool opens a new connection');
 }));
 
+// ---------- Social ----------
+test('social: other users\' emails are neither returned nor searchable', () => withServer({}, async (server) => {
+  const [a, b, c] = [await signedIn(server), await signedIn(server), await signedIn(server)];
+  await db.query('INSERT INTO Friends (User_ID_1, User_ID_2) VALUES ($1, $2)', [a.id, b.id]);
+  await db.query('INSERT INTO FriendRequests (Sender_ID, Receiver_ID) VALUES ($1, $2)', [c.id, a.id]);
+  for (const [path, name] of [
+    [`/api/users/search?q=${b.name}`, b.name], ['/api/friends', b.name], ['/api/friends/requests', c.name]
+  ]) {
+    const { json } = await a.get(path);
+    assert.deepStrictEqual(json.map((u) => u.Username), [name], path);
+    assert.ok(!/email|example\.test/i.test(JSON.stringify(json)), `${path} has no email`);
+  }
+  assert.deepStrictEqual((await a.get('/api/users/search?q=example.test')).json, [], 'emails are not searched');
+}));
+
+test('social: %, _ and \\ in a search match only themselves', () => withServer({}, async (server) => {
+  const user = await signedIn(server, { name: 'wild_card' });
+  await signedIn(server, { name: 'wildXcard' });
+  await db.query("INSERT INTO MPGroup (Group_Name) VALUES ('100% club'), ('100 club'), ('back\\slash')");
+  const search = async (path, q) => (await user.get(`${path}?q=${encodeURIComponent(q)}`)).json
+    .map((r) => r.Username || r.name);
+  assert.deepStrictEqual(await search('/api/users/search', 'd_c'), ['wild_card']);
+  assert.deepStrictEqual(await search('/api/users/search', 'd%c'), []);
+  assert.deepStrictEqual(await search('/api/users/search', 'WILDx'), ['wildXcard'], 'still ignores case');
+  assert.deepStrictEqual(await search('/api/groups/search', '0%'), ['100% club']);
+  assert.deepStrictEqual(await search('/api/groups/search', '0_c'), []);
+  assert.deepStrictEqual(await search('/api/groups/search', 'k\\s'), ['back\\slash']);
+}));
+
 (async () => {
   const env = await createTestDb();
   db = new PgClient({
