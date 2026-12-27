@@ -232,8 +232,21 @@ test('oauth: a failure goes to the sign-in page and nothing from outside is logg
   await new Promise((r) => { setTimeout(r, 50); }); // the last request's log line
   const logged = output.slice(before);
   assert.ok(!logged.includes(SECRET) && !logged.includes('forged'), logged);
-  assert.match(logged, /^\[auth\] google callback failed: TokenError$/m);
-  assert.match(logged, /^\[auth\] google callback failed: DatabaseError 22001$/m);
+  assert.match(logged, /^\[auth\] google sign-in failed: TokenError$/m);
+  assert.match(logged, /^\[auth\] google sign-in failed: DatabaseError 22001$/m);
+});
+
+test('oauth: callback parameters sent to the start URL are refused the same way', async () => {
+  const before = output.length;
+  for (const params of [
+    { error: 'server_error', error_description: INJECTED }, { error: 'access_denied', error_description: INJECTED },
+    { error: SECRET, error_uri: INJECTED }, { code: SECRET, state: 'x' }
+  ]) {
+    assertRefused(await new Client(base).get(`/auth/google?${new URLSearchParams(params)}`), JSON.stringify(params));
+  }
+  await new Promise((r) => { setTimeout(r, 50); }); // the last request's log line
+  const logged = output.slice(before);
+  assert.ok(!logged.includes(SECRET) && !logged.includes('forged'), logged);
 });
 
 // ---------- Rate limits ----------

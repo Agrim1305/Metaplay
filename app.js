@@ -352,23 +352,24 @@ app.use('/rawg', require('./routes/rawg'));
 app.use('/api', require('./routes/social'));
 
 // Google OAuth routes
+// Every way a Google sign-in can fail ends at this address. The page turns the
+// flag into its own fixed text; nothing from Google's reply or the query string
+// is passed on.
+const GOOGLE_FAILED = '/pages/login.html?error=google';
 // Starting a sign-in saves its state in a session row, so it is limited like
 // the passkey routes that do the same.
 app.get(
   '/auth/google',
   limiter('google-start', { windowMs: 5 * MINUTE_MS, limit: 20 }),
-  passport.authenticate('google', { scope: ['profile', 'email'], prompt: 'select_account' })
+  passport.authenticate('google', { scope: ['profile', 'email'], prompt: 'select_account', failureRedirect: GOOGLE_FAILED })
 );
 
-// Every way the callback can fail ends here. The page turns the flag into its
-// own fixed text; nothing from Google's reply or the query string is passed on.
-const googleFailed = (res) => res.redirect('/pages/login.html?error=google');
 app.get(
   '/auth/google/callback',
   // No code (the user cancelled, or the URL was typed in): passport would start
   // a new sign-in instead of refusing.
-  (req, res, next) => (req.query.code ? next() : googleFailed(res)),
-  passport.authenticate('google', { failureRedirect: '/pages/login.html?error=google' }),
+  (req, res, next) => (req.query.code ? next() : res.redirect(GOOGLE_FAILED)),
+  passport.authenticate('google', { failureRedirect: GOOGLE_FAILED }),
   (req, res, next) => {
     recordSignIn(req, req.user, 'google');
     // Saved before the redirect, which the browser follows at once
@@ -376,14 +377,15 @@ app.get(
     req.session.save((err) => (err ? next(err) : res.redirect('/pages/dashboard.html')));
   }
 );
-// Also catches a session that can't be loaded, which fails before the route.
+// For both routes: passport reads `error` and `code` from the query on the first
+// one too. Also catches a session that can't be loaded, which fails before them.
 // Only the error's class is logged, plus the SQLSTATE for a database error:
 // the message and `code` of the others are copied from the query string or
 // from Google's reply.
-app.use('/auth/google/callback', (err, req, res, next) => {
+app.use('/auth/google', (err, req, res, next) => {
   if (res.headersSent) return next(err);
-  console.error('[auth] google callback failed:', err.constructor.name, ...(err instanceof DatabaseError ? [err.code] : []));
-  return googleFailed(res);
+  console.error('[auth] google sign-in failed:', err.constructor.name, ...(err instanceof DatabaseError ? [err.code] : []));
+  return res.redirect(GOOGLE_FAILED);
 });
 
 // Logout
