@@ -39,7 +39,11 @@ console.log(`[app] trust proxy hops: ${config.trustProxyHops}`);
 // month and a 5-minute DB ping would keep it awake and exhaust them.
 app.get('/livez', (req, res) => {
   res.set('Cache-Control', 'no-store');
-  res.status(200).json({ status: 'ok', uptime_s: Math.round(process.uptime()) });
+  res.status(200).json({
+    status: 'ok',
+    uptime_s: Math.round(process.uptime()),
+    commit: process.env.RENDER_GIT_COMMIT || null // set by Render on every deploy
+  });
 });
 
 // Readiness: runs a real query so a dead database shows as down, and caps

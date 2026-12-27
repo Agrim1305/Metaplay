@@ -307,6 +307,13 @@ test('error log: a value the database rejected is not logged', () => withServer(
   assert.ok(!server.output.includes('someone@'));
 }));
 
+// ---------- Liveness ----------
+test('livez: reports the deployed commit, null when unknown', async () => {
+  const commit = async (server) => (await (await fetch(`${server.base}/livez`)).json()).commit;
+  await withServer({ env: { RENDER_GIT_COMMIT: 'abc123' } }, async (s) => assert.strictEqual(await commit(s), 'abc123'));
+  await withServer({}, async (s) => assert.strictEqual(await commit(s), null));
+});
+
 (async () => {
   const env = await createTestDb();
   db = new PgClient({
