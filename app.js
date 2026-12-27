@@ -129,6 +129,16 @@ if (config.admissionMaxInflight > 0) {
 }
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
+// A body the parsers refuse (broken, too large, unknown encoding) is the
+// client's mistake: answer with the parser's own 4xx. Registered right here so
+// that only errors from before the routes arrive. Nothing is logged but the
+// request line, because the parser's message quotes the body.
+app.use((err, req, res, next) => {
+  if (!(err.status >= 400 && err.status < 500)) return next(err);
+  return res.status(err.status).json({
+    error: err.status === 413 ? 'Request body is too large.' : 'Request body could not be read.'
+  });
+});
 
 // ROUTE-GUARD HELPERS
 const showAuthRequired = (res) => res.redirect('/pages/auth_required.html');

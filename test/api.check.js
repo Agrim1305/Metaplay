@@ -370,6 +370,30 @@ test('error log: a value the database rejected is not logged', () => withServer(
   assert.ok(!server.output.includes('someone@'));
 }));
 
+test('error log: a body that cannot be read gets a 4xx and is not logged', () => withServer({}, async (server) => {
+  const secret = 'Zq7Vx2Kw9Jp4';
+  const json = 'application/json';
+  const cases = [
+    [400, json, `{"username":"u","password":${secret}}`],
+    [400, json, `{"password":"${secret}`],
+    [413, json, JSON.stringify({ password: secret.repeat(10000) })],
+    [413, 'application/x-www-form-urlencoded', `password=${secret.repeat(10000)}`],
+    [415, `${json}; charset=${secret}`, `{"password":"${secret}"}`]
+  ];
+  for (const [status, type, body] of cases) {
+    const res = await fetch(`${server.base}/auth`, { method: 'POST', headers: { 'Content-Type': type }, body });
+    const error = status === 413 ? 'Request body is too large.' : 'Request body could not be read.';
+    assert.strictEqual(res.status, status, `${type}: ${body.slice(0, 40)}`);
+    assert.deepStrictEqual(await res.json(), { error });
+  }
+  await waitForOutput(server, /POST \/auth \S*415/); // the last request's log line
+  for (let i = 0; i + 4 <= secret.length; i++) {
+    const part = new RegExp(secret.slice(i, i + 4), 'i');
+    assert.ok(!part.test(server.output), 'no part of the body in the output');
+  }
+  assert.ok(!/SyntaxError|PayloadTooLarge|UnsupportedMedia/.test(server.output), 'no stack trace');
+}));
+
 // ---------- Liveness ----------
 test('livez: reports the deployed commit, null when unknown', async () => {
   const commit = async (server) => (await (await fetch(`${server.base}/livez`)).json()).commit;
