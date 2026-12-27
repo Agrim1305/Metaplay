@@ -33,21 +33,25 @@ const blanks = (n, cls = 'blank') => html`${Array.from({ length: n }, () => html
 const retry = (message) => el(html`<div class="note" role="alert"><span>${message}</span><button type="button" class="btn btn-secondary btn-sm">Try again</button></div>`);
 
 // ---------- Hero ----------
-// The game you changed last that you're playing. With none, the last one you want.
+// The game you changed last that you're playing. With none, the last one you want, then the
+// last one you finished.
 const HERO = {
   playing: { next: 'completed', action: 'I beat it', icon: 'check' },
   wishlist: { next: 'playing', action: 'Start playing', icon: 'play_arrow' },
+  completed: {},
 };
 function renderHero() {
   const box = $('#hero');
-  const status = ['playing', 'wishlist'].find((s) => on(s).some((id) => games.has(id)));
-  const [game, second] = status ? on(status).filter((id) => games.has(id)).map((id) => games.get(id)) : [];
+  const latest = (s) => shelf.filter((g) => g.status === s && games.has(g.id)).map((g) => games.get(g.id));
+  const status = Object.keys(HERO).find((s) => latest(s).length);
+  const [game, second] = status ? latest(status) : [];
   const hadFocus = box.contains(document.activeElement);
   loaded(box);
   box.classList.toggle('hero-none', !game);
   if (!game) {
-    const none = !shelf.length;
-    box.innerHTML = html`<div class="hero-in wrap"><div class="hero-main"><h1>${none ? 'No games yet' : 'What’s next?'}</h1>
+    // Games but no details means RAWG is down; the message sits with your games.
+    if (shelf.length) { box.innerHTML = html`<h1 class="sr-only">Home</h1>`; return; }
+    box.innerHTML = html`<div class="hero-in wrap"><div class="hero-main"><h1>No games yet</h1>
       <div class="flow"><a class="btn btn-primary" href="/pages/discover.html">Find a game</a></div></div></div>`;
     return;
   }
@@ -58,18 +62,20 @@ function renderHero() {
         <p class="hero-status">${icon(STATUS[status].icon, { size: 24, cls: STATUS[status].cls })}${STATUS[status].label}</p>
         <h1 class="${game.name.length > 30 ? 'long' : ''}"><a href="${gameHref(game.id)}">${game.name}</a></h1>
         <div class="flow">
-          <button type="button" class="btn btn-primary">${icon(act.icon, { size: 22 })}${act.action}</button>
+          ${act.next
+    ? html`<button type="button" class="btn btn-primary">${icon(act.icon, { size: 22 })}${act.action}</button>`
+    : html`<a class="btn btn-primary" href="/pages/discover.html">Find a game</a>`}
           ${game.playtime ? html`<span class="hours">${icon('schedule', { size: 24 })}<span class="sr-only">Usually takes </span>${game.playtime} h</span>` : ''}
         </div>
       </div>
     </div>`;
-  if (second) {
+  if (second && act.next) {
     const card = gameCard(second, { reviews });
     card.classList.add('hero-next');
     box.querySelector('.hero-in').append(card);
   }
   const button = box.querySelector('.btn');
-  button.addEventListener('click', () => changeStatus(game, act.next));
+  if (act.next) button.addEventListener('click', () => changeStatus(game, act.next));
   if (hadFocus) button.focus({ preventScroll: true });
 }
 
@@ -148,8 +154,8 @@ function latest(feed) {
 function renderFriends(events) {
   const box = $('#friends');
   loaded(box);
-  if (!events) { box.innerHTML = html`<p class="note">Couldn’t load your friends right now.</p>`; return; }
-  const shown = events.filter((e) => games.has(e.gameId) || e.title);
+  const shown = (events || []).filter((e) => games.has(e.gameId) || e.title);
+  if (!events || (events.length && !shown.length)) { box.innerHTML = html`<p class="note">Couldn’t load what your friends did.</p>`; return; }
   if (!shown.length) {
     box.innerHTML = blanks(4);
     if (shelf.length) $('#friends-h').insertAdjacentHTML('afterend', String(html`<a class="btn btn-secondary btn-sm" href="/pages/social.html">Find friends</a>`));

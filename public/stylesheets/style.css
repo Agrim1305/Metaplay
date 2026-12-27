@@ -160,9 +160,12 @@ button.chip:hover { background: var(--track); }
 }
 @media (max-width: 700px) { .nav-links { justify-content: space-between; } .nav-links a { padding: 0 clamp(3px, 2.6vw, 10px); } }
 @media (max-width: 370px) { .nav-links a { font-size: 16px; } .brand { font-size: 20px; } }
+/* The smallest phones: only the logo mark, and the tabs without their icons. */
+@media (max-width: 350px) { .brand { font-size: 0; gap: 0; min-width: 44px; justify-content: center; } #tabs .ic { display: none; } .pics .pic { aspect-ratio: 4 / 3; } }
 
-.foot { margin-top: 96px; padding-top: 32px; padding-bottom: 36px; border-top: 1px solid var(--rule); display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 16px; }
-.foot span { margin-right: auto; }
+.foot { margin-top: 96px; padding-top: 32px; padding-bottom: 36px; border-top: 1px solid var(--rule); display: flex; flex-wrap: wrap; gap: 0 28px; font-size: 16px; }
+.foot > * { display: flex; align-items: center; min-height: 44px; }
+.foot span { display: block; margin-right: auto; align-content: center; }
 @media (max-width: 700px) { .foot { margin-top: 64px; } }
 
 /* ---------- Diagrams ---------- */
@@ -300,7 +303,12 @@ span.face-at { position: absolute; z-index: 2; right: 12px; top: 12px; }
 .hero-status { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; font-weight: 650; font-size: 20px; }
 .hours { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
 .hero-next { flex: 0 1 320px; min-width: 200px; }
-@media (max-width: 900px) { .hero-next { display: none; } }
+@media (max-width: 900px) {
+  .hero-next { display: none; }
+  /* The text can reach any part of the picture here, so it brings its own fade. */
+  .hero-in::before { content: ""; position: absolute; z-index: -1; inset: -70px 0 0; background: linear-gradient(to top, transparent, rgba(11, 11, 15, 0.72) 90px, rgba(11, 11, 15, 0.72) calc(100% - 110px), transparent); }
+  .hero-none .hero-in::before { display: none; }
+}
 .hero-none { min-height: 0; padding-top: 48px; }
 .hero + .band { padding-top: 64px; }
 

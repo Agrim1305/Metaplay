@@ -1,6 +1,6 @@
 // Game page: its art and scores, your score and review, how long it is, and what it is.
 import './ui/nav.js';
-import { api, rawg, library, myReviews, batch, fromDb, STATUS, upstreamMessage } from './ui/api.js';
+import { api, rawg, library, myReviews, batch, fromDb, STATUS } from './ui/api.js';
 import { html, el, icon, params, sentences } from './ui/dom.js';
 import { artOf, sized } from './ui/art.js';
 import { avatar } from './ui/avatar.js';
@@ -19,8 +19,8 @@ const blanks = (n) => html`${Array.from({ length: n }, () => html`<div class="pi
 function fail(err) {
   loaded(root);
   const notFound = !err || err.status === 404 || err.status === 400;
-  root.innerHTML = html`<main class="band wrap"><h1>${notFound ? 'Game not found' : 'No answer'}</h1>
-    <div class="note fail" role="alert"><span>${notFound ? 'There’s no game at this address.' : upstreamMessage(err)}</span>
+  root.innerHTML = html`<main class="band wrap"><h1>${notFound ? 'Game not found' : 'Couldn’t load this game'}</h1>
+    <div class="note fail" role="alert"><span>${notFound ? 'There’s no game at this address.' : 'RAWG isn’t answering right now.'}</span>
       ${notFound
     ? html`<a class="btn btn-secondary btn-sm" href="/pages/discover.html">Find a game</a>`
     : html`<button type="button" class="btn btn-secondary btn-sm" id="retry">Try again</button>`}</div></main>`;

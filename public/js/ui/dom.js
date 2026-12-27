@@ -75,7 +75,7 @@ export function sentences(raw) {
   const text = raw.split(/\n+/).map((s) => s.trim()).filter((s) => s && !s.startsWith('#')).join('\n\n');
   let short = '';
   for (const { segment } of new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text)) {
-    if (short && short.length + segment.trim().length > 240) break;
+    if (short.length >= 100 || (short && short.length + segment.trim().length > 240)) break;
     short += segment;
   }
   short = short.trim().replace(/\s+/g, ' ');
