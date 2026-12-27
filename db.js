@@ -34,6 +34,13 @@ const pool = new Pool({
   connectionTimeoutMillis: 10000
 });
 
+// The database closing an idle connection (a restart, or Neon suspending) is
+// an 'error' event here, and without a listener it would end the process. The
+// pool has already dropped the connection and opens a new one when needed.
+pool.on('error', (err) => {
+  console.error('[db] idle connection error:', err.code || err.message);
+});
+
 // Startup check. bin/www starts listening only once this resolves, so an
 // instance that can't reach the database never accepts a connection; on
 // failure the process exits 1 without ever listening (test/startup.check.js).

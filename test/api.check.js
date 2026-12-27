@@ -25,6 +25,15 @@ async function withServer(options, fn) {
   }
 }
 
+// Output to a pipe is asynchronous, so a line can arrive after the response.
+async function waitForOutput(server, pattern, timeoutMs = 3000) {
+  const deadline = Date.now() + timeoutMs;
+  while (!pattern.test(server.output)) {
+    if (Date.now() > deadline || hasExited(server.child)) throw new Error(`not in the server output: ${pattern}`);
+    await new Promise((r) => setTimeout(r, 20));
+  }
+}
+
 let users = 0;
 async function signedIn(server, { admin = false, name = `api_user${++users}` } = {}) {
   const client = new Client(server.base);
@@ -87,6 +96,17 @@ test('async errors: an admin field that is not a string gets 400', () => withSer
   assert.strictEqual(ok.status, 200, 'null still means "leave unchanged"');
   const { rows } = await db.query('SELECT Bio AS bio FROM MPUser WHERE User_ID = $1', [admin.id]);
   assert.strictEqual(rows[0].bio, 'hello');
+}));
+
+// ---------- Database pool ----------
+test('pool: idle connections closed by the database do not end the process', () => withServer({}, async (server) => {
+  const { rowCount } = await db.query(
+    `SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+     WHERE datname = current_database() AND pid <> pg_backend_pid()`
+  );
+  assert.ok(rowCount > 0, 'the app had an idle connection to close');
+  await waitForOutput(server, /^\[db\] idle connection error: 57P01$/m);
+  assert.strictEqual((await fetch(`${server.base}/healthz`)).status, 200, 'the pool opens a new connection');
 }));
 
 (async () => {
