@@ -8,7 +8,8 @@ import { stacks } from '../public/js/ui/scoreStacks.js';
 import { grid, whoLiked } from '../public/js/ui/whoLiked.js';
 import { lengthRows } from '../public/js/ui/lengthBars.js';
 import { avatarCells } from '../public/js/ui/avatar.js';
-import { batch } from '../public/js/ui/api.js';
+import { weekOf, perDay } from '../public/js/ui/releaseSchedule.js';
+import { batch, isoDay } from '../public/js/ui/api.js';
 
 const close = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} is not ${b}`);
 
@@ -65,6 +66,13 @@ assert.notDeepStrictEqual(avatarCells('Maya'), avatarCells('Jules'));
 const { cells } = avatarCells('Priyanka');
 const has = new Set(cells.map(String));
 cells.forEach(([x, y]) => assert.ok(has.has(String([7 - x, y])) && x > 0 && x < 7 && y > 0 && y < 7));
+
+// Out this week: Monday to Sunday, also when today is Sunday; your games first, else the biggest one.
+const week = weekOf(new Date(2026, 11, 27));
+assert.deepStrictEqual([isoDay(week[0]), isoDay(week[6])], ['2026-12-21', '2026-12-27']);
+assert.strictEqual(isoDay(weekOf(new Date(2026, 11, 28))[0]), '2026-12-28');
+const outs = [[1, 22], [2, 22], [3, 24], [4, 24], [3, 24], [5, 30]].map(([id, d]) => ({ id, released: `2026-12-${d}` }));
+assert.deepStrictEqual(perDay(week, outs, (id) => id === 4).map((d) => d.games.map((g) => g.id)), [[], [1], [], [4], [], [], []]);
 
 // batch() asks in groups of 40, and keeps what loaded when a later group fails.
 const asked = [];

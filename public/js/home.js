@@ -1,187 +1,227 @@
-// Home dashboard: greeting + stats, library tabs, release schedule, trending.
+// Home: the game you're playing, your games, what friends did, and what's out this week.
 import './ui/nav.js';
-import { me, library, myReviews, batch, rawg, isoDay, addDays, genreOf, platformsOf, STATUS, upstreamMessage } from './ui/api.js';
-import { html, icon } from './ui/dom.js';
-import { coverImg, covStyle } from './ui/art.js';
-import { gameCard, gameHref, metaBadge } from './ui/gameCard.js';
-import { changeStatus, onStatus } from './ui/statusControl.js';
-import { skeletonCards, skeletonRows, loaded } from './ui/skeleton.js';
-import { releaseSchedule } from './ui/releaseSchedule.js';
+import { api, library, myReviews, batch, rawg, isoDay, gameHref, STATUS, upstreamMessage } from './ui/api.js';
+import { html, el, icon, params } from './ui/dom.js';
+import { artOf } from './ui/art.js';
+import { avatar } from './ui/avatar.js';
+import { gameCard, chipFace } from './ui/gameCard.js';
+import { changeStatus } from './ui/statusControl.js';
+import { loaded } from './ui/skeleton.js';
+import { weekOf, perDay } from './ui/releaseSchedule.js';
 
 const $ = (s) => document.querySelector(s);
-const SHELVES = ['playing', 'wishlist', 'completed'];
-const games = new Map(); // id -> RAWG game, collected from every list on the page
-let lib = new Map();
+const TABS = ['completed', 'playing', 'wishlist'];
+const FIRST = 8; // pictures before "Show all"
+const games = new Map(); // id -> RAWG game
+let shelf = []; // [{ id, status }], latest change first
 let reviews = new Map();
-let tab = null;
-let batchError = null;
+let tab = TABS.includes(params().get('tab')) ? params().get('tab') : null;
+let all = !!tab; // links to one of your lists open the whole list
 
-// ---------- Greeting ----------
-const hour = new Date().getHours();
-const greet = hour >= 5 && hour < 12 ? 'Good morning' : hour >= 12 && hour < 18 ? 'Good afternoon' : 'Good evening';
-$('#hello').textContent = greet;
-me().then((u) => { $('#hello').textContent = `${greet}, ${u.username}`; }).catch(() => {});
-
-const idsOn = (shelf) => [...lib].filter(([, s]) => s === shelf).map(([id]) => id);
-
-// ---------- Stats strip ----------
-function renderStats() {
-  const rated = [...reviews.values()];
-  const avg = rated.length ? (rated.reduce((a, r) => a + r.rating, 0) / rated.length).toFixed(1) : '–';
-  const unrated = idsOn('completed').find((id) => !reviews.has(id) && games.has(id));
-  const stat = (value, label, ic, cls) => html`
-    <div class="stat"><div class="stat-v">${value}</div><div class="stat-l">${icon(ic, { fill: true, cls })}${label}</div></div>`;
-  let nudge = '';
-  if (!lib.size) nudge = html`<div class="nudge"><span>Your shelves are empty.</span><a class="ulink" href="/pages/discover.html">Find something to play</a></div>`;
-  else if (unrated) nudge = html`<div class="nudge"><span>${games.get(unrated).name} is completed but unrated.</span><a class="ulink" href="${gameHref(unrated)}#review">Rate it</a></div>`;
-  const box = $('#stats');
-  box.innerHTML = html`
-    ${SHELVES.map((s) => stat(idsOn(s).length, STATUS[s].label, STATUS[s].icon, STATUS[s].cls))}
-    ${stat(avg, rated.length ? `Average of ${rated.length} review${rated.length === 1 ? '' : 's'}` : 'No reviews yet', 'star', 'muted')}
-    ${nudge}`;
-  loaded(box);
-}
-
-// ---------- Library tabs ----------
-function renderTabs() {
-  if (!tab) tab = SHELVES.find((s) => idsOn(s).length) || 'playing';
-  $('#shelf-tabs').innerHTML = html`${SHELVES.map((s) => html`
-    <button type="button" role="tab" class="tab" id="tab-${s}" data-shelf="${s}" aria-controls="shelf"
-      aria-selected="${s === tab}" tabindex="${s === tab ? 0 : -1}">
-      ${icon(STATUS[s].icon, { fill: true, cls: STATUS[s].cls })}${STATUS[s].label}<span class="count">${idsOn(s).length}</span>
-    </button>`)}`;
-  const n = idsOn(tab).length;
-  const all = $('#view-all');
-  all.hidden = !n;
-  all.href = `/pages/discover.html?scope=${tab}`;
-  all.textContent = `View all ${n}`;
-  $('#shelf').setAttribute('aria-labelledby', `tab-${tab}`);
-}
-
-const EMPTY = {
-  playing: 'Nothing on your Playing shelf yet.',
-  wishlist: 'Your wishlist is empty.',
-  completed: 'No completed games yet.',
+const on = (status) => {
+  const ids = shelf.filter((g) => g.status === status).map((g) => g.id);
+  if (status !== 'completed') return ids;
+  // Finished games go from your best score down; the ones without a score come last.
+  const score = (id) => (reviews.get(id) || {}).rating || 0;
+  return ids.sort((a, b) => score(b) - score(a));
 };
+const load = async (ids) => {
+  const missing = ids.filter((id) => !games.has(id));
+  if (missing.length) Object.values(await batch(missing)).forEach((g) => games.set(g.id, g));
+};
+const blanks = (n, cls = 'blank') => html`${Array.from({ length: n }, () => html`<div class="${cls}"></div>`)}`;
+const retry = (message) => el(html`<div class="note" role="alert"><span>${message}</span><button type="button" class="btn btn-secondary btn-sm">Try again</button></div>`);
 
-function renderShelf() {
-  const grid = $('#shelf');
-  const ids = idsOn(tab);
-  loaded(grid);
-  if (!ids.length) {
-    grid.innerHTML = html`<div class="empty boxed"><span>${EMPTY[tab]}</span><a class="btn btn-secondary btn-sm" href="/pages/discover.html">Browse games</a></div>`;
-    return;
-  }
-  // A game RAWG couldn't return still gets a tile (gradient + link), never a blank slot.
-  const cards = ids.slice(0, 10).map((id) => gameCard(games.get(id) || { id, name: 'Details unavailable' }, { reviews }));
-  grid.replaceChildren(...cards);
-  if (batchError && !games.size) {
-    grid.insertAdjacentHTML('afterbegin', String(html`<p class="empty">${upstreamMessage(batchError)} Showing what we can.</p>`));
-  }
-}
-
-$('#shelf-tabs').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-shelf]');
-  if (!b) return;
-  tab = b.dataset.shelf;
-  renderTabs();
-  renderShelf();
-  $(`#tab-${tab}`).focus();
-});
-$('#shelf-tabs').addEventListener('keydown', (e) => {
-  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-  const i = SHELVES.indexOf(tab);
-  tab = SHELVES[(i + (e.key === 'ArrowRight' ? 1 : SHELVES.length - 1)) % SHELVES.length];
-  renderTabs();
-  renderShelf();
-  $(`#tab-${tab}`).focus();
-});
-
-document.addEventListener('library:change', (e) => {
-  if (e.detail.game && e.detail.game.name) games.set(e.detail.gameId, e.detail.game);
-  renderStats();
-  renderTabs();
-  renderShelf();
-});
-
-// ---------- Trending ----------
-async function loadTrending() {
-  const box = $('#trend');
-  box.innerHTML = html`<div class="sk spot"></div><div>${skeletonRows(5)}</div>`;
-  let list;
-  try {
-    const today = new Date();
-    const d = await rawg({ dates: `${isoDay(addDays(today, -30))},${isoDay(today)}`, ordering: '-added', page_size: 5 });
-    list = d.results.slice(0, 5);
-  } catch (err) {
-    loaded(box);
-    box.innerHTML = html`<div class="empty boxed"><span>${upstreamMessage(err)}</span><button type="button" class="btn btn-secondary btn-sm" id="trend-retry">Try again</button></div>`;
-    $('#trend-retry').addEventListener('click', loadTrending);
-    return;
-  }
-  list.forEach((g) => games.set(g.id, g));
+// ---------- Hero ----------
+// The game you changed last that you're playing. With none, the last one you want.
+const HERO = {
+  playing: { next: 'completed', action: 'I beat it', icon: 'check' },
+  wishlist: { next: 'playing', action: 'Start playing', icon: 'play_arrow' },
+};
+function renderHero() {
+  const box = $('#hero');
+  const status = ['playing', 'wishlist'].find((s) => on(s).some((id) => games.has(id)));
+  const [game, second] = status ? on(status).filter((id) => games.has(id)).map((id) => games.get(id)) : [];
+  const hadFocus = box.contains(document.activeElement);
   loaded(box);
-  box.innerHTML = html`
-    <div class="cov shade spot" id="spot"></div>
-    <ol class="trend-list">
-      ${list.map((g, i) => html`<li>
-        <button type="button" class="trend-row" data-i="${i}" aria-pressed="${i === 0}">
-          <span class="trend-rank">${i + 1}</span>
-          <span class="cov" style="${covStyle(g.id)}">${coverImg(g.background_image, 420)}</span>
-          <span class="trend-text"><span class="trend-name">${g.name}</span><span class="trend-genre">${genreOf(g)}</span></span>
-          ${metaBadge(g.metacritic)}
-        </button>
-      </li>`)}
-    </ol>`;
-
-  const spot = $('#spot');
-  const show = (i) => {
-    const g = list[i];
-    spot.setAttribute('style', covStyle(g.id));
-    spot.innerHTML = html`
-      ${coverImg(g.background_image, 1280, true)}
-      <div class="spot-body">
-        <div class="spot-sub">${[genreOf(g), platformsOf(g)].filter(Boolean).join(', ')}</div>
-        <div class="spot-name">${g.name}</div>
-        <div class="btn-row">
-          <a class="btn btn-primary btn-sm spot-btn" href="${gameHref(g.id)}">View game</a>
-          <button type="button" class="btn btn-sm btn-glass spot-btn" id="spot-wish" aria-pressed="false">${icon('bookmark', { cls: 'c-wish' })}<span>Wishlist</span></button>
+  box.classList.toggle('hero-none', !game);
+  if (!game) {
+    const none = !shelf.length;
+    box.innerHTML = html`<div class="hero-in wrap"><div class="hero-main"><h1>${none ? 'No games yet' : 'What’s next?'}</h1>
+      <div class="flow"><a class="btn btn-primary" href="/pages/discover.html">Find a game</a></div></div></div>`;
+    return;
+  }
+  const act = HERO[status];
+  box.innerHTML = html`<div class="hero-art">${artOf(game, 1280, true)}</div>
+    <div class="hero-in wrap">
+      <div class="hero-main">
+        <p class="hero-status">${icon(STATUS[status].icon, { size: 24, cls: STATUS[status].cls })}${STATUS[status].label}</p>
+        <h1 class="${game.name.length > 30 ? 'long' : ''}"><a href="${gameHref(game.id)}">${game.name}</a></h1>
+        <div class="flow">
+          <button type="button" class="btn btn-primary">${icon(act.icon, { size: 22 })}${act.action}</button>
+          ${game.playtime ? html`<span class="hours">${icon('schedule', { size: 24 })}<span class="sr-only">Usually takes </span>${game.playtime} h</span>` : ''}
         </div>
-      </div>`;
-    const wish = spot.querySelector('#spot-wish');
-    let status = null;
-    onStatus(g.id, (s) => {
-      status = s;
-      wish.setAttribute('aria-pressed', String(s === 'wishlist'));
-      wish.querySelector('span:last-child').textContent = s === 'wishlist' ? 'On your wishlist' : 'Wishlist';
-    }, wish);
-    wish.addEventListener('click', () => changeStatus(g, status === 'wishlist' ? null : 'wishlist'));
-    box.querySelectorAll('.trend-row').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.i) === i)));
-  };
-  box.querySelector('.trend-list').addEventListener('click', (e) => {
-    const b = e.target.closest('.trend-row');
-    if (b) show(Number(b.dataset.i));
-  });
-  show(0);
+      </div>
+    </div>`;
+  if (second) {
+    const card = gameCard(second, { reviews });
+    card.classList.add('hero-next');
+    box.querySelector('.hero-in').append(card);
+  }
+  const button = box.querySelector('.btn');
+  button.addEventListener('click', () => changeStatus(game, act.next));
+  if (hadFocus) button.focus({ preventScroll: true });
 }
 
-// ---------- Boot ----------
-$('#shelf').innerHTML = skeletonCards(5);
-const libReady = Promise.all([library(), myReviews()]).then(async ([l, r]) => {
-  lib = l;
-  reviews = r;
-  // ponytail: one batch of up to 40 (the batch cap): 10 Playing, 10 Completed, 20 Wishlist.
-  const ids = [...idsOn('playing').slice(0, 10), ...idsOn('completed').slice(0, 10), ...idsOn('wishlist').slice(0, 20)];
-  try {
-    Object.values(await batch(ids)).forEach((g) => games.set(g.id, g));
-  } catch (err) {
-    batchError = err;
+// ---------- Your games ----------
+function renderGames() {
+  const grid = $('#games');
+  const tabs = $('#tabs');
+  const more = $('#show-all');
+  const hadFocus = grid.contains(document.activeElement);
+  if (!tab) tab = TABS.find((t) => on(t).length) || TABS[0];
+  tabs.hidden = !shelf.length;
+  tabs.innerHTML = html`${TABS.map((t) => html`<button type="button" role="tab" id="tab-${t}" data-tab="${t}" aria-controls="games" aria-selected="${t === tab}" tabindex="${t === tab ? 0 : -1}">
+    ${icon(STATUS[t].icon, { cls: STATUS[t].cls })}<span>${on(t).length}</span> ${STATUS[t].label}</button>`)}`;
+  grid.setAttribute('aria-labelledby', `tab-${tab}`);
+  loaded(grid);
+
+  const ids = on(tab);
+  const shown = all ? ids : ids.slice(0, FIRST);
+  more.hidden = shown.length === ids.length;
+  more.textContent = `Show all ${ids.length}`;
+  if (!shelf.length) grid.innerHTML = blanks(4);
+  else if (!ids.length) grid.innerHTML = html`<p class="note">Nothing here yet. <a class="ulink" href="/pages/discover.html">Find a game</a></p>`;
+  else if (!shown.some((id) => games.has(id))) {
+    more.hidden = true;
+    const note = retry(upstreamMessage());
+    note.querySelector('button').addEventListener('click', () => location.reload());
+    grid.replaceChildren(note);
+  } else {
+    // A game RAWG couldn't return still gets a tile, so your list is never short.
+    grid.replaceChildren(...shown.map((id) => gameCard(games.get(id) || { id, name: 'Details unavailable' }, { reviews })));
   }
-  renderStats();
-  renderTabs();
-  renderShelf();
-  return idsOn('wishlist').map((id) => games.get(id)).filter(Boolean);
+  if (hadFocus && !grid.contains(document.activeElement)) $(`#tab-${tab}`).focus({ preventScroll: true });
+}
+
+async function pick(next) {
+  tab = next;
+  all = false;
+  renderGames();
+  $(`#tab-${tab}`).focus({ preventScroll: true });
+}
+$('#tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) pick(b.dataset.tab); });
+$('#tabs').addEventListener('keydown', (e) => {
+  const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+  if (step) pick(TABS[(TABS.indexOf(tab) + step + TABS.length) % TABS.length]);
+});
+$('#show-all').addEventListener('click', async (e) => {
+  e.target.disabled = true;
+  await load(on(tab)).catch(() => {});
+  e.target.disabled = false;
+  all = true;
+  renderGames();
+  const next = $('#games').children[FIRST];
+  if (next) next.querySelector('a').focus({ preventScroll: true });
 });
 
-releaseSchedule($('#schedule'), { extra: libReady });
-loadTrending();
+document.addEventListener('library:change', ({ detail }) => {
+  if (detail.game && detail.game.name && !games.has(detail.gameId)) games.set(detail.gameId, detail.game);
+  shelf = shelf.filter((g) => g.id !== detail.gameId);
+  if (detail.status) shelf.unshift({ id: detail.gameId, status: detail.status });
+  renderHero();
+  renderGames();
+});
+
+// ---------- Friends ----------
+// The latest four things friends did, one per friend and game. The feed has a separate entry
+// for a score and for finishing the game, so the score wins.
+function latest(feed) {
+  const seen = new Map();
+  for (const e of feed) {
+    const key = `${e.userId}:${e.gameId}`;
+    if (!seen.has(key)) seen.set(key, { ...e });
+    else if (e.rating) seen.get(key).rating = e.rating;
+  }
+  return [...seen.values()].slice(0, 4);
+}
+function renderFriends(events) {
+  const box = $('#friends');
+  loaded(box);
+  if (!events) { box.innerHTML = html`<p class="note">Couldn’t load your friends right now.</p>`; return; }
+  const shown = events.filter((e) => games.has(e.gameId) || e.title);
+  if (!shown.length) {
+    box.innerHTML = blanks(4);
+    if (shelf.length) $('#friends-h').insertAdjacentHTML('afterend', String(html`<a class="btn btn-secondary btn-sm" href="/pages/social.html">Find friends</a>`));
+    return;
+  }
+  box.innerHTML = html`${shown.map((e) => {
+    const g = games.get(e.gameId) || { id: e.gameId, name: e.title };
+    const said = e.rating ? `${e.username} gave ${g.name} ${e.rating}` : e.kind === 'playing' ? `${e.username} is playing ${g.name}` : `${e.username} finished ${g.name}`;
+    return html`<article class="pic pic-friend">
+      <a class="pic-link" href="${gameHref(g.id)}" aria-label="${said}">${artOf(g, 640)}
+        <span class="on-pic by">${avatar(e.username, 46, '')}<span><span class="wide-only">${e.username}<br></span>${g.name}</span></span></a>
+      <span class="face-at" aria-hidden="true">${chipFace(e.kind === 'playing' ? 'playing' : 'completed', e.rating)}</span>
+    </article>`;
+  })}`;
+}
+
+// ---------- Out this week ----------
+const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short' });
+const FULL = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+async function loadWeek(wanted) {
+  const box = $('#week');
+  const today = new Date();
+  const days = weekOf(today);
+  const isWanted = (id) => shelf.some((g) => g.id === id && g.status === 'wishlist');
+  let out;
+  try {
+    const list = await rawg({ dates: `${isoDay(days[0])},${isoDay(days[6])}`, ordering: '-added', page_size: 40 });
+    out = perDay(days, [...await wanted, ...list.results], isWanted);
+  } catch (err) {
+    const note = retry(upstreamMessage(err));
+    note.querySelector('button').addEventListener('click', () => loadWeek(wanted));
+    loaded(box);
+    box.replaceChildren(note);
+    return;
+  }
+  loaded(box);
+  box.innerHTML = html`<ol class="week">${out.map(({ date, games: g }) => {
+    const now = isoDay(date) === isoDay(today);
+    return html`<li class="${g.length ? 'has' : ''} ${now ? 'is-today' : ''}">
+      <p class="d num"><span class="sr-only">${FULL.format(date)}${now ? ', today' : ''}</span><b aria-hidden="true">${DAY.format(date)}</b><span aria-hidden="true">${date.getDate()}</span></p>
+      ${g.length ? '' : html`<div class="none" role="img" aria-label="Nothing out"></div>`}</li>`;
+  })}</ol>`;
+  const items = [...box.querySelectorAll('li')];
+  out.forEach((d, i) => items[i].append(...d.games.map((g) => gameCard(g, { width: 420 }))));
+  // Where the week is wider than the screen, start at today.
+  const at = box.querySelector('.is-today');
+  box.scrollLeft = at.offsetLeft - items[0].offsetLeft;
+}
+
+// ---------- Start ----------
+$('#games').innerHTML = blanks(FIRST, 'pic');
+$('#friends').innerHTML = blanks(4, 'pic');
+const ready = (async () => {
+  const [lib, mine, feed] = await Promise.all([library(), myReviews(), api('/api/feed?limit=20').then(latest).catch(() => null)]);
+  shelf = [...lib].map(([id, status]) => ({ id, status }));
+  reviews = mine;
+  const wanted = on('wishlist').slice(0, 20);
+  // Only what the page shows first; "Show all" and the other lists' long tails load when asked for.
+  await load([...TABS.flatMap((t) => on(t).slice(0, all && t === tab ? undefined : FIRST)), ...wanted, ...(feed || []).map((e) => e.gameId)]).catch(() => {});
+  renderHero();
+  renderGames();
+  renderFriends(feed);
+  if (params().has('tab')) $('#games-h').scrollIntoView();
+  return wanted.map((id) => games.get(id)).filter(Boolean);
+})();
+ready.catch(() => {
+  // Our own server didn't answer: say so once, where your games would be.
+  $('#hero').hidden = true;
+  const note = retry('Couldn’t load your games.');
+  note.querySelector('button').addEventListener('click', () => location.reload());
+  loaded($('#games'));
+  $('#games').replaceChildren(note);
+  $('#friends').closest('section').hidden = true;
+});
+loadWeek(ready.catch(() => []));

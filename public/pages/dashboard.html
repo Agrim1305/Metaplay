@@ -11,36 +11,26 @@
   <script type="module" src="/js/home.js"></script>
 </head>
 <body data-page="home">
-  <main class="page">
-    <section class="sec" aria-labelledby="hello">
-      <h1 id="hello" class="page-title">Welcome back</h1>
-      <div class="stats" id="stats" aria-busy="true">
-        <div class="stat"><div class="sk" style="height:30px;width:48px"></div><div class="sk sk-line" style="margin-top:10px"></div></div>
-        <div class="stat"><div class="sk" style="height:30px;width:48px"></div><div class="sk sk-line" style="margin-top:10px"></div></div>
-        <div class="stat"><div class="sk" style="height:30px;width:48px"></div><div class="sk sk-line" style="margin-top:10px"></div></div>
-        <div class="stat"><div class="sk" style="height:30px;width:48px"></div><div class="sk sk-line" style="margin-top:10px"></div></div>
+  <main>
+    <section class="hero" id="hero" aria-label="Up next" aria-busy="true"></section>
+
+    <section class="band wrap" aria-labelledby="games-h">
+      <div class="band-head">
+        <h2 id="games-h">Your games</h2>
+        <div class="seg" id="tabs" role="tablist" aria-label="Your games" hidden></div>
       </div>
+      <div class="pics" id="games" role="tabpanel" aria-busy="true"></div>
+      <button type="button" class="btn btn-secondary btn-more" id="show-all" hidden>Show all</button>
     </section>
 
-    <section class="sec" aria-labelledby="lib-h">
-      <div class="lib-head">
-        <div class="lib-head-l">
-          <h2 id="lib-h">Your library</h2>
-          <div class="tabs rail" role="tablist" aria-label="Shelves" id="shelf-tabs"></div>
-        </div>
-        <a id="view-all" href="/pages/discover.html?scope=playing">View all</a>
-      </div>
-      <div class="grid-cards" id="shelf" role="tabpanel" aria-labelledby="lib-h" aria-busy="true"></div>
+    <section class="band wrap" aria-labelledby="friends-h">
+      <div class="band-head"><h2 id="friends-h">Friends</h2></div>
+      <div class="pics" id="friends" aria-busy="true"></div>
     </section>
 
-    <section class="sched" id="schedule" aria-labelledby="cal-h"></section>
-
-    <section class="sec" aria-labelledby="trend-h">
-      <div class="sec-head">
-        <h2 id="trend-h">Trending this week</h2>
-        <a href="/pages/discover.html?scope=trending">Browse all</a>
-      </div>
-      <div class="trend" id="trend" aria-busy="true"></div>
+    <section class="band wrap" aria-labelledby="week-h">
+      <div class="band-head"><h2 id="week-h">Out this week</h2></div>
+      <div class="scr" id="week" tabindex="0" role="region" aria-labelledby="week-h" aria-busy="true"></div>
     </section>
   </main>
 </body>
