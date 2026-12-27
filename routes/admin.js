@@ -2,6 +2,7 @@ const express = require('express');
 const pool = require('../db');
 const router = express.Router();
 const { ensureAuth, ensureAdmin } = require('../utils/auth');
+const { logError } = require('../utils/log-error');
 
 // All /admin routes require authentication + admin role
 router.use(ensureAuth, ensureAdmin);
@@ -20,6 +21,7 @@ router.get('/users', async (req, res) => {
     );
     return res.json(rows);
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Could not fetch users.' });
   }
 });
@@ -37,6 +39,7 @@ router.delete('/users/:id', async (req, res) => {
     }
     return res.json({ success: true });
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Could not delete user.' });
   }
 });
@@ -91,6 +94,7 @@ router.put('/users/:id', async (req, res) => {
     }
     return res.json({ success: true });
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Could not update user.' });
   }
 });

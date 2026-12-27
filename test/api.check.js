@@ -233,6 +233,80 @@ test('rawg: the cache keeps 300 entries and drops the oldest', () => withRawg(as
   assert.strictEqual(mock.calls.length, 302, 'the oldest was dropped');
 }));
 
+// ---------- Error logging ----------
+const TABLES = ['MPUser', 'Friends', 'FriendRequests', 'MPGroup', 'Group_Membership', 'Games', 'Game_Profile',
+  'Game_Reviews', 'User_Game'];
+const review = { gameId: 1, rating: 5 };
+// Every route that answers 500 from a catch block, except /rawg/games/batch,
+// whose catch nothing can reach: [method, route pattern, body, real path].
+const FAILING = [
+  ['POST', '/signup/', { username: 'x', email: 'x@example.test', password: 'x' }],
+  ['POST', '/auth/', { username: 'x', password: 'x' }],
+  ['PUT', '/profile/', { username: 'x' }],
+  ['GET', '/admin/users'],
+  ['PUT', '/admin/users/:id', { bio: 'x' }],
+  ['DELETE', '/admin/users/:id'],
+  ['GET', '/user-games/'],
+  ['POST', '/user-games/', { gameId: 1, status: 'played' }],
+  ['DELETE', '/user-games/:gameId'],
+  ['GET', '/game-profile/:gameId'],
+  ['POST', '/game-profile/', { gameId: 1 }],
+  ['DELETE', '/game-profile/:gameId'],
+  ['GET', '/game-reviews/:gameId'],
+  ['POST', '/game-reviews/:gameId', review],
+  ['GET', '/user-review/'],
+  ['GET', '/user-review/:gameId'],
+  ['POST', '/user-review/', review],
+  ['PUT', '/user-review/:gameId', review],
+  ['DELETE', '/user-review/:gameId'],
+  ['GET', '/api/games/:id/friends'],
+  ['GET', '/api/me/stats'],
+  ['GET', '/api/feed'],
+  ['GET', '/api/users/search', undefined, '/api/users/search?q=private'],
+  ['GET', '/api/friends/requests'],
+  ['GET', '/api/friends/requests/sent'],
+  ['POST', '/api/friends/request', { receiverId: 999 }],
+  ['POST', '/api/friends/request/:requestId', { action: 'accept' }],
+  ['GET', '/api/friends'],
+  ['DELETE', '/api/friends/:friendId'],
+  ['GET', '/api/groups/search', undefined, '/api/groups/search?q=private'],
+  ['GET', '/api/groups'],
+  ['POST', '/api/groups', { name: 'private' }],
+  ['POST', '/api/groups/:groupId/join'],
+  ['DELETE', '/api/groups/:groupId/leave']
+];
+const errorLines = (server) => server.output.split('\n').filter((l) => l.startsWith('[error] '));
+
+test('error log: every 500 logs its method, route pattern and reason', () => withServer({}, async (server) => {
+  const admin = await signedIn(server, { admin: true });
+  await admin.get('/get-user'); // caches the user in the session
+  for (const t of TABLES) await db.query(`ALTER TABLE ${t} RENAME TO ${t}_away`);
+  try {
+    for (const [method, route, body, path = route.replace(/:\w+/g, '1')] of FAILING) {
+      assert.strictEqual((await admin.request(method, path, body)).status, 500, `${method} ${path}`);
+    }
+  } finally {
+    for (const t of TABLES) await db.query(`ALTER TABLE ${t}_away RENAME TO ${t}`);
+  }
+  await waitForOutput(server, /^\[error\] DELETE \/api\/groups\/:groupId\/leave /m);
+  // 42P01: undefined_table
+  assert.deepStrictEqual(
+    errorLines(server).map((l) => l.replace(/ relation "\w+" does not exist$/, '')),
+    FAILING.map(([method, route]) => `[error] ${method} ${route} 42P01`)
+  );
+}));
+
+test('error log: a value the database rejected is not logged', () => withServer({}, async (server) => {
+  const user = await signedIn(server);
+  const value = 'someone@example.test" and\nmore';
+  const res = await user.post('/user-review', { ...review, gameName: 'x', releaseDate: value });
+  assert.strictEqual(res.status, 500);
+  await waitForOutput(server, /^\[error\] POST \/user-review\/ 22007 .+$/m);
+  assert.deepStrictEqual(errorLines(server),
+    ['[error] POST /user-review/ 22007 invalid input syntax for type date: [value]']);
+  assert.ok(!server.output.includes('someone@'));
+}));
+
 (async () => {
   const env = await createTestDb();
   db = new PgClient({

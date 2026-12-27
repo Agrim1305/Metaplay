@@ -3,6 +3,7 @@
 const express = require("express");
 const router = express.Router();
 const { ensureAuth } = require("../utils/auth");
+const { logError } = require("../utils/log-error");
 
 // Get API key from environment. RAWG_BASE_URL points the proxy at a local
 // RAWG mock for load tests (scripts/scale/rawg-mock.js); unset in production.
@@ -216,6 +217,7 @@ router.post("/games/batch", async (req, res) => {
     if (refused) return res.status(502).json({ error: "RAWG fetch failed", status: 502 });
     return res.json(results);
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: "Internal server error" });
   }
 });

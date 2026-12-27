@@ -2,6 +2,7 @@
 const express = require('express');
 const pool = require('../db');
 const { getLoggedInUserId, ensureAuth } = require('../utils/auth');
+const { logError } = require('../utils/log-error');
 const router = express.Router();
 
 router.use(ensureAuth);
@@ -27,6 +28,7 @@ router.get('/', async (req, res) => {
     const { rows } = await pool.query(sql, [userId]);
     return res.json(rows);
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to fetch user reviews' });
   }
 });
@@ -45,6 +47,7 @@ router.get('/:gameId', async (req, res) => {
     if (rows.length === 0) return res.status(404).json({ error: 'Review not found' });
     return res.json(rows[0]);
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to fetch review' });
   }
 });
@@ -88,6 +91,7 @@ router.post('/', async (req, res) => {
     );
     return res.status(201).json({ message: 'Review saved.' });
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to save review' });
   }
 });
@@ -111,6 +115,7 @@ router.put('/:gameId', async (req, res) => {
     if (result.rowCount === 0) return res.status(404).json({ error: 'Review not found' });
     return res.json({ message: 'Review updated.' });
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to update review' });
   }
 });
@@ -129,6 +134,7 @@ router.delete('/:gameId', async (req, res) => {
     if (result.rowCount === 0) return res.status(404).json({ error: 'Review not found' });
     return res.json({ message: 'Review deleted.' });
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to delete review' });
   }
 });

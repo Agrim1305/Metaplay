@@ -4,6 +4,7 @@ const express = require('express');
 const { body, validationResult } = require('express-validator');
 const pool = require('../db');
 const { isLoggedIn, isAdmin } = require('../utils/auth');
+const { logError } = require('../utils/log-error');
 
 const router = express.Router();
 
@@ -34,6 +35,7 @@ router.get('/:gameId', async (req, res) => {
 
     return res.json(rows[0]);
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to fetch game profile.' });
   }
 });
@@ -95,6 +97,7 @@ router.post(
 
       return res.json({ message: 'Game profile saved successfully.' });
     } catch (err) {
+      logError(req, err);
       return res.status(500).json({ error: 'Failed to save game profile.' });
     }
   }
@@ -126,6 +129,7 @@ router.delete('/:gameId', async (req, res) => {
 
     return res.json({ message: 'Game profile deleted successfully.' });
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to delete game profile.' });
   }
 });

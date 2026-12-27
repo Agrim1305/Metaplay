@@ -3,6 +3,7 @@
 const express = require('express');
 const bcrypt = require('bcrypt');
 const pool = require('../db');
+const { logError } = require('../utils/log-error');
 
 const router = express.Router();
 
@@ -67,6 +68,7 @@ router.post('/', async (req, res) => {
     if (err.code === '23505') {
       return res.status(409).json({ error: 'Username or email already exists.' });
     }
+    logError(req, err);
     return res.status(500).json({ error: 'Internal server error.' });
   }
 });

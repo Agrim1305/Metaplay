@@ -4,6 +4,7 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../db');
 const { ensureAuth, getLoggedInUserId } = require('../utils/auth');
+const { logError } = require('../utils/log-error');
 
 // Apply ensureAuth to all /social routes
 router.use(ensureAuth);
@@ -38,6 +39,7 @@ router.get('/games/:id/friends', async (req, res) => {
     );
     return res.json(rows);
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to fetch friends for this game' });
   }
 });
@@ -77,6 +79,7 @@ router.get('/me/stats', async (req, res) => {
       ownsGroup: c.owns_group
     });
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to load stats' });
   }
 });
@@ -108,6 +111,7 @@ router.get('/feed', async (req, res) => {
     );
     return res.json(rows);
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to load activity' });
   }
 });
@@ -152,6 +156,7 @@ router.get('/users/search', async (req, res) => {
     );
     return res.json(users);
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to search users' });
   }
 });
@@ -176,6 +181,7 @@ router.get('/friends/requests', async (req, res) => {
     );
     return res.json(requests);
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to fetch friend requests' });
   }
 });
@@ -194,6 +200,7 @@ router.get('/friends/requests/sent', async (req, res) => {
     );
     return res.json(requests);
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to fetch sent friend requests' });
   }
 });
@@ -239,6 +246,7 @@ router.post('/friends/request', async (req, res) => {
 
     return res.status(201).json({ message: 'Friend request sent' });
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to send friend request' });
   }
 });
@@ -303,6 +311,7 @@ router.post('/friends/request/:requestId', async (req, res) => {
       return res.json({ message: 'Friend request rejected' });
     }
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to handle friend request' });
   }
 });
@@ -337,6 +346,7 @@ router.get('/friends', async (req, res) => {
     );
     return res.json(friends);
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to fetch friends' });
   }
 });
@@ -359,6 +369,7 @@ router.delete('/friends/:friendId', async (req, res) => {
     );
     return res.json({ message: 'Friend removed' });
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to remove friend' });
   }
 });
@@ -401,6 +412,7 @@ router.get('/groups/search', async (req, res) => {
     }));
     return res.json(mappedGroups);
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to search groups' });
   }
 });
@@ -439,6 +451,7 @@ router.get('/groups', async (req, res) => {
     }));
     return res.json(mappedGroups);
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to fetch user groups' });
   }
 });
@@ -493,6 +506,7 @@ router.post('/groups', async (req, res) => {
       client.release();
     }
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to create group' });
   }
 });
@@ -532,6 +546,7 @@ router.post('/groups/:groupId/join', async (req, res) => {
 
     return res.status(201).json({ message: 'Joined group' });
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to join group' });
   }
 });
@@ -569,6 +584,7 @@ router.delete('/groups/:groupId/leave', async (req, res) => {
 
     return res.json({ message: 'Left group' });
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to leave group' });
   }
 });
