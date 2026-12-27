@@ -1,6 +1,6 @@
 // Cover art helpers. Every cover sits on a deterministic gradient, so a null
 // background_image (or an image that fails to load) still shows a coloured tile.
-import { html } from './dom.js';
+import { html, icon } from './dom.js';
 
 const GRADIENTS = [
   'linear-gradient(160deg,#1C2630,#3E5568)', 'linear-gradient(160deg,#2A211C,#5E4636)',
@@ -28,3 +28,15 @@ export const coverImg = (url, w = 640, eager = false) => (url
   : '');
 
 export const covStyle = (id) => `background-image:${artFor(id)}`;
+
+// The picture for a game: its art over a flat dark tile with the genre's icon, so a game
+// with no art (or an image that fails) shows the icon.
+const GENRE_ICON = {
+  'role-playing-games-rpg': 'rpg', 'massively-multiplayer': 'rpg', action: 'action', fighting: 'action', arcade: 'action', adventure: 'adventure',
+  strategy: 'strategy', board: 'strategy', card: 'strategy', shooter: 'shooter', puzzle: 'puzzle', educational: 'puzzle',
+  racing: 'racing', platformer: 'platformer', simulation: 'simulation', family: 'simulation', sports: 'sports',
+};
+export function artOf(game, w = 640, eager = false) {
+  const known = (game.genres || []).map((g) => GENRE_ICON[g.slug]).find(Boolean);
+  return html`<span class="no-art" aria-hidden="true">${icon(known || 'gamepad', { size: 44 })}</span>${coverImg(game.background_image, w, eager)}`;
+}

@@ -41,12 +41,20 @@ export const myReviews = () => (reviewsPromise ||= api('/user-review')
   .then((rows) => new Map(rows.map((r) => [r.gameId, r])))
   .catch(() => new Map()));
 
-// RAWG details for many games in one request. Returns { [id]: game }, missing ids dropped.
-// ponytail: capped at 40 ids per call so the server's parallel RAWG fan-out stays polite.
+// RAWG details for many games. Returns { [id]: game }, missing ids dropped. The server takes
+// 40 ids per call, so longer lists go in groups of 40, one after the other. A later group that
+// fails doesn't throw away the games already loaded; it throws only when nothing loaded.
 export async function batch(ids) {
-  const unique = [...new Set(ids)].slice(0, 40);
-  if (!unique.length) return {};
-  const data = await api('/rawg/games/batch', { method: 'POST', body: { ids: unique } });
+  const unique = [...new Set(ids)];
+  const data = {};
+  for (let i = 0; i < unique.length; i += 40) {
+    try {
+      Object.assign(data, await api('/rawg/games/batch', { method: 'POST', body: { ids: unique.slice(i, i + 40) } }));
+    } catch (err) {
+      if (!Object.keys(data).length) throw err;
+      break;
+    }
+  }
   for (const k of Object.keys(data)) if (!data[k] || !data[k].id) delete data[k];
   return data;
 }
@@ -60,6 +68,7 @@ export const isoDay = (d) => {
 };
 export const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 
+export const gameHref = (id) => `/pages/game.html?id=${id}`;
 export const genreOf = (g) => (g.genres && g.genres[0] ? g.genres[0].name : '');
 export const yearOf = (g) => (g.released ? g.released.slice(0, 4) : '');
 export const platformsOf = (g, max = 4) => (g.parent_platforms || g.platforms || [])

@@ -165,6 +165,97 @@ button.chip:hover { background: var(--track); }
 .foot span { margin-right: auto; }
 @media (max-width: 700px) { .foot { margin-top: 64px; } }
 
+/* ---------- Diagrams ---------- */
+.wide-only { display: revert; }
+.phone-only { display: none; }
+.no-art { position: absolute; inset: 0; display: grid; place-items: center; color: var(--edge-field); }
+
+/* A name on a picture carries its own fade, so the fade is as tall as the name and every
+   line stays readable on white or busy art. */
+.on-pic {
+  position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; padding: 56px 16px 12px;
+  background: linear-gradient(to top, rgba(11, 11, 15, 0.94), rgba(11, 11, 15, 0.8) calc(100% - 56px), rgba(11, 11, 15, 0.45) calc(100% - 28px), transparent);
+}
+
+/* Ring */
+.ring { display: inline-flex; flex-direction: column; align-items: center; gap: 8px; flex: none; font-size: 16px; font-weight: 550; }
+.ring svg { width: 100%; display: block; }
+
+/* Score line */
+.score-line { container-type: inline-size; }
+.sl-row { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; }
+.sl-row .p { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; min-height: 62px; padding-bottom: 10px; font-size: 16px; font-weight: 600; line-height: 1.2; }
+.sl-row .who { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-row .c { height: 58px; border-radius: 9px; display: grid; place-items: center; font-size: 30px; line-height: 1; background: var(--raised); color: var(--ink); }
+.sl-row .c.on { background: var(--fill); color: var(--bg); }
+.sl-cells { position: relative; border-radius: 9px; }
+.sl-cells:has(:focus-visible) { outline: 3px solid var(--coral); outline-offset: 3px; }
+/* The thumb is as wide as a cell, so a press anywhere on a number gives that number. */
+.sl-cells input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; appearance: none; -webkit-appearance: none; }
+.sl-cells input::-webkit-slider-thumb { -webkit-appearance: none; width: 10cqw; height: 58px; }
+.sl-cells input::-moz-range-thumb { width: 10cqw; height: 58px; border: 0; }
+
+/* Biggest games */
+.tree { position: relative; border-radius: 18px; overflow: hidden; }
+.tree li { position: absolute; container-type: size; }
+.tree a { position: absolute; inset: 0; overflow: hidden; border: 3px solid var(--bg); border-radius: var(--r-pic); background: var(--field); text-decoration: none; }
+.tree img { position: relative; width: 100%; height: 100%; object-fit: cover; }
+.tree b { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; padding: 40px 12px 9px; font-size: 18px; line-height: 1.15; font-weight: 650; overflow-wrap: anywhere; background: linear-gradient(to top, rgba(11, 11, 15, 0.94), rgba(11, 11, 15, 0.78) calc(100% - 40px), transparent); }
+.tree i { position: absolute; z-index: 1; right: 8px; top: 8px; padding: 5px 8px; border-radius: 8px; background: rgba(11, 11, 15, 0.92); font-style: normal; font-size: 24px; line-height: 1; }
+/* Too small for its name: hidden from sight, still read out. */
+@container (max-width: 100px) or (max-height: 96px) { .tree b { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); } }
+@container (max-width: 64px) { .tree i { font-size: 18px; right: 4px; top: 4px; padding: 4px 5px; } }
+
+/* How you score */
+.stk { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 10px; align-items: end; }
+.stk .col { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; }
+.stk-pic { position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 10px; background: var(--field); }
+.stk-pic img { position: relative; width: 100%; height: 100%; object-fit: cover; }
+.stk-pic b { position: absolute; left: 0; right: 0; bottom: 0; padding: 28px 8px 6px; font-size: 16px; line-height: 1.05; font-weight: 650; overflow: hidden; overflow-wrap: anywhere; background: linear-gradient(to top, rgba(11, 11, 15, 0.94), rgba(11, 11, 15, 0.78) calc(100% - 28px), transparent); }
+.stk-more { text-align: center; font-weight: 600; }
+.stk .n { height: 46px; border-radius: 9px; display: grid; place-items: center; font-size: 28px; line-height: 1; background: var(--raised); color: var(--ink-2); }
+
+/* Two lines at most on a small picture. The fade is the padding, so it is not clipped. */
+.stk-pic b span, .mx thead b span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Who liked what */
+.scr { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+.mx { width: calc(100% + 20px); min-width: 960px; table-layout: fixed; border-collapse: separate; border-spacing: 10px; margin: -10px; }
+.mx td, .mx th { padding: 0; text-align: left; }
+.mx tr > :first-child { width: 150px; position: sticky; left: 0; z-index: 2; background: var(--bg); }
+.mx thead a { position: relative; display: block; aspect-ratio: 1; overflow: hidden; border-radius: var(--r-pic); background: var(--field); }
+.mx thead img { position: relative; width: 100%; height: 100%; object-fit: cover; }
+.mx thead b { position: absolute; left: 0; right: 0; bottom: 0; padding: 36px 10px 8px; font-size: 16px; line-height: 1.05; font-weight: 650; overflow-wrap: anywhere; background: linear-gradient(to top, rgba(11, 11, 15, 0.94), rgba(11, 11, 15, 0.78) calc(100% - 36px), transparent); }
+.mx .who { display: flex; align-items: center; gap: 12px; font-weight: 650; }
+.mx .who > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mx .cell { height: 76px; border-radius: var(--r-control); display: grid; place-items: center; font-size: 38px; line-height: 1; background: var(--panel); color: var(--bg); }
+
+/* How long is it */
+.bars { display: grid; gap: 14px; }
+.bars li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 14px; align-items: center; }
+.bars-pic { position: relative; height: 52px; border-radius: 9px; overflow: hidden; background: var(--field); }
+.bars-pic img { position: relative; width: 100%; height: 100%; object-fit: cover; }
+.bars-pic .ic { width: 26px !important; height: 26px !important; }
+.bars-row { display: flex; align-items: center; gap: 12px; }
+.bar { height: 34px; border-radius: 8px; background: #3A3E4A; }
+.bar.me { background: var(--coral); }
+.bars .num { font-size: 28px; line-height: 1; }
+
+@media (max-width: 700px) {
+  .wide-only { display: none; }
+  .phone-only { display: revert; }
+  .sl-row { gap: 3px; }
+  .sl-row .c { height: 48px; font-size: 24px; }
+  .sl-row .p { min-height: 44px; gap: 4px; }
+  .sl-row .p .av { width: 32px; height: 32px; }
+  .sl-row .who { display: none; }
+  .tree b { font-size: 16px; padding-left: 8px; padding-right: 8px; padding-bottom: 6px; }
+  .stk { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .stk:not(.stk-all) .no { display: none; }
+  .stk-pic b { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .stk-pic { aspect-ratio: 1; }
+}
+
 /* ---------- Motion: a picture zooms on hover, a score fills when you set it. Nothing else. ---------- */
 
 /* ================================================================

@@ -1,10 +1,10 @@
 // Game tile: 16:10 cover, Metacritic badge, quick actions on hover/focus, title, one meta line.
-import { STATUS, genreOf, yearOf } from './api.js';
+import { STATUS, gameHref, genreOf, yearOf } from './api.js';
 import { html, el, icon } from './dom.js';
 import { coverImg, covStyle } from './art.js';
 import { changeStatus, onStatus } from './statusControl.js';
 
-export const gameHref = (id) => `/pages/game.html?id=${id}`;
+export { gameHref };
 
 export const metaBadge = (m) => (m
   ? html`<span class="meta-badge ${m >= 90 ? 'hi' : m >= 75 ? 'mid' : ''}" title="Metacritic ${m}"><span class="sr-only">Metacritic </span>${m}</span>`
