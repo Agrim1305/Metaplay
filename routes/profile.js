@@ -4,6 +4,7 @@ const express = require('express');
 const bcrypt = require('bcrypt');
 const pool = require('../db');
 const { ensureAuth, getLoggedInUserId } = require('../utils/auth');
+const { logError } = require('../utils/log-error');
 
 const router = express.Router();
 
@@ -94,6 +95,7 @@ router.put('/', async (req, res) => {
 
     return res.json({ message: 'Profile updated successfully.' });
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Update failed.' });
   }
 });

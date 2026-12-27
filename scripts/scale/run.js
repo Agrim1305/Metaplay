@@ -222,7 +222,7 @@ async function step(rate) {
       .map((l) => { const [calls, ms, query] = l.split('\t'); return { calls: Number(calls), total_exec_ms: Number(ms), query }; })
     : undefined;
   // Section 17: connections open to Postgres just after the step (the pool
-  // keeps idle ones for 30 s), not counting this query's own.
+  // keeps idle ones for 240 s, 30 s before section 21), not counting this query's own.
   const pgConnections = Number(psql("SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend' AND pid <> pg_backend_pid()").trim());
   const wallS = Math.round((ended - started) / 1000);
   // A step lasts warm-up + duration + a few seconds of start-up and drain.

@@ -30,9 +30,23 @@ const pool = new Pool({
   // PG_POOL_MAX (default 10): connections per instance. Every instance's pool
   // counts against the database's connection limit (docs/scale/README.md).
   max: pgPoolMax,
-  idleTimeoutMillis: 30000,
+  // A new connection to production costs about 680 ms, a query on an open one
+  // about 95 ms, so keep idle ones for 4 minutes: under the 5 minutes after
+  // which Neon suspends (docs/scale/decisions-log.md, section 21).
+  idleTimeoutMillis: 240000,
   connectionTimeoutMillis: 10000
 });
+
+// A connection that drops (a database restart, for example) is an 'error'
+// event, which ends the process if nobody listens. The pool only listens
+// while a client is idle, so every client gets its own listener here, which
+// also covers one checked out for a transaction (routes/social.js).
+pool.on('connect', (client) => {
+  client.on('error', (err) => console.error('[db] connection error:', err.code || err.message));
+});
+// The pool repeats an idle client's error, already logged above; without a
+// listener that would end the process too.
+pool.on('error', () => {});
 
 // Startup check. bin/www starts listening only once this resolves, so an
 // instance that can't reach the database never accepts a connection; on

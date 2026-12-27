@@ -4,6 +4,7 @@ const express = require('express');
 const { body, validationResult, query } = require('express-validator');
 const pool = require('../db');
 const { ensureAuth, getLoggedInUserId } = require('../utils/auth');
+const { logError } = require('../utils/log-error');
 
 const router = express.Router();
 
@@ -70,6 +71,7 @@ router.post(
 
       return res.status(200).json({ message: 'User_Game saved' });
     } catch (err) {
+      logError(req, err);
       return res.status(500).json({ error: 'Internal server error' });
     }
   }
@@ -130,6 +132,7 @@ router.get(
       const { rows } = await pool.query(sql, params);
       return res.status(200).json(rows);
     } catch (err) {
+      logError(req, err);
       return res.status(500).json({ error: 'Internal server error' });
     }
   }
@@ -156,6 +159,7 @@ router.delete('/:gameId', async (req, res) => {
     await pool.query(sql, [userId, gameId]);
     return res.status(200).json({ message: 'User_Game deleted' });
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Internal server error' });
   }
 });

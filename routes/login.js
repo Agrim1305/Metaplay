@@ -4,6 +4,7 @@ const express = require('express');
 const bcrypt = require('bcrypt');
 const router = express.Router();
 const pool = require('../db');
+const { logError } = require('../utils/log-error');
 
 // Handle user login
 router.post('/', async (req, res) => {
@@ -66,6 +67,7 @@ router.post('/', async (req, res) => {
       });
     });
   } catch (err) {
+    logError(req, err);
     return res
       .status(500)
       .json({ error: 'Internal server error.' });

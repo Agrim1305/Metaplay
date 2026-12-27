@@ -2,6 +2,7 @@
 const config = require('./config');
 require('./auth');
 
+require('./utils/async-errors'); // before express is used
 const express = require('express');
 const path = require('path');
 const logger = require('morgan');
@@ -38,7 +39,11 @@ console.log(`[app] trust proxy hops: ${config.trustProxyHops}`);
 // month and a 5-minute DB ping would keep it awake and exhaust them.
 app.get('/livez', (req, res) => {
   res.set('Cache-Control', 'no-store');
-  res.status(200).json({ status: 'ok', uptime_s: Math.round(process.uptime()) });
+  res.status(200).json({
+    status: 'ok',
+    uptime_s: Math.round(process.uptime()),
+    commit: process.env.RENDER_GIT_COMMIT || null // set by Render on every deploy
+  });
 });
 
 // Readiness: runs a real query so a dead database shows as down, and caps
@@ -71,13 +76,16 @@ app.get('/healthz', async (req, res) => {
   }
 });
 
-// Request log. DELETE /auth/passkey/:id carries a raw credential ID, a stable
-// per-user identifier, so every path under /auth/passkey/ except the
+// The path as every log line shows it: without the query string, which can
+// carry a search term or the one-time code on /auth/google/callback, and
+// without passkey credential IDs. DELETE /auth/passkey/:id carries a raw one, a
+// stable per-user identifier, so every path under /auth/passkey/ except the
 // register/ and login/ routes is logged as /auth/passkey/[redacted] (any case,
 // trailing slash or not, as Express routes them). Redefining morgan's own :url
-// token, not adding one to a single format, keeps it out of any format.
-logger.token('url', (req) => (req.originalUrl || req.url)
-  .replace(/^(\/auth\/passkey\/)(?!(?:register|login)\/)[^?]+/i, '$1[redacted]'));
+// token, not adding one to a single format, keeps both out of any format.
+const loggedPath = (req) => (req.originalUrl || req.url).split('?')[0]
+  .replace(/^(\/auth\/passkey\/)(?!(?:register|login)\/).+/i, '$1[redacted]');
+logger.token('url', loggedPath);
 // LOG_FINISH_TIME=on (off by default) adds the time to the response's last
 // byte. :response-time stops at the headers, and express-session saves a new
 // or changed session after them (for passkey verify, one more database round
@@ -124,6 +132,16 @@ if (config.admissionMaxInflight > 0) {
 }
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
+// A body the parsers refuse (broken, too large, unknown encoding) is the
+// client's mistake: answer with the parser's own 4xx. Registered right here so
+// that only errors from before the routes arrive. Nothing is logged but the
+// request line, because the parser's message quotes the body.
+app.use((err, req, res, next) => {
+  if (!(err.status >= 400 && err.status < 500)) return next(err);
+  return res.status(err.status).json({
+    error: err.status === 413 ? 'Request body is too large.' : 'Request body could not be read.'
+  });
+});
 
 // ROUTE-GUARD HELPERS
 const showAuthRequired = (res) => res.redirect('/pages/auth_required.html');
@@ -417,7 +435,7 @@ if (require('./utils/redis').client) {
   const redisDown = (e) => !!e && (DOWN.some((C) => e instanceof C) || redisDown(e.cause));
   app.use((err, req, res, next) => {
     if (res.headersSent || !redisDown(err)) return next(err);
-    console.error(`[redis] unavailable (${err.constructor.name}): ${req.method} ${req.originalUrl} answered 503`);
+    console.error(`[redis] unavailable (${err.constructor.name}): ${req.method} ${loggedPath(req)} answered 503`);
     res.set('Retry-After', '5');
     return res.status(503).json({ error: 'Sign-in is unavailable. Try again shortly.' });
   });

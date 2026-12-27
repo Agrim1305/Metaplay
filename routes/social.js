@@ -4,9 +4,32 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../db');
 const { ensureAuth, getLoggedInUserId } = require('../utils/auth');
+const { logError } = require('../utils/log-error');
 
 // Apply ensureAuth to all /social routes
 router.use(ensureAuth);
+
+// LIKE pattern for "contains this text": %, _ and \ match only themselves.
+const containing = (text) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
+
+// Runs work(client) in a transaction and returns its result. When something
+// fails, the caller gets that error, not one from ROLLBACK; if ROLLBACK fails
+// too, the connection is broken and is closed instead of going back to the pool.
+async function inTransaction(work) {
+  const client = await pool.connect();
+  let broken;
+  try {
+    await client.query('BEGIN');
+    const result = await work(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK').catch((rollbackErr) => { broken = rollbackErr; });
+    throw err;
+  } finally {
+    client.release(broken);
+  }
+}
 
 // Friend ids for a user, as a CTE body. Friends rows can point either way.
 const FRIEND_IDS = `
@@ -35,6 +58,7 @@ router.get('/games/:id/friends', async (req, res) => {
     );
     return res.json(rows);
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to fetch friends for this game' });
   }
 });
@@ -74,6 +98,7 @@ router.get('/me/stats', async (req, res) => {
       ownsGroup: c.owns_group
     });
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to load stats' });
   }
 });
@@ -105,6 +130,7 @@ router.get('/feed', async (req, res) => {
     );
     return res.json(rows);
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to load activity' });
   }
 });
@@ -134,18 +160,22 @@ router.get('/users/search', async (req, res) => {
   if (!searchTerm) {
     return res.status(400).json({ error: 'Search term is required' });
   }
+  if (typeof searchTerm !== 'string') {
+    return res.status(400).json({ error: 'Search term must be a string' });
+  }
 
   try {
     const { rows: users } = await pool.query(
       `SELECT User_ID AS "User_ID", Username AS "Username",
-              Email AS "Email", Bio AS "Bio"
+              Bio AS "Bio"
        FROM MPUser
-       WHERE Username ILIKE $1 OR Email ILIKE $2
+       WHERE Username ILIKE $1
        LIMIT 10`,
-      [`%${searchTerm}%`, `%${searchTerm}%`]
+      [containing(searchTerm)]
     );
     return res.json(users);
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to search users' });
   }
 });
@@ -161,7 +191,7 @@ router.get('/friends/requests', async (req, res) => {
     const { rows: requests } = await pool.query(
       `SELECT fr.Request_ID AS "Request_ID", fr.Sender_ID AS "Sender_ID",
               fr.Status AS "Status", fr.Timestamp AS "Timestamp",
-              u.Username AS "Username", u.Email AS "Email", u.Bio AS "Bio"
+              u.Username AS "Username", u.Bio AS "Bio"
        FROM FriendRequests fr
        JOIN MPUser u ON fr.Sender_ID = u.User_ID
        WHERE fr.Receiver_ID = $1 AND fr.Status = 'pending'
@@ -170,6 +200,7 @@ router.get('/friends/requests', async (req, res) => {
     );
     return res.json(requests);
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to fetch friend requests' });
   }
 });
@@ -188,6 +219,7 @@ router.get('/friends/requests/sent', async (req, res) => {
     );
     return res.json(requests);
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to fetch sent friend requests' });
   }
 });
@@ -233,6 +265,7 @@ router.post('/friends/request', async (req, res) => {
 
     return res.status(201).json({ message: 'Friend request sent' });
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to send friend request' });
   }
 });
@@ -266,11 +299,7 @@ router.post('/friends/request/:requestId', async (req, res) => {
     const request = requests[0];
 
     if (action === 'accept') {
-      // Postgres transaction: use pool.connect() + BEGIN/COMMIT/ROLLBACK
-      const client = await pool.connect();
-      try {
-        await client.query('BEGIN');
-
+      await inTransaction(async (client) => {
         await client.query(
           'UPDATE FriendRequests SET Status = $1 WHERE Request_ID = $2',
           ['accepted', requestId]
@@ -280,15 +309,8 @@ router.post('/friends/request/:requestId', async (req, res) => {
           'INSERT INTO Friends (User_ID_1, User_ID_2) VALUES ($1, $2)',
           [request.Sender_ID, request.Receiver_ID]
         );
-
-        await client.query('COMMIT');
-        return res.json({ message: 'Friend request accepted' });
-      } catch (err) {
-        await client.query('ROLLBACK');
-        throw err;
-      } finally {
-        client.release();
-      }
+      });
+      return res.json({ message: 'Friend request accepted' });
     } else {
       await pool.query(
         'UPDATE FriendRequests SET Status = $1 WHERE Request_ID = $2',
@@ -297,6 +319,7 @@ router.post('/friends/request/:requestId', async (req, res) => {
       return res.json({ message: 'Friend request rejected' });
     }
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to handle friend request' });
   }
 });
@@ -311,7 +334,7 @@ router.get('/friends', async (req, res) => {
   try {
     const { rows: friends } = await pool.query(
       `SELECT u.User_ID AS "User_ID", u.Username AS "Username",
-              u.Email AS "Email", u.Bio AS "Bio",
+              u.Bio AS "Bio",
               f.Timestamp_When_Friended AS "Timestamp_When_Friended",
               np.Game_ID AS "nowPlayingId", npg.Title AS "nowPlayingTitle"
        FROM Friends f
@@ -331,6 +354,7 @@ router.get('/friends', async (req, res) => {
     );
     return res.json(friends);
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to fetch friends' });
   }
 });
@@ -353,6 +377,7 @@ router.delete('/friends/:friendId', async (req, res) => {
     );
     return res.json({ message: 'Friend removed' });
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to remove friend' });
   }
 });
@@ -361,7 +386,11 @@ router.delete('/friends/:friendId', async (req, res) => {
 // An empty search lists the biggest groups, so the Social page has groups to suggest.
 router.get('/groups/search', async (req, res) => {
   const userId = getLoggedInUserId(req);
-  const searchTerm = (req.query.q || '').trim();
+  const { q = '' } = req.query;
+  if (typeof q !== 'string') {
+    return res.status(400).json({ error: 'Search term must be a string' });
+  }
+  const searchTerm = q.trim();
 
   try {
     const { rows: groups } = await pool.query(
@@ -377,7 +406,7 @@ router.get('/groups/search', async (req, res) => {
        GROUP BY g.Group_ID, u.Username
        ORDER BY COUNT(gm.User_ID) DESC, g.Group_Name
        LIMIT 12`,
-      [searchTerm, `%${searchTerm}%`, userId]
+      [searchTerm, containing(searchTerm), userId]
     );
     const mappedGroups = groups.map((g) => ({
       id: g.Group_ID,
@@ -391,6 +420,7 @@ router.get('/groups/search', async (req, res) => {
     }));
     return res.json(mappedGroups);
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to search groups' });
   }
 });
@@ -429,6 +459,7 @@ router.get('/groups', async (req, res) => {
     }));
     return res.json(mappedGroups);
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to fetch user groups' });
   }
 });
@@ -450,39 +481,28 @@ router.post('/groups', async (req, res) => {
   }
 
   try {
-    // Postgres transaction
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-
-      const { rows: insertRows } = await client.query(
+    const groupId = await inTransaction(async (client) => {
+      const { rows } = await client.query(
         `INSERT INTO MPGroup (Group_Name, Bio, Group_Type, Owner_ID)
          VALUES ($1, $2, $3, $4) RETURNING Group_ID`,
         [name, bio, groupType || null, userId]
       );
 
-      const groupId = insertRows[0].group_id;
-
       await client.query(
         'INSERT INTO Group_Membership (User_ID, Group_ID) VALUES ($1, $2)',
-        [userId, groupId]
+        [userId, rows[0].group_id]
       );
-
-      await client.query('COMMIT');
-      return res.status(201).json({
-        message: 'Group created',
-        groupId,
-        name,
-        bio,
-        groupType
-      });
-    } catch (err) {
-      await client.query('ROLLBACK');
-      throw err;
-    } finally {
-      client.release();
-    }
+      return rows[0].group_id;
+    });
+    return res.status(201).json({
+      message: 'Group created',
+      groupId,
+      name,
+      bio,
+      groupType
+    });
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to create group' });
   }
 });
@@ -522,6 +542,7 @@ router.post('/groups/:groupId/join', async (req, res) => {
 
     return res.status(201).json({ message: 'Joined group' });
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to join group' });
   }
 });
@@ -559,6 +580,7 @@ router.delete('/groups/:groupId/leave', async (req, res) => {
 
     return res.json({ message: 'Left group' });
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to leave group' });
   }
 });

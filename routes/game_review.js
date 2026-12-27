@@ -4,6 +4,7 @@ const express = require('express');
 const { body, validationResult } = require('express-validator');
 const pool = require('../db');
 const { getLoggedInUserId, isLoggedIn } = require('../utils/auth');
+const { logError } = require('../utils/log-error');
 
 const router = express.Router();
 
@@ -64,6 +65,7 @@ router.post(
 
       return res.status(201).json({ message: 'Review saved' });
     } catch (err) {
+      logError(req, err);
       return res.status(500).json({ error: 'Failed to save review.' });
     }
   }
@@ -110,6 +112,7 @@ router.get('/:gameId', async (req, res) => {
       reviews: rows
     });
   } catch (err) {
+    logError(req, err);
     return res.status(500).json({ error: 'Failed to fetch reviews.' });
   }
 });
