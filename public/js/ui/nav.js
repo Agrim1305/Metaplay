@@ -1,54 +1,56 @@
-// Sticky top bar for every signed-in page. Importing this module renders it.
-// <body data-page="home|discover|social|profile|admin|game"> picks the active link.
+// Top bar and footer for every signed-in page. Importing this module renders them.
+// <body data-page="home|discover|social|profile|..."> picks the current link.
 import { me } from './api.js';
-import { html, el, icon, initials } from './dom.js';
+import { html, el, icon } from './dom.js';
+import { avatar } from './avatar.js';
 
-export const LOGO = html`<svg viewBox="0 0 24 24" aria-hidden="true"><path class="logo-body" d="M5.8 2.5H16.4L19 5.1V21.2L12 16.6L5 21.2V3.3C5 2.9 5.4 2.5 5.8 2.5Z"/><rect class="logo-label" x="7.6" y="5.4" width="8.8" height="6.2" rx="0.7"/><rect class="logo-grip" x="7.6" y="13" width="8.8" height="0.9"/></svg>`;
+export const LOGO = html`<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path fill="#F4EEF0" d="M5.8 2.5H16.4L19 5.1V21.2L12 16.6L5 21.2V3.3C5 2.9 5.4 2.5 5.8 2.5Z"/><rect fill="#FF4D6D" x="7.6" y="5.4" width="8.8" height="6.2" rx="0.7"/></svg>`;
 
 const LINKS = [
   ['home', '/pages/dashboard.html', 'Home'],
   ['discover', '/pages/discover.html', 'Discover'],
-  ['social', '/pages/social.html', 'Social'],
+  ['social', '/pages/social.html', 'Friends'],
   ['profile', '/pages/profile.html', 'Profile'],
 ];
 
 const page = document.body.dataset.page;
-// Discover has its own big search field, so the nav one would be a duplicate there.
-const withSearch = page !== 'discover';
-
-const links = (admin) => html`${[...LINKS, ...(admin ? [['admin', '/pages/admin.html', 'Admin']] : [])]
-  .map(([key, href, label]) => html`<a href="${href}" ${key === page ? html`aria-current="page"` : ''}>${label}</a>`)}`;
 
 const nav = el(html`
-  <header class="nav">
-    <div class="nav-in">
-      <a class="brand" href="/pages/dashboard.html" aria-label="MetaPlay home">${LOGO}<span>MetaPlay</span></a>
-      <nav class="nav-links" aria-label="Main">${links(false)}</nav>
-      ${withSearch ? html`
-      <form class="nav-search" role="search" action="/pages/discover.html">
-        ${icon('search')}
-        <label class="sr-only" for="nav-q">Search games</label>
-        <input id="nav-q" name="q" type="search" placeholder="Search games" autocomplete="off">
-        <kbd aria-hidden="true">/</kbd>
-      </form>` : ''}
-      <div class="nav-account">
-        <button type="button" class="avatar-btn" aria-expanded="false" aria-label="Account menu">&nbsp;</button>
-        <div class="menu" hidden>
-          <div class="menu-head"><b class="who">&nbsp;</b><span class="role"></span></div>
-          <a href="/pages/profile.html">${icon('person')}Profile</a>
-          <a href="/pages/edit_profile.html">${icon('edit')}Edit profile</a>
-          <a href="/auth/logout">${icon('logout')}Log out</a>
-        </div>
+  <header class="nav wrap">
+    <a class="brand" href="/pages/dashboard.html" aria-label="MetaPlay home">${LOGO}MetaPlay</a>
+    <nav class="nav-links" aria-label="Main">
+      ${LINKS.map(([key, href, label]) => html`<a href="${href}" ${key === page ? html`aria-current="page"` : ''}>${label}</a>`)}
+    </nav>
+    <form class="find" role="search" action="/pages/discover.html">
+      ${icon('search')}
+      <label class="sr-only" for="nav-q">Search games</label>
+      <input id="nav-q" name="q" type="search" placeholder="Search" autocomplete="off">
+    </form>
+    <div class="nav-account">
+      <button type="button" class="avatar-btn" aria-expanded="false" aria-controls="account-menu" aria-label="Account menu"></button>
+      <div class="menu" id="account-menu" hidden>
+        <div class="menu-head"><b class="who"></b><span class="role"></span></div>
+        <a href="/pages/profile.html">${icon('person')}Profile</a>
+        <a href="/pages/edit_profile.html">${icon('edit')}Edit profile</a>
+        <a href="/pages/admin.html" class="admin" hidden>${icon('admin')}Admin</a>
+        <a href="/auth/logout">${icon('logout')}Log out</a>
       </div>
     </div>
   </header>`);
 document.body.prepend(nav);
 
+document.body.append(el(html`
+  <footer class="foot wrap">
+    <span>Built by Agrim Sharma. Game data from <a href="https://rawg.io">RAWG</a>.</span>
+    <a href="https://github.com/Agrim1305/Metaplay">GitHub</a>
+    <a href="https://www.linkedin.com/in/agrim-sharma-821788302">LinkedIn</a>
+  </footer>`));
+
 me().then((user) => {
-  nav.querySelector('.nav-links').innerHTML = links(user.role === 'admin');
-  nav.querySelector('.avatar-btn').textContent = initials(user.username);
+  nav.querySelector('.avatar-btn').innerHTML = avatar(user.username, 46, '');
   nav.querySelector('.who').textContent = user.username;
   nav.querySelector('.role').textContent = user.role === 'admin' ? 'Admin' : (user.email || '');
+  nav.querySelector('.admin').hidden = user.role !== 'admin';
 }).catch(() => { /* api() already redirects on 401 */ });
 
 // Account menu: click to toggle, Esc or outside click closes.
@@ -63,10 +65,11 @@ btn.addEventListener('click', () => setOpen(menu.hidden));
 document.addEventListener('click', (e) => { if (!menu.hidden && !nav.querySelector('.nav-account').contains(e.target)) setOpen(false); });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !menu.hidden) { setOpen(false); btn.focus(); }
-  // "/" focuses search (the page's own search field on Discover).
-  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || document.activeElement.isContentEditable;
+  // "/" focuses search (the page's own search field where there is one).
+  const at = document.activeElement;
+  const typing = (/^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName) && at.type !== 'range') || at.isContentEditable;
   if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey) {
-    const field = document.querySelector('[data-search]') || nav.querySelector('#nav-q');
-    if (field) { e.preventDefault(); field.focus(); }
+    e.preventDefault();
+    (document.querySelector('[data-search]') || nav.querySelector('#nav-q')).focus();
   }
 });
