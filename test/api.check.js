@@ -4,9 +4,10 @@
 // Run: node test/api.check.js [part of a test name]
 const assert = require('assert');
 const http = require('http');
+const { execFileSync } = require('child_process');
 const { Client: PgClient } = require('pg');
 const { createTestDb } = require('../scripts/create-test-db');
-const { startServer, Client, hasExited } = require('./helpers/server');
+const { startServer, serverEnv, Client, hasExited, root } = require('./helpers/server');
 
 const tests = [];
 const test = (name, fn) => tests.push({ name, fn });
@@ -109,6 +110,13 @@ test('pool: idle connections closed by the database do not end the process', () 
   await waitForOutput(server, /^\[db\] idle connection error: 57P01$/m);
   assert.strictEqual((await fetch(`${server.base}/healthz`)).status, 200, 'the pool opens a new connection');
 }));
+
+// Reads the setting: waiting out the real timeout would add minutes.
+test('pool: idle connections are kept for 240 s', () => {
+  const out = execFileSync('node', ['-e', "console.log('idle', require('./db').options.idleTimeoutMillis); process.exit()"],
+    { cwd: root, env: serverEnv({ port: 0 }), encoding: 'utf8' });
+  assert.match(out, /^idle 240000$/m);
+});
 
 // ---------- Social ----------
 test('social: other users\' emails are neither returned nor searchable', () => withServer({}, async (server) => {

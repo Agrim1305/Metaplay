@@ -30,11 +30,14 @@ const pool = new Pool({
   // PG_POOL_MAX (default 10): connections per instance. Every instance's pool
   // counts against the database's connection limit (docs/scale/README.md).
   max: pgPoolMax,
-  idleTimeoutMillis: 30000,
+  // A new connection to production costs about 680 ms, a query on an open one
+  // about 95 ms, so keep idle ones for 4 minutes: under the 5 minutes after
+  // which Neon suspends (docs/scale/decisions-log.md, section 21).
+  idleTimeoutMillis: 240000,
   connectionTimeoutMillis: 10000
 });
 
-// The database closing an idle connection (a restart, or Neon suspending) is
+// The database closing an idle connection (a restart, for example) is
 // an 'error' event here, and without a listener it would end the process. The
 // pool has already dropped the connection and opens a new one when needed.
 pool.on('error', (err) => {
