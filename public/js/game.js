@@ -71,7 +71,7 @@ function render(g, friends, review) {
     </section>
 
     <section class="band wrap two">
-      <div id="length" hidden><h2>How long is it?</h2><div id="bars"></div></div>
+      ${g.playtime ? html`<div><h2>How long is it?</h2><div id="length" aria-busy="true"></div></div>` : ''}
       <div><h2>What is it?</h2>
         ${short ? html`<p class="lead" id="about">${short}</p>` : ''}
         ${full !== short ? html`<button type="button" class="linkbtn" id="more" aria-expanded="false" aria-controls="about">Read more</button>` : ''}
@@ -189,8 +189,9 @@ async function loadLength(g) {
   const finished = [...await library().catch(() => [])].filter(([, s]) => s === 'completed').map(([x]) => x);
   // ponytail: compares with your latest 40 finished games, which is one request.
   const mine = finished.length ? Object.values(await batch(finished.slice(0, 40)).catch(() => ({}))) : [];
-  root.querySelector('#bars').innerHTML = lengthBars(lengthRows(g, mine));
-  root.querySelector('#length').hidden = false;
+  const box = root.querySelector('#length');
+  loaded(box);
+  box.innerHTML = lengthBars(lengthRows(g, mine));
 }
 
 async function loadSimilar(g, genre) {

@@ -356,7 +356,8 @@ span.face-at { position: absolute; z-index: 2; right: 12px; top: 12px; }
 .havers li { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 600; }
 .havers li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px; }
-.two > :only-child, .two > [hidden] + div { grid-column: 1 / -1; max-width: 70ch; }
+#length[aria-busy] { min-height: 316px; } /* five rows, so nothing jumps when they arrive */
+.two > :only-child { grid-column: 1 / -1; max-width: 70ch; }
 .two h2 { margin-bottom: 26px; }
 .lead { font-size: 20px; white-space: pre-line; overflow-wrap: anywhere; }
 .two .chips { margin-top: 24px; }
