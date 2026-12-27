@@ -3,7 +3,7 @@
 const express = require('express');
 const { body, validationResult } = require('express-validator');
 const pool = require('../db');
-const { isLoggedIn, isAdmin } = require('../utils/auth');
+const { ensureAuth, ensureAdmin } = require('../utils/auth');
 const { logError } = require('../utils/log-error');
 
 const router = express.Router();
@@ -43,6 +43,8 @@ router.get('/:gameId', async (req, res) => {
 // Create or update game profile (admin only)
 router.post(
   '/',
+  ensureAuth,
+  ensureAdmin,
   body('gameId')
     .isInt({ min: 1 })
     .withMessage('gameId must be a positive integer'),
@@ -59,13 +61,6 @@ router.post(
     .isString()
     .withMessage('developer must be a string'),
   async (req, res) => {
-    if (!isLoggedIn(req)) {
-      return res.status(401).json({ error: 'Unauthorized: please log in.' });
-    }
-    if (!isAdmin(req)) {
-      return res.status(403).json({ error: 'Forbidden: admins only.' });
-    }
-
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
       return res.status(400).json({ errors: errors.array() });
@@ -104,14 +99,7 @@ router.post(
 );
 
 // Delete game profile (admin only)
-router.delete('/:gameId', async (req, res) => {
-  if (!isLoggedIn(req)) {
-    return res.status(401).json({ error: 'Unauthorized: please log in.' });
-  }
-  if (!isAdmin(req)) {
-    return res.status(403).json({ error: 'Forbidden: admins only.' });
-  }
-
+router.delete('/:gameId', ensureAuth, ensureAdmin, async (req, res) => {
   const gameId = parseInt(req.params.gameId, 10);
   if (Number.isNaN(gameId) || gameId < 1) {
     return res.status(400).json({ error: 'Invalid gameId' });

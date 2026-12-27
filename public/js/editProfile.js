@@ -14,6 +14,16 @@ me().then((u) => {
 });
 
 const say = (text, ok) => { msg.textContent = text; msg.className = `form-msg ${ok ? 'ok' : 'err'}`; };
+// Shows an error, with a link when it takes a fresh sign-in to go on.
+const sayError = (el, err) => {
+  el.className = 'form-msg err';
+  el.textContent = err.message;
+  if (!err.signInAgain) return;
+  const link = document.createElement('a');
+  link.href = '/pages/login.html?again=1';
+  link.textContent = 'Go to sign in';
+  el.append(' ', link);
+};
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -23,15 +33,16 @@ form.addEventListener('submit', async (e) => {
   if (password && password.length < 8) { say('Password must be at least 8 characters.'); field('password').focus(); return; }
   const body = { bio: field('bio').value.trim() };
   if (username !== user.username) body.username = username;
-  if (password) body.password = password;
+  if (password) Object.assign(body, { password, currentPassword: field('current-password').value });
   field('save').disabled = true;
   try {
     const res = await api('/profile', { method: 'PUT', body });
     field('password').value = '';
+    field('current-password').value = '';
     user.username = username;
     say(res.message || 'Profile updated.', true);
   } catch (err) {
-    say(err.message);
+    sayError(msg, err);
   } finally {
     field('save').disabled = false;
   }
@@ -116,9 +127,12 @@ if (webauthn && webauthn.browserSupportsWebAuthn()) {
       pkSay(`${res.message} You can now sign in with it.`, true);
       await loadPasskeys();
     } catch (err) {
-      pkSay(err && err.name === 'NotAllowedError' ? 'Passkey setup was cancelled.'
-        : err && err.name === 'InvalidStateError' ? 'This device already has a MetaPlay passkey.'
-          : err.message || 'Could not add a passkey.');
+      if (err && err.signInAgain) sayError(pkMsg, err);
+      else {
+        pkSay(err && err.name === 'NotAllowedError' ? 'Passkey setup was cancelled.'
+          : err && err.name === 'InvalidStateError' ? 'This device already has a MetaPlay passkey.'
+            : err.message || 'Could not add a passkey.');
+      }
     } finally {
       pkAdd.disabled = false;
     }

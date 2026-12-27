@@ -4,11 +4,19 @@ const express = require('express');
 const bcrypt = require('bcrypt');
 const pool = require('../db');
 const { logError } = require('../utils/log-error');
+const { PASSWORD_LENGTH, validNewPassword } = require('../utils/password');
+const { limiter, MINUTE_MS } = require('../utils/rate-limit');
 
 const router = express.Router();
 
+const signupLimiter = limiter('signup', {
+  windowMs: 60 * MINUTE_MS,
+  limit: 10,
+  message: { error: 'Too many sign-ups. Try again later.' }
+});
+
 // Register a new user
-router.post('/', async (req, res) => {
+router.post('/', signupLimiter, async (req, res) => {
   // Extract and normalize input
   let {
  username, email, password, bio = ''
@@ -23,6 +31,7 @@ router.post('/', async (req, res) => {
       .status(400)
       .json({ error: 'Username, email, and password are required.' });
   }
+  if (!validNewPassword(password)) return res.status(400).json({ error: PASSWORD_LENGTH });
 
   try {
     // Check if username exists

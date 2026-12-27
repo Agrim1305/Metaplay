@@ -5,31 +5,13 @@ const router = express.Router();
 const pool = require('../db');
 const { ensureAuth, getLoggedInUserId } = require('../utils/auth');
 const { logError } = require('../utils/log-error');
+const { inTransaction } = require('../utils/transaction');
 
 // Apply ensureAuth to all /social routes
 router.use(ensureAuth);
 
 // LIKE pattern for "contains this text": %, _ and \ match only themselves.
 const containing = (text) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
-
-// Runs work(client) in a transaction and returns its result. When something
-// fails, the caller gets that error, not one from ROLLBACK; if ROLLBACK fails
-// too, the connection is broken and is closed instead of going back to the pool.
-async function inTransaction(work) {
-  const client = await pool.connect();
-  let broken;
-  try {
-    await client.query('BEGIN');
-    const result = await work(client);
-    await client.query('COMMIT');
-    return result;
-  } catch (err) {
-    await client.query('ROLLBACK').catch((rollbackErr) => { broken = rollbackErr; });
-    throw err;
-  } finally {
-    client.release(broken);
-  }
-}
 
 // Friend ids for a user, as a CTE body. Friends rows can point either way.
 const FRIEND_IDS = `

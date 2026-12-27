@@ -469,3 +469,85 @@ e2e test (local Chrome) exit 0; `.env` sha256 identical afterwards.
 before the database check finishes goes through the normal shutdown path and
 isn't tested. Setting Render's Health Check Path to `/livez` is a dashboard
 change the owner makes; this commit doesn't change Render.
+
+## 9. Sign-in, sign-up and account changes (2026-12-27)
+
+### Limits on passwords, sign-ups and Google sign-in
+
+| Route | Limit | Counted per |
+|---|---|---|
+| `POST /auth` | 20 per 5 minutes | client IP |
+| `POST /auth` | 10 wrong passwords per 15 minutes | username |
+| `POST /signup` | 10 per hour | client IP |
+| `GET /auth/google` | 20 per 5 minutes | client IP |
+| `PUT /profile` with a new password | 10 wrong current passwords per 15 minutes | user |
+
+They use the passkey limiter's store option, now in `utils/rate-limit.js`: in
+memory by default, so the counts are per instance and a restart clears them;
+`RATE_LIMIT_STORE=redis` shares them.
+
+- **Why per username as well.** A per-IP limit does nothing against one
+  account being guessed from many addresses.
+- **The trade-off: lockout.** Anyone who knows a username can send 10 wrong
+  passwords and block password sign-in to that account for up to 15 minutes,
+  and can keep doing it. While it lasts the right password is refused too;
+  otherwise the limit would not stop a guess. I accept that here because
+  passkey and Google sign-in are not affected, sessions that are already open
+  keep working, and the block ends by itself. The usual alternatives (a
+  CAPTCHA, or an unlock email) need a third party or mail the app doesn't send.
+- **Names that don't exist** are counted the same way and answered the same
+  way, so a 429 doesn't say whether an account exists. The password is also
+  compared with a fixed bcrypt hash when the name is unknown or the account has
+  no password, so the time taken doesn't say so either. Sign-up still answers
+  "Username is already taken", so names can be found there, 10 an hour per IP.
+- **Shared addresses.** 10 sign-ups an hour also applies to a classroom or an
+  office behind one IP, failed attempts included.
+
+### Which sessions end, and when
+
+| Change | Sessions deleted |
+|---|---|
+| Google sign-in links an account that had none | all of the user's, plus the password and passkeys |
+| New password on Edit profile | the user's others; the one that made the change stays |
+| Role changed by an admin | all of the user's; if it is the admin's own, the current one stays |
+| User deleted by an admin | all of the user's |
+
+The deletion runs in the same transaction as the change, so neither happens
+without the other. The admin role is read from the database on every check, so
+a role changed directly in SQL also applies at once.
+
+- **Postgres store only.** With `SESSION_STORE=redis` none of these sessions
+  are deleted: Redis stores a session under its own id and can't find the ones
+  that belong to a user. Someone holding an old session then stays signed in
+  after a Google link, a new password or a deletion, for 24 hours after their
+  last request, so for as long as they keep using it. Admin rights still end at
+  once. Postgres is the default. Before moving sessions to Redis, keep a set
+  of session ids per user.
+- **Known gap: a request already in progress.** Deleting a session does not
+  stop a request that has already loaded it. If that request changes the
+  session, connect-pg-simple saves it with an upsert and the deleted row is
+  back, signed in. In the same way, a password or passkey sign-in, or a passkey
+  registration, that passed its checks just before a link can finish just
+  after it. The window is one request long, usually well under a second. By
+  accident that is unlikely, but someone who already has a session and keeps
+  sending requests on purpose has a real chance of hitting it. Left as it is;
+  closing it needs a version number on the user, checked on every request.
+
+### Changing or setting a password
+
+Changing a password needs the current one. Accounts made or linked by Google
+have none, so there a session has to stand in, and a stolen session must not
+become a permanent password. Those accounts can set one only if the session
+began with a Google sign-in in the last 10 minutes. The thief of an older
+cookie would need the victim's Google account too. A cookie stolen within those
+10 minutes still works. The simpler choice, never allowing it, would leave
+people whose password was removed by a link without one for good.
+
+### Adding a passkey needs a recent sign-in
+
+A passkey outlives the session that added it, so `register/options` and
+`register/verify` both need a sign-in, of any kind, in the last 10 minutes.
+Each sign-in stores its time in the new session. Sessions from before this
+change have no time and count as old. Both routes check, so a setup that
+starts just inside the 10 minutes and ends after them is refused, and the user
+signs in again. Removing a passkey doesn't need it: that takes a way in away.

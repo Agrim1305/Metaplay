@@ -9,7 +9,11 @@ const logger = require('morgan');
 const session = require('express-session');
 const PgSession = require('connect-pg-simple')(session);
 const passport = require('passport');
+const { DatabaseError } = require('pg');
 const pool = require('./db');
+const { isAdmin } = require('./utils/auth');
+const { recordSignIn } = require('./utils/sessions');
+const { limiter, MINUTE_MS } = require('./utils/rate-limit');
 
 const app = express();
 
@@ -157,17 +161,9 @@ function ensureAuth(req, res, next) {
   return showAuthRequired(res);
 }
 
-function ensureAdmin(req, res, next) {
-  const isLoggedIn = (typeof req.isAuthenticated === 'function' && req.isAuthenticated())
-    || Boolean(req.session.username);
-
-  if (!isLoggedIn) {
-    return showAuthRequired(res);
-  }
-
-  const isAdmin = (req.user && req.user.Role === 'admin') || Boolean(req.session.isAdmin);
-
-  return isAdmin ? next() : showAccessDenied(res);
+// For the admin page. Its route runs ensureAuth first.
+async function ensureAdmin(req, res, next) {
+  return (await isAdmin(req)) ? next() : showAccessDenied(res);
 }
 
 // Protected routes (registered after the session middleware, further down).
@@ -356,21 +352,41 @@ app.use('/rawg', require('./routes/rawg'));
 app.use('/api', require('./routes/social'));
 
 // Google OAuth routes
+// Every way a Google sign-in can fail ends at this address. The page turns the
+// flag into its own fixed text; nothing from Google's reply or the query string
+// is passed on.
+const GOOGLE_FAILED = '/pages/login.html?error=google';
+// Starting a sign-in saves its state in a session row, so it is limited like
+// the passkey routes that do the same.
 app.get(
   '/auth/google',
-  passport.authenticate('google', { scope: ['profile', 'email'], prompt: 'select_account' })
+  limiter('google-start', { windowMs: 5 * MINUTE_MS, limit: 20 }),
+  passport.authenticate('google', { scope: ['profile', 'email'], prompt: 'select_account', failureRedirect: GOOGLE_FAILED })
 );
 
 app.get(
   '/auth/google/callback',
-  passport.authenticate('google', { failureRedirect: '/pages/login.html' }),
-  (req, res) => {
-    req.session.username = req.user.Username;
-    req.session.userId = req.user.User_ID;
-    req.session.isAdmin = req.user.Role === 'admin';
-    return res.redirect('/pages/dashboard.html');
+  // No code (the user cancelled, or the URL was typed in): passport would start
+  // a new sign-in instead of refusing.
+  (req, res, next) => (req.query.code ? next() : res.redirect(GOOGLE_FAILED)),
+  passport.authenticate('google', { failureRedirect: GOOGLE_FAILED }),
+  (req, res, next) => {
+    recordSignIn(req, req.user, 'google');
+    // Saved before the redirect, which the browser follows at once
+    // (docs/scale/decisions-log.md section 20).
+    req.session.save((err) => (err ? next(err) : res.redirect('/pages/dashboard.html')));
   }
 );
+// For both routes: passport reads `error` and `code` from the query on the first
+// one too. Also catches a session that can't be loaded, which fails before them.
+// Only the error's class is logged, plus the SQLSTATE for a database error:
+// the message and `code` of the others are copied from the query string or
+// from Google's reply.
+app.use('/auth/google', (err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  console.error('[auth] google sign-in failed:', err.constructor.name, ...(err instanceof DatabaseError ? [err.code] : []));
+  return res.redirect(GOOGLE_FAILED);
+});
 
 // Logout
 app.get('/auth/logout', (req, res, next) => {
