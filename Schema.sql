@@ -27,8 +27,12 @@ CREATE TABLE IF NOT EXISTS MPUser (
     Email VARCHAR(100) NOT NULL UNIQUE,
     Bio TEXT DEFAULT NULL,
     Role VARCHAR(20) NOT NULL DEFAULT 'user',
+    Google_ID TEXT UNIQUE, -- Google's id for the account ("sub"); null until a Google sign-in
     CONSTRAINT mpuser_role_check CHECK (Role IN ('user', 'admin'))
 );
+
+-- Google sign-in by account id. Safe to re-run on an existing DB.
+ALTER TABLE MPUser ADD COLUMN IF NOT EXISTS Google_ID TEXT UNIQUE;
 
 -- Groups and Memberships
 CREATE TABLE IF NOT EXISTS MPGroup (
