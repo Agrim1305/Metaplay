@@ -55,6 +55,7 @@ export function statusControl(game) {
   });
   onStatus(game.id, (status) => {
     current = status;
+    root.classList.toggle('unset', !status); // not added yet: Want is a filled white button
     root.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.status === status)));
   }, root);
   return root;

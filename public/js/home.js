@@ -13,6 +13,7 @@ const $ = (s) => document.querySelector(s);
 const TABS = ['completed', 'playing', 'wishlist'];
 const FIRST = 8; // pictures before "Show all"
 const games = new Map(); // id -> RAWG game
+const tried = new Set(); // ids already asked for, so one RAWG doesn't have isn't asked for again
 let shelf = []; // [{ id, status }], latest change first
 let reviews = new Map();
 let tab = TABS.includes(params().get('tab')) ? params().get('tab') : null;
@@ -27,7 +28,9 @@ const on = (status) => {
 };
 const load = async (ids) => {
   const missing = ids.filter((id) => !games.has(id));
-  if (missing.length) Object.values(await batch(missing)).forEach((g) => games.set(g.id, g));
+  try {
+    if (missing.length) Object.values(await batch(missing)).forEach((g) => games.set(g.id, g));
+  } finally { missing.forEach((id) => tried.add(id)); }
 };
 const blanks = (n, cls = 'blank') => html`${Array.from({ length: n }, () => html`<div class="${cls}"></div>`)}`;
 const retry = (message) => el(html`<div class="note" role="alert"><span>${message}</span><button type="button" class="btn btn-secondary btn-sm">Try again</button></div>`);
@@ -80,6 +83,8 @@ function renderHero() {
 }
 
 // ---------- Your games ----------
+// A game RAWG couldn't return still gets a tile, so your list is never short.
+const tile = (id) => gameCard(games.get(id) || { id, name: 'Details unavailable' }, { reviews });
 function renderGames() {
   const grid = $('#games');
   const tabs = $('#tabs');
@@ -98,14 +103,21 @@ function renderGames() {
   more.textContent = `Show all ${ids.length}`;
   if (!shelf.length) grid.innerHTML = blanks(4);
   else if (!ids.length) grid.innerHTML = html`<p class="note">Nothing here yet. <a class="ulink" href="/pages/discover.html">Find a game</a></p>`;
-  else if (!shown.some((id) => games.has(id))) {
+  else if (shown.every((id) => tried.has(id) && !games.has(id))) {
     more.hidden = true;
     const note = retry(upstreamMessage());
     note.querySelector('button').addEventListener('click', () => location.reload());
     grid.replaceChildren(note);
   } else {
-    // A game RAWG couldn't return still gets a tile, so your list is never short.
-    grid.replaceChildren(...shown.map((id) => gameCard(games.get(id) || { id, name: 'Details unavailable' }, { reviews })));
+    // A game that moves up into view may not be loaded yet: it holds its place until it is.
+    const late = new Map(shown.filter((id) => !games.has(id) && !tried.has(id)).map((id) => [id, el(html`<div class="pic" aria-busy="true"></div>`)]));
+    grid.replaceChildren(...shown.map((id) => late.get(id) || tile(id)));
+    if (late.size) {
+      load([...late.keys()]).catch(() => {}).then(() => {
+        if (shown.some((id) => games.has(id))) late.forEach((hole, id) => { if (hole.isConnected) hole.replaceWith(tile(id)); });
+        else if ([...late.values()][0].isConnected) renderGames(); // nothing came: say so
+      });
+    }
   }
   if (hadFocus && !grid.contains(document.activeElement)) $(`#tab-${tab}`).focus({ preventScroll: true });
 }
@@ -214,7 +226,8 @@ const ready = (async () => {
   reviews = mine;
   const wanted = on('wishlist').slice(0, 20);
   // Only what the page shows first; "Show all" and the other lists' long tails load when asked for.
-  await load([...TABS.flatMap((t) => on(t).slice(0, all && t === tab ? undefined : FIRST)), ...wanted, ...(feed || []).map((e) => e.gameId)]).catch(() => {});
+  const finished = shelf.find((g) => g.status === 'completed'); // the hero, when it's all you have
+  await load([...(finished ? [finished.id] : []), ...TABS.flatMap((t) => on(t).slice(0, all && t === tab ? undefined : FIRST)), ...wanted, ...(feed || []).map((e) => e.gameId)]).catch(() => {});
   renderHero();
   renderGames();
   renderFriends(feed);
@@ -223,7 +236,10 @@ const ready = (async () => {
 })();
 ready.catch(() => {
   // Our own server didn't answer: say so once, where your games would be.
-  $('#hero').hidden = true;
+  $('#hero').innerHTML = html`<h1 class="sr-only">Home</h1>`;
+  $('#hero').classList.add('hero-none');
+  loaded($('#hero'));
+  loaded($('#friends'));
   const note = retry('Couldn’t load your games.');
   note.querySelector('button').addEventListener('click', () => location.reload());
   loaded($('#games'));
