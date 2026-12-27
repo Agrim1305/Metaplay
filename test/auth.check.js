@@ -349,6 +349,102 @@ test('password: one set before the length rule still signs in', async () => {
   }
 });
 
+// ---------- Sessions and the admin role ----------
+const setRole = (user, role) => db.query('UPDATE MPUser SET Role = $1 WHERE User_ID = $2', [role, user.id]);
+const put = (client, path, body) => client.request('PUT', path, body);
+// A user signed in twice: { here, elsewhere }.
+async function signedInTwice() {
+  const here = await signedIn();
+  const elsewhere = new Client(base);
+  assert.strictEqual((await signIn(here.name, PASSWORD, elsewhere)).status, 200);
+  assert.ok(await isSignedIn(elsewhere));
+  return { here, elsewhere };
+}
+async function signedInAdmin() {
+  const admin = await signedIn();
+  await setRole(admin, 'admin');
+  return admin;
+}
+
+test('session: a profile change shows at once', async () => {
+  const user = await signedIn();
+  await user.get('/get-user'); // caches the user in the session
+  const username = unique('renamed');
+  assert.strictEqual((await put(user, '/profile', { username, bio: 'new bio' })).status, 200);
+  const { json } = await user.get('/get-user');
+  assert.deepStrictEqual([json.username, json.bio, json.userId], [username, 'new bio', user.id]);
+});
+
+test('session: a new password signs out the user\'s other sessions', async () => {
+  const { here, elsewhere } = await signedInTwice();
+  const other = await signedIn();
+  assert.strictEqual((await put(here, '/profile', { bio: 'x' })).status, 200);
+  assert.ok(await isSignedIn(elsewhere), 'a new bio does not');
+  const res = await put(here, '/profile', { currentPassword: PASSWORD, password: 'another long password' });
+  assert.strictEqual(res.status, 200);
+  assert.ok(await isSignedIn(here), 'the one that changed it stays');
+  if (POSTGRES_SESSIONS) assert.ok(!await isSignedIn(elsewhere));
+  assert.ok(await isSignedIn(other), 'so does everyone else');
+});
+
+test('session: a role change signs the user out, other edits do not', async () => {
+  const admin = await signedInAdmin();
+  const { here, elsewhere } = await signedInTwice();
+  assert.strictEqual((await put(admin, `/admin/users/${here.id}`, { bio: 'x', role: 'user' })).status, 200);
+  assert.ok(await isSignedIn(here), 'the admin page sends the role with every edit');
+  // 0<id> is the same user to Postgres.
+  assert.strictEqual((await put(admin, `/admin/users/0${here.id}`, { role: 'admin' })).status, 200);
+  if (POSTGRES_SESSIONS) assert.ok(!await isSignedIn(here) && !await isSignedIn(elsewhere));
+  assert.ok(await isSignedIn(admin));
+
+  assert.strictEqual((await put(admin, `/admin/users/${admin.id}`, { role: 'user' })).status, 200);
+  const { status, json } = await admin.get('/get-user');
+  assert.deepStrictEqual([status, json.role], [200, 'user'], 'an admin who changes their own role stays signed in');
+  assert.strictEqual((await put(admin, '/admin/users/999999', { role: 'user' })).status, 403);
+});
+
+test('session: deleting a user signs them out', async () => {
+  const admin = await signedInAdmin();
+  const { here, elsewhere } = await signedInTwice();
+  assert.strictEqual((await admin.del(`/admin/users/0${here.id}`)).status, 200);
+  if (POSTGRES_SESSIONS) assert.ok(!await isSignedIn(here) && !await isSignedIn(elsewhere));
+  assert.strictEqual((await admin.del(`/admin/users/${here.id}`)).status, 404);
+  assert.ok(await isSignedIn(admin));
+  assert.strictEqual((await admin.del(`/admin/users/${admin.id}`)).status, 200);
+  assert.ok(!await isSignedIn(admin), 'also when an admin deletes themselves');
+});
+
+test('admin: every check reads the role from the database', async () => {
+  const user = await signedInAdmin();
+  await user.get('/get-user'); // caches role "admin" in the session
+  const statuses = async () => [
+    (await user.get('/admin/users')).status,
+    (await user.get('/pages/admin.html')).headers.get('location'),
+    (await user.post('/game-profile', { gameId: 1 })).status !== 403,
+    (await user.del('/game-profile/1')).status !== 403
+  ];
+  assert.deepStrictEqual(await statuses(), [200, null, true, true]);
+  await setRole(user, 'user');
+  assert.deepStrictEqual(await statuses(), [403, '/pages/accessDenied.html', false, false], 'demoted');
+  await setRole(user, 'admin');
+  assert.deepStrictEqual(await statuses(), [200, null, true, true], 'promoted again');
+});
+
+test('sign-in: 500 when the session cannot be replaced', async () => {
+  const user = await signedIn();
+  const store = app.get('sessionStore');
+  const client = new Client(base);
+  const { destroy } = store;
+  store.destroy = (sid, cb) => cb(new Error('store down'));
+  try {
+    const res = await signIn(user.name, PASSWORD, client);
+    assert.deepStrictEqual([res.status, res.json], [500, { error: 'Internal server error.' }]);
+  } finally {
+    store.destroy = destroy;
+  }
+  assert.ok(!await isSignedIn(client));
+});
+
 (async () => {
   await createTestDb();
   await flushRedisOnce();

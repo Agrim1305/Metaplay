@@ -501,3 +501,33 @@ memory by default, so the counts are per instance and a restart clears them;
   "Username is already taken", so names can be found there, 10 an hour per IP.
 - **Shared addresses.** 10 sign-ups an hour also applies to a classroom or an
   office behind one IP, failed attempts included.
+
+### Which sessions end, and when
+
+| Change | Sessions deleted |
+|---|---|
+| Google sign-in links an account that had none | all of the user's, plus the password and passkeys |
+| New password on Edit profile | the user's others; the one that made the change stays |
+| Role changed by an admin | all of the user's; if it is the admin's own, the current one stays |
+| User deleted by an admin | all of the user's |
+
+The deletion runs in the same transaction as the change, so neither happens
+without the other. The admin role is read from the database on every check, so
+a role changed directly in SQL also applies at once.
+
+- **Postgres store only.** With `SESSION_STORE=redis` none of these sessions
+  are deleted: Redis stores a session under its own id and can't find the ones
+  that belong to a user. Someone holding an old session then stays signed in
+  after a Google link, a new password or a deletion, for 24 hours after their
+  last request, so for as long as they keep using it. Admin rights still end at
+  once. Production uses Postgres. Before moving sessions to Redis, keep a set
+  of session ids per user.
+- **Known gap: a request already in progress.** Deleting a session does not
+  stop a request that has already loaded it. If that request changes the
+  session, connect-pg-simple saves it with an upsert and the deleted row is
+  back, signed in. In the same way, a password or passkey sign-in, or a passkey
+  registration, that passed its checks just before a link can finish just
+  after it. The window is one request long, usually well under a second. By
+  accident that is unlikely, but someone who already has a session and keeps
+  sending requests on purpose has a real chance of hitting it. Left as it is;
+  closing it needs a version number on the user, checked on every request.

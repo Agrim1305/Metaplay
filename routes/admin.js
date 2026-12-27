@@ -1,8 +1,10 @@
 const express = require('express');
 const pool = require('../db');
 const router = express.Router();
-const { ensureAuth, ensureAdmin } = require('../utils/auth');
+const { ensureAuth, ensureAdmin, getLoggedInUserId } = require('../utils/auth');
 const { logError } = require('../utils/log-error');
+const { inTransaction } = require('../utils/transaction');
+const { deleteUserSessions } = require('../utils/sessions');
 
 // All /admin routes require authentication + admin role
 router.use(ensureAuth, ensureAdmin);
@@ -30,13 +32,18 @@ router.get('/users', async (req, res) => {
 router.delete('/users/:id', async (req, res) => {
   const userId = req.params.id;
   try {
-    const result = await pool.query(
-      `DELETE FROM MPUser WHERE User_ID = $1`,
-      [userId]
-    );
-    if (result.rowCount === 0) {
+    const id = await inTransaction(async (client) => {
+      const { rows } = await client.query('DELETE FROM MPUser WHERE User_ID = $1 RETURNING User_ID AS id', [userId]);
+      if (!rows.length) return null;
+      await deleteUserSessions(client, rows[0].id);
+      return rows[0].id;
+    });
+    if (id === null) {
       return res.status(404).json({ error: 'User not found.' });
     }
+    // An admin who deletes themselves: end this session too, or the end of
+    // this request could save it again.
+    if (id === getLoggedInUserId(req)) return req.session.destroy(() => res.json({ success: true }));
     return res.json({ success: true });
   } catch (err) {
     logError(req, err);
@@ -87,11 +94,25 @@ router.put('/users/:id', async (req, res) => {
       SET ${fields.join(', ')}
       WHERE User_ID = $${idx}
     `;
-    const result = await pool.query(sql, values);
+    const id = await inTransaction(async (client) => {
+      const { rows } = await client.query(
+        'SELECT User_ID AS id, Role AS role FROM MPUser WHERE User_ID = $1 FOR UPDATE',
+        [userId]
+      );
+      if (!rows.length) return null;
+      await client.query(sql, values);
+      // The admin page sends the role with every edit, so compare it.
+      if (role !== null && role !== undefined && role.trim() !== rows[0].role) {
+        await deleteUserSessions(client, rows[0].id, req.sessionID);
+      }
+      return rows[0].id;
+    });
 
-    if (result.rowCount === 0) {
+    if (id === null) {
       return res.status(404).json({ error: 'User not found.' });
     }
+    // Read again on the next request (app.js).
+    if (id === getLoggedInUserId(req)) delete req.session.userData;
     return res.json({ success: true });
   } catch (err) {
     logError(req, err);

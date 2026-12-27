@@ -51,24 +51,20 @@ router.post('/', limits, async (req, res) => {
         .json({ error: 'Invalid username or password.' });
     }
 
-    // Regenerate session to prevent session fixation
-    return new Promise((resolve) => {
-      req.session.regenerate((err) => {
-        if (err) {
-          // Even if regeneration fails, proceed to set session values
-        }
-
-        // Store user info in session
-        req.session.username = user.Username;
-        req.session.userId = user.User_ID;
-        req.session.isAdmin = (user.Role === 'admin');
-
-        // Send success response
-        resolve(res.json({
-          message: 'Login successful!',
-          username: user.Username,
-          isAdmin: user.Role === 'admin'
-        }));
+    // A new session ID, to prevent session fixation. If that fails, the old
+    // session must not become a signed-in one.
+    return req.session.regenerate((err) => {
+      if (err) {
+        logError(req, err);
+        return res.status(500).json({ error: 'Internal server error.' });
+      }
+      req.session.username = user.Username;
+      req.session.userId = user.User_ID;
+      req.session.isAdmin = (user.Role === 'admin');
+      return res.json({
+        message: 'Login successful!',
+        username: user.Username,
+        isAdmin: user.Role === 'admin'
       });
     });
   } catch (err) {

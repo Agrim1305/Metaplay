@@ -5,6 +5,8 @@ const bcrypt = require('bcrypt');
 const pool = require('../db');
 const { ensureAuth, getLoggedInUserId } = require('../utils/auth');
 const { logError } = require('../utils/log-error');
+const { inTransaction } = require('../utils/transaction');
+const { deleteUserSessions } = require('../utils/sessions');
 const { PASSWORD_LENGTH, validNewPassword } = require('../utils/password');
 
 const router = express.Router();
@@ -85,15 +87,14 @@ router.put('/', async (req, res) => {
          SET ${fields.join(', ')}
        WHERE User_ID = $${idx}
     `;
-    await pool.query(sql, values);
+    await inTransaction(async (client) => {
+      await client.query(sql, values);
+      // Whoever knew the old password may be signed in somewhere.
+      if (newPassword) await deleteUserSessions(client, userId, req.sessionID);
+    });
 
-    // 4) If username changed, synchronize it back into session and req.user
-    if (newUsername) {
-      req.session.username = newUsername;
-      if (req.user) {
-        req.user.Username = newUsername;
-      }
-    }
+    // The next request reads the user again and fills the session (app.js).
+    delete req.session.userData;
 
     return res.json({ message: 'Profile updated successfully.' });
   } catch (err) {

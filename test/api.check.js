@@ -41,9 +41,7 @@ async function signedIn(server, { admin = false, name = `api_user${++users}` } =
   const client = new Client(server.base);
   await client.signUpAndSignIn(name);
   if (admin) {
-    // Sign in again: the session keeps the role it was created with.
     await db.query("UPDATE MPUser SET Role = 'admin' WHERE Username = $1", [name]);
-    await client.post('/auth', { username: name, password: 'correct horse battery staple' });
   }
   const { rows } = await db.query('SELECT User_ID AS id FROM MPUser WHERE Username = $1', [name]);
   return Object.assign(client, { id: rows[0].id, name });
@@ -355,7 +353,8 @@ test('error log: every 500 logs its method, route pattern and reason', () => wit
   // 42P01: undefined_table
   assert.deepStrictEqual(
     errorLines(server).map((l) => l.replace(/ relation "\w+" does not exist$/, '')),
-    FAILING.map(([method, route]) => `[error] ${method} ${route} 42P01`)
+    // The admin routes fail in their guard, which reads the role first.
+    FAILING.map(([method, route]) => `[error] ${method} ${route.replace(/^\/admin\/.*/, '/admin/*')} 42P01`)
   );
 }));
 

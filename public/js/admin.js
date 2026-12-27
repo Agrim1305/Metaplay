@@ -94,7 +94,7 @@ $('editForm').addEventListener('submit', async (e) => {
       body: { username, email: $('editEmail').value.trim(), bio: $('editBio').value.trim(), role },
     });
     let msg = 'User updated.';
-    if (role !== $('editOriginalRole').value && username !== 'Admin') msg += ' Role changes take effect after logout.';
+    if (role !== $('editOriginalRole').value && username !== 'Admin') msg += ' The new role applies now.';
     toast(msg);
     $('editModal').close();
     loadUsers();

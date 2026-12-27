@@ -11,6 +11,7 @@ const PgSession = require('connect-pg-simple')(session);
 const passport = require('passport');
 const { DatabaseError } = require('pg');
 const pool = require('./db');
+const { isAdmin } = require('./utils/auth');
 const { limiter, MINUTE_MS } = require('./utils/rate-limit');
 
 const app = express();
@@ -159,17 +160,9 @@ function ensureAuth(req, res, next) {
   return showAuthRequired(res);
 }
 
-function ensureAdmin(req, res, next) {
-  const isLoggedIn = (typeof req.isAuthenticated === 'function' && req.isAuthenticated())
-    || Boolean(req.session.username);
-
-  if (!isLoggedIn) {
-    return showAuthRequired(res);
-  }
-
-  const isAdmin = (req.user && req.user.Role === 'admin') || Boolean(req.session.isAdmin);
-
-  return isAdmin ? next() : showAccessDenied(res);
+// For the admin page. Its route runs ensureAuth first.
+async function ensureAdmin(req, res, next) {
+  return (await isAdmin(req)) ? next() : showAccessDenied(res);
 }
 
 // Protected routes (registered after the session middleware, further down).
