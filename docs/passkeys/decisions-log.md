@@ -480,6 +480,7 @@ change the owner makes; this commit doesn't change Render.
 | `POST /auth` | 10 wrong passwords per 15 minutes | username |
 | `POST /signup` | 10 per hour | client IP |
 | `GET /auth/google` | 20 per 5 minutes | client IP |
+| `PUT /profile` with a new password | 10 wrong current passwords per 15 minutes | user |
 
 They use the passkey limiter's store option, now in `utils/rate-limit.js`: in
 memory by default, so the counts are per instance and a restart clears them;
@@ -520,7 +521,7 @@ a role changed directly in SQL also applies at once.
   that belong to a user. Someone holding an old session then stays signed in
   after a Google link, a new password or a deletion, for 24 hours after their
   last request, so for as long as they keep using it. Admin rights still end at
-  once. Production uses Postgres. Before moving sessions to Redis, keep a set
+  once. Postgres is the default. Before moving sessions to Redis, keep a set
   of session ids per user.
 - **Known gap: a request already in progress.** Deleting a session does not
   stop a request that has already loaded it. If that request changes the
@@ -531,3 +532,13 @@ a role changed directly in SQL also applies at once.
   accident that is unlikely, but someone who already has a session and keeps
   sending requests on purpose has a real chance of hitting it. Left as it is;
   closing it needs a version number on the user, checked on every request.
+
+### Changing or setting a password
+
+Changing a password needs the current one. Accounts made or linked by Google
+have none, so there a session has to stand in, and a stolen session must not
+become a permanent password. Those accounts can set one only if the session
+began with a Google sign-in in the last 10 minutes. The thief of an older
+cookie would need the victim's Google account too. A cookie stolen within those
+10 minutes still works. The simpler choice, never allowing it, would leave
+people whose password was removed by a link without one for good.

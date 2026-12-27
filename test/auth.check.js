@@ -445,6 +445,106 @@ test('sign-in: 500 when the session cannot be replaced', async () => {
   assert.ok(!await isSignedIn(client));
 });
 
+// ---------- Edit profile ----------
+// Signs in through the real Google routes. Accounts made this way have no password.
+async function signedInWithGoogle(sub = unique('g-user-')) {
+  fakeGoogle({ userinfo: { sub, email: `${sub}@example.test`, email_verified: true, name: sub } });
+  const client = new Client(base);
+  const state = (await startGoogle(client)).searchParams.get('state');
+  assert.strictEqual((await callback(client, { code: 'c', state })).headers.get('location'), '/pages/dashboard.html');
+  const { json } = await client.get('/get-user');
+  return Object.assign(client, { id: json.userId, name: json.username, email: json.email, sub });
+}
+// Changes a client's stored session, in whichever store the app uses.
+async function editSession(client, edit) {
+  const store = app.get('sessionStore');
+  const sid = decodeURIComponent(client.cookie.split('=')[1]).slice(2).split('.')[0];
+  const session = await new Promise((resolve, reject) => { store.get(sid, (e, s) => (e ? reject(e) : resolve(s))); });
+  edit(session);
+  await new Promise((resolve, reject) => { store.set(sid, session, (e) => (e ? reject(e) : resolve())); });
+}
+const minutesAgo = (minutes) => Date.now() - minutes * 60 * 1000;
+const NEW_PASSWORD = 'another long password';
+
+test('profile: a new password needs the current one', async () => {
+  const user = await signedIn();
+  const change = (currentPassword) => put(user, '/profile', { currentPassword, password: NEW_PASSWORD, bio: 'changed' });
+  let res = await change();
+  assert.deepStrictEqual([res.status, res.json], [400, { error: 'Enter your current password to change it.' }]);
+  assert.strictEqual((await change(5)).status, 400);
+  res = await change('wrong password');
+  assert.deepStrictEqual([res.status, res.json], [403, { error: 'Current password is wrong.' }]);
+  assert.strictEqual((await userRow(user.id)).bio, '', 'nothing else is changed either');
+  assert.strictEqual((await signIn(user.name)).status, 200);
+  assert.strictEqual((await change(PASSWORD)).status, 200);
+  assert.strictEqual((await signIn(user.name, NEW_PASSWORD)).status, 200);
+});
+
+test('profile: 10 wrong current passwords in 15 minutes', async () => {
+  const user = await signedIn();
+  const change = async (currentPassword) => (await put(user, '/profile', { currentPassword, password: NEW_PASSWORD })).status;
+  for (let i = 0; i < 10; i++) assert.strictEqual(await change('wrong password'), 403);
+  assert.strictEqual(await change(PASSWORD), 429);
+  assert.strictEqual((await put(user, '/profile', { bio: 'still works' })).status, 200);
+  assert.strictEqual((await signIn(user.name)).status, 200, 'counted apart from sign-in');
+});
+
+test('profile: without a password, one can be set for 10 minutes after a Google sign-in', async () => {
+  const set = (client) => put(client, '/profile', { password: NEW_PASSWORD });
+  const refused = async (client, label) => {
+    const res = await set(client);
+    assert.deepStrictEqual([res.status, res.json],
+      [403, { error: 'Sign in with Google again to set a password.', signInAgain: true }], label);
+    assert.strictEqual((await userRow(client.id)).password, '');
+  };
+  const user = await signedInWithGoogle();
+  await editSession(user, (s) => { s.signedInAt = minutesAgo(10.1); });
+  await refused(user, 'over 10 minutes ago');
+  await editSession(user, (s) => { delete s.signedInAt; });
+  await refused(user, 'a session from before the sign-in time was stored');
+  await editSession(user, (s) => { s.signedInAt = Date.now(); s.signedInWith = 'passkey'; });
+  await refused(user, 'signed in another way');
+
+  const fresh = await signedInWithGoogle(user.sub);
+  assert.strictEqual(fresh.id, user.id);
+  await editSession(fresh, (s) => { s.signedInAt = minutesAgo(9.5); });
+  assert.strictEqual((await set(fresh)).status, 200);
+  assert.strictEqual((await signIn(user.name, NEW_PASSWORD)).status, 200);
+  assert.strictEqual((await set(fresh)).status, 400, 'from then on the current password is needed');
+});
+
+test('profile: a Google link during a password change wins', async () => {
+  const user = await signedIn();
+  const bcrypt = require('bcrypt');
+  const { compare } = bcrypt;
+  bcrypt.compare = async (...args) => {
+    const matches = await compare(...args);
+    await verify(profile('g-meanwhile', user.email));
+    return matches;
+  };
+  try {
+    assert.strictEqual((await put(user, '/profile', { currentPassword: PASSWORD, password: NEW_PASSWORD })).status, 403);
+  } finally {
+    bcrypt.compare = compare;
+  }
+  assert.strictEqual((await userRow(user.id)).password, '');
+});
+
+test('profile: only the fields that are sent change', async () => {
+  const user = await signedIn();
+  const bio = async () => (await userRow(user.id)).bio;
+  assert.strictEqual((await put(user, '/profile', { bio: ' about me ' })).status, 200);
+  for (const body of [{ username: unique('kept') }, { username: unique('kept'), bio: null }]) {
+    assert.strictEqual((await put(user, '/profile', body)).status, 200);
+    assert.strictEqual(await bio(), 'about me', JSON.stringify(body));
+  }
+  for (const body of [{}, { bio: null }, { bio: 5 }, { username: ['x'] }]) {
+    assert.strictEqual((await put(user, '/profile', body)).status, 400, JSON.stringify(body));
+  }
+  assert.strictEqual((await put(user, '/profile', { bio: '' })).status, 200);
+  assert.strictEqual(await bio(), '', 'an empty bio clears it');
+});
+
 (async () => {
   await createTestDb();
   await flushRedisOnce();

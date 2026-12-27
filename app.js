@@ -12,6 +12,7 @@ const passport = require('passport');
 const { DatabaseError } = require('pg');
 const pool = require('./db');
 const { isAdmin } = require('./utils/auth');
+const { recordSignIn } = require('./utils/sessions');
 const { limiter, MINUTE_MS } = require('./utils/rate-limit');
 
 const app = express();
@@ -369,9 +370,7 @@ app.get(
   (req, res, next) => (req.query.code ? next() : googleFailed(res)),
   passport.authenticate('google', { failureRedirect: '/pages/login.html?error=google' }),
   (req, res, next) => {
-    req.session.username = req.user.Username;
-    req.session.userId = req.user.User_ID;
-    req.session.isAdmin = req.user.Role === 'admin';
+    recordSignIn(req, req.user, 'google');
     // Saved before the redirect, which the browser follows at once
     // (docs/scale/decisions-log.md section 20).
     req.session.save((err) => (err ? next(err) : res.redirect('/pages/dashboard.html')));

@@ -21,9 +21,9 @@ export async function api(url, { method = 'GET', body } = {}) {
     throw Object.assign(new Error('Not logged in'), { status: 401 });
   }
   if (!res.ok) {
-    let msg = '';
-    try { msg = (await res.json()).error; } catch { /* not JSON */ }
-    throw Object.assign(new Error(msg || `Request failed (${res.status})`), { status: res.status });
+    let data = {};
+    try { data = await res.json(); } catch { /* not JSON */ }
+    throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status, signInAgain: data.signInAgain });
   }
   return res.json();
 }

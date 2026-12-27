@@ -28,8 +28,10 @@ const limiter = (name, options) => rateLimit({
 // 10 wrong passwords per 15 minutes for one account, whatever IPs they come
 // from. Each attempt counts as it arrives, so sending many at once doesn't get
 // past the limit, and is taken back unless the answer is `failedStatus`.
-// Keys are hashed, so no username reaches Redis and a long one takes no space.
+// Requests without a password aren't attempts. Keys are hashed, so no username
+// reaches Redis and a long one takes no space.
 const failedPasswordLimiter = (name, account, failedStatus) => limiter(name, {
+  skip: (req) => !req.body.password,
   windowMs: 15 * MINUTE_MS,
   limit: 10,
   keyGenerator: (req) => crypto.createHash('sha256').update(String(account(req))).digest('hex'),

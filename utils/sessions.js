@@ -19,4 +19,22 @@ async function deleteUserSessions(client, userId, keepSid = '') {
   return rowCount;
 }
 
-module.exports = { deleteUserSessions };
+const RECENT_MS = 10 * 60 * 1000;
+
+// Fills a new session after a sign-in. `how` is 'password', 'passkey' or 'google'.
+function recordSignIn(req, user, how) {
+  req.session.username = user.Username;
+  req.session.userId = user.User_ID;
+  req.session.isAdmin = user.Role === 'admin';
+  req.session.signedInAt = Date.now();
+  req.session.signedInWith = how;
+}
+
+// Whether this session began with a sign-in (of that kind, if given) in the
+// last 10 minutes. False for sessions made before the time was stored.
+function signedInRecently(req, how) {
+  const { signedInAt, signedInWith } = req.session;
+  return Date.now() - signedInAt < RECENT_MS && (!how || signedInWith === how);
+}
+
+module.exports = { deleteUserSessions, recordSignIn, signedInRecently };
