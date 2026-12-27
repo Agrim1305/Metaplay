@@ -2601,3 +2601,51 @@ The advisor changed the plan here:
   - runs 2 and 3 of predictions 5 and 7;
   - this section's check of server-side redirects;
   - this note.
+
+## 21. Keeping idle connections for 240 s: prediction (2026-12-27)
+
+**Question.** Does raising the pool's `idleTimeoutMillis` in `db.js` from
+30 s to 240 s remove the reconnect that a request pays after a short quiet
+spell?
+
+**Inputs measured in production by the owner (2026-12-23)**, `db_ms` from
+`/healthz`:
+
+| Reading | db_ms |
+|---|---|
+| new connection | 674 |
+| open connection | 94 |
+| 39 s after the previous query | 688 |
+
+- Neon was awake for the third reading, so 688 ms is the cost of
+  reconnecting, not of waking the database. The pool had closed its idle
+  connection at 30 s.
+- The lab agrees on the shape: at a 95 ms delay with TLS, 781 to 790 ms on a
+  new connection and 97 ms on an open one.
+
+**Prediction, for production after the change:**
+1. A query 39 s after the previous one takes 90 to 105 ms instead of 688:
+   about 590 ms less. The same holds for any gap under 240 s.
+2. A gap over 240 s still pays for a new connection, 650 to 700 ms with Neon
+   awake. So a health check every 5 minutes on an otherwise quiet site
+   gains nothing.
+3. New and open connections themselves cost the same as before.
+
+**What would prove it wrong.** A reading over 200 ms after a 39 s gap, on an
+instance that has not restarted in between. Something other than the pool
+(Neon, or the network path) would then be closing idle connections.
+
+**Costs and unknowns.**
+- `PG_POOL_MAX` still caps connections at 10 per instance. After a burst they
+  stay open for up to 240 s instead of 30 s.
+- 240 s is below the 5 minutes of inactivity after which Neon's free plan
+  suspends the database, so the pool should let go first. Neon's docs (read
+  2026-12-27) don't say whether an open, idle connection delays the suspend.
+  Compute hours after the deploy will show it.
+
+**This changes figures in older entries**, which stay as written: section 1
+("it closes idle connections after 30 s") and section 17 ("keeps idle ones
+for 30 s") describe the pool before this change.
+
+**Actuals: pending.** They need the change deployed and the owner's readings:
+`/healthz` twice in a row, again after 39 s, and again after 250 s.
