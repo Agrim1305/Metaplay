@@ -3,6 +3,7 @@
 // contain, and the RAWG proxy (against a local mock, never the real API).
 // Run: node test/api.check.js [part of a test name]
 const assert = require('assert');
+const http = require('http');
 const { Client: PgClient } = require('pg');
 const { createTestDb } = require('../scripts/create-test-db');
 const { startServer, Client, hasExited } = require('./helpers/server');
@@ -136,6 +137,100 @@ test('social: %, _ and \\ in a search match only themselves', () => withServer({
   assert.deepStrictEqual(await search('/api/groups/search', '0%'), ['100% club']);
   assert.deepStrictEqual(await search('/api/groups/search', '0_c'), []);
   assert.deepStrictEqual(await search('/api/groups/search', 'k\\s'), ['back\\slash']);
+}));
+
+// ---------- RAWG proxy ----------
+// A stand-in for RAWG that can fail: statuses[path] is the status to answer
+// with. Records every call and the most in progress at once.
+async function withRawg(fn) {
+  const mock = { calls: [], peak: 0, statuses: {} };
+  let inProgress = 0;
+  const upstream = http.createServer((req, res) => {
+    const { pathname, searchParams } = new URL(req.url, 'http://mock');
+    mock.calls.push({ path: pathname, query: Object.fromEntries(searchParams) });
+    inProgress += 1;
+    mock.peak = Math.max(mock.peak, inProgress);
+    setTimeout(() => {
+      inProgress -= 1;
+      const id = Number(pathname.split('/')[2]);
+      res.writeHead(mock.statuses[pathname] || 200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(id ? { id, name: `Game ${id}` } : { results: [] }));
+    }, 10);
+  });
+  await new Promise((r) => upstream.listen(0, '127.0.0.1', r));
+  try {
+    await withServer({ env: { RAWG_BASE_URL: `http://127.0.0.1:${upstream.address().port}` } }, async (server) => {
+      const user = await signedIn(server);
+      await fn(user, mock, (ids) => user.post('/rawg/games/batch', { ids }));
+    });
+  } finally {
+    upstream.close();
+  }
+}
+const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+test('rawg: a batch takes at most 40 different games, 5 at a time', () => withRawg(async (user, mock, batch) => {
+  assert.strictEqual((await batch(range(1, 41))).status, 400, '41 games');
+  assert.strictEqual(mock.calls.length, 0, 'refused before calling RAWG');
+  const res = await batch([...range(1, 40), 1, 2, 3]);
+  assert.strictEqual(res.status, 200, '40 games and some repeats');
+  assert.deepStrictEqual(Object.keys(res.json).map(Number), range(1, 40));
+  assert.strictEqual(mock.calls.length, 40, 'one call per game');
+  assert.strictEqual(mock.peak, 5);
+}));
+
+test('rawg: a batch ignores ids that are not positive integers', () => withRawg(async (user, mock, batch) => {
+  const res = await batch(['abc', '7/screenshots', '7?x=1', -1, 0, 1.5, 1e21, null, {}, 7]);
+  assert.strictEqual(res.status, 200);
+  assert.deepStrictEqual(Object.keys(res.json), ['7']);
+  assert.deepStrictEqual(mock.calls.map((c) => c.path), ['/games/7']);
+}));
+
+test('rawg: a batch remembers games RAWG does not have', () => withRawg(async (user, mock, batch) => {
+  mock.statuses = { '/games/8': 404, '/games/9': 500 };
+  for (let i = 0; i < 2; i++) assert.deepStrictEqual((await batch([8, 9])).json, {});
+  const count = (path) => mock.calls.filter((c) => c.path === path).length;
+  assert.strictEqual(count('/games/8'), 1, 'a 404 is cached');
+  assert.strictEqual(count('/games/9'), 2, 'other errors are not');
+  assert.strictEqual((await user.get('/rawg/games/8')).status, 404, 'the details route still answers 404');
+}));
+
+test('rawg: listings forward only the parameters the pages use', () => withRawg(async (user, mock) => {
+  const used = {
+    page: '2', page_size: '24', search: 'a b', search_precise: 'true', genres: 'action,indie',
+    parent_platforms: '1,2', dates: '2026-01-01,2026-02-01', ordering: '-added'
+  };
+  await user.get(`/rawg/games?${new URLSearchParams({ ...used, key: 'other', extra: '1' })}`);
+  assert.deepStrictEqual(mock.calls[0].query, { ...used, key: 'unused-in-tests' });
+  await user.get(`/rawg/games?${new URLSearchParams({ extra: '2', ...used })}`);
+  assert.strictEqual(mock.calls.length, 1, 'an ignored parameter does not miss the cache');
+  await user.get('/rawg/games?page[]=1&page[a]=2');
+  assert.deepStrictEqual(mock.calls[1].query, { key: 'unused-in-tests' }, 'only plain strings are forwarded');
+}));
+
+test('rawg: 401 and 403 from RAWG become 502 on every route', () => withRawg(async (user, mock, batch) => {
+  for (const status of [401, 403]) {
+    mock.statuses = { '/games': status, '/games/5': status, '/games/5/screenshots': status };
+    for (const path of ['/rawg/public/trending', '/rawg/games', '/rawg/games/5', '/rawg/games/5/screenshots']) {
+      const res = await user.get(path);
+      assert.strictEqual(res.status, 502, `${path} on ${status}`);
+      assert.ok(!JSON.stringify(res.json).includes(status), `${path} does not pass ${status} on in the body`);
+    }
+    assert.strictEqual((await batch([5, 6])).status, 502, `batch on ${status}`);
+  }
+  mock.statuses = { '/games/5': 429 };
+  assert.strictEqual((await user.get('/rawg/games/5')).status, 429, 'other statuses pass through');
+}));
+
+test('rawg: the cache keeps 300 entries and drops the oldest', () => withRawg(async (user, mock, batch) => {
+  await user.get('/rawg/games/1');
+  await user.get('/rawg/games/2');
+  for (let from = 3; from <= 301; from += 40) await batch(range(from, Math.min(from + 39, 301)));
+  assert.strictEqual(mock.calls.length, 301);
+  await user.get('/rawg/games/2');
+  assert.strictEqual(mock.calls.length, 301, 'the second oldest is still cached');
+  await user.get('/rawg/games/1');
+  assert.strictEqual(mock.calls.length, 302, 'the oldest was dropped');
 }));
 
 (async () => {

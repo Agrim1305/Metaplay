@@ -9,26 +9,34 @@ const { ensureAuth } = require("../utils/auth");
 const { RAWG_API_KEY } = process.env;
 const RAWG = process.env.RAWG_BASE_URL || "https://api.rawg.io/api";
 
-// Simple in-memory cache with TTL
+// Simple in-memory cache with TTL and a size cap
 const cache = new Map();
 const CACHE_TTL = 1000 * 60 * 60; // 1 hour
+const MISSING_TTL = 1000 * 60 * 10; // games RAWG answers 404 for: 10 minutes
+const CACHE_MAX = 300;
 
 function getCached(key) {
   const item = cache.get(key);
   if (!item) return null;
-  if (Date.now() - item.timestamp > CACHE_TTL) {
+  if (Date.now() > item.expires) {
     cache.delete(key);
     return null;
   }
   return item.data;
 }
 
-function setCached(key, data) {
-  cache.set(key, {
-    data,
-    timestamp: Date.now(),
-  });
+function setCached(key, data, ttl = CACHE_TTL) {
+  // A Map keeps insertion order: delete first so a refreshed entry counts as
+  // new, then the first key is always the oldest.
+  cache.delete(key);
+  cache.set(key, { data, expires: Date.now() + ttl });
+  if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
 }
+
+// 401 and 403 from RAWG are about our API key, not the user. Passed on, a 401
+// would make the pages send a signed-in user to the login page.
+const refusedKey = (status) => status === 401 || status === 403;
+const statusFor = (upstream) => (refusedKey(upstream) ? 502 : upstream);
 
 // Fetch with a hard timeout so a slow/hanging RAWG upstream fails fast with a
 // clean error instead of stalling until Railway's gateway returns a 502.
@@ -70,7 +78,7 @@ router.get("/public/trending", async (req, res) => {
   });
   try {
     const rawgResp = await fetchWithTimeout(`${RAWG}/games?${params}`);
-    if (!rawgResp.ok) return res.status(rawgResp.status).json({ error: "RAWG fetch failed" });
+    if (!rawgResp.ok) return res.status(statusFor(rawgResp.status)).json({ error: "RAWG fetch failed" });
     const data = await rawgResp.json();
     const games = (data.results || [])
       .filter((g) => g.background_image)
@@ -99,8 +107,8 @@ router.get("/games/:id/screenshots", async (req, res) => {
     );
     if (!rawgResp.ok) {
       return res
-        .status(rawgResp.status)
-        .json({ error: "RAWG fetch failed", status: rawgResp.status });
+        .status(statusFor(rawgResp.status))
+        .json({ error: "RAWG fetch failed", status: statusFor(rawgResp.status) });
     }
     const data = stripKey(await rawgResp.json());
     setCached(`shots:${gameId}`, data);
@@ -135,8 +143,8 @@ router.get("/games/:id", async (req, res) => {
     if (!rawgResp.ok) {
       // Forward RAWG's status code (e.g. 404 or 429)
       return res
-        .status(rawgResp.status)
-        .json({ error: "RAWG fetch failed", status: rawgResp.status });
+        .status(statusFor(rawgResp.status))
+        .json({ error: "RAWG fetch failed", status: statusFor(rawgResp.status) });
     }
     const data = await rawgResp.json();
     setCached(`game:${gameId}`, data);
@@ -149,7 +157,12 @@ router.get("/games/:id", async (req, res) => {
   }
 });
 
-// Batch fetch multiple games by IDs
+// Batch fetch multiple games by IDs. Games that could not be fetched are left
+// out of the answer. The time limit is for the whole batch, so a hanging RAWG
+// can't hold it open for one timeout per game.
+const BATCH_MAX = 40;
+const BATCH_PARALLEL = 5; // per request
+const BATCH_TIMEOUT_MS = 20000;
 router.post("/games/batch", async (req, res) => {
   const { ids } = req.body;
 
@@ -157,74 +170,85 @@ router.post("/games/batch", async (req, res) => {
     return res.status(400).json({ error: "Invalid game IDs" });
   }
 
-  // Filter out invalid IDs and check cache
-  const validIds = ids.filter(
-    (id) => !isNaN(parseInt(id, 10)) && parseInt(id, 10) > 0,
-  );
-  const results = {};
-  const uncachedIds = [];
-
-  // Check cache for each ID
-  validIds.forEach((id) => {
-    const cached = getCached(`game:${id}`);
-    if (cached) {
-      results[id] = cached;
-    } else {
-      uncachedIds.push(id);
-    }
-  });
-
-  // If all games were cached, return immediately
-  if (uncachedIds.length === 0) {
-    return res.json(results);
+  // Positive integers only, each once
+  const validIds = [...new Set(
+    ids.filter((id) => /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id))).map(Number),
+  )];
+  if (validIds.length > BATCH_MAX) {
+    return res.status(400).json({ error: `At most ${BATCH_MAX} games per request` });
   }
 
-  // Fetch uncached games in parallel
-  try {
-    const fetchPromises = uncachedIds.map((id) =>
-      fetchWithTimeout(
-        `${RAWG}/games/${id}?key=${RAWG_API_KEY}`,
-      )
-        .then((response) => (response.ok ? response.json() : null))
-        .then((data) => {
-          if (!data || !data.id) return; // 404/429/etc: leave it out, never cache errors
-          setCached(`game:${id}`, data);
-          results[id] = data;
-        })
-        .catch(() => null),
-    );
+  const results = {};
+  const queue = [];
+  validIds.forEach((id) => {
+    const cached = getCached(`game:${id}`);
+    if (cached) results[id] = cached;
+    else if (!getCached(`missing:${id}`)) queue.push(id);
+  });
 
-    await Promise.all(fetchPromises);
+  const deadline = Date.now() + BATCH_TIMEOUT_MS;
+  let refused = false;
+  const worker = async () => {
+    while (queue.length && !refused && Date.now() < deadline) {
+      const id = queue.shift();
+      try {
+        const response = await fetchWithTimeout(
+          `${RAWG}/games/${id}?key=${RAWG_API_KEY}`,
+          deadline - Date.now(),
+        );
+        if (refusedKey(response.status)) refused = true;
+        else if (response.status === 404) setCached(`missing:${id}`, true, MISSING_TTL);
+        else if (response.ok) {
+          const data = await response.json();
+          if (data && data.id) {
+            setCached(`game:${id}`, data);
+            results[id] = data;
+          }
+        }
+      } catch (err) {
+        // Timeout or network failure: leave this game out
+      }
+    }
+  };
+
+  try {
+    await Promise.all(Array.from({ length: BATCH_PARALLEL }, worker));
+    if (refused) return res.status(502).json({ error: "RAWG fetch failed", status: 502 });
     return res.json(results);
   } catch (err) {
     return res.status(500).json({ error: "Internal server error" });
   }
 });
 
-// Proxy a search or listing request to RAWG.io, forwarding all query params.
+// The listing parameters public/js sends (discover.js, home.js, game.js,
+// ui/releaseSchedule.js). A page that needs another one must add it here.
+const LIST_PARAMS = [
+  "page", "page_size", "search", "search_precise", "genres", "parent_platforms", "dates", "ordering",
+];
+
+// Proxy a search or listing request to RAWG.io, forwarding only LIST_PARAMS.
 // Now cached (keyed by the full query) and timeout-bounded — this is the
 // route that was returning 502 on the slow date-range "Trending" query.
 router.get("/games", async (req, res) => {
-  // Build query with API key and client parameters
-  const params = new URLSearchParams({
-    key: RAWG_API_KEY,
-    ...req.query,
-  }).toString();
-  const url = `${RAWG}/games?${params}`;
+  const query = new URLSearchParams(
+    LIST_PARAMS.filter((name) => typeof req.query[name] === "string")
+      .map((name) => [name, req.query[name]]),
+  );
 
-  // Cache key = the client query (exclude the API key so it isn't stored).
-  const cacheKey = `games:${new URLSearchParams(req.query).toString()}`;
+  // Cache key = the forwarded query (exclude the API key so it isn't stored).
+  const cacheKey = `games:${query}`;
   const cached = getCached(cacheKey);
   if (cached) {
     return res.json(cached);
   }
 
+  query.set("key", RAWG_API_KEY);
   try {
-    const rawgResp = await fetchWithTimeout(url);
+    const rawgResp = await fetchWithTimeout(`${RAWG}/games?${query}`);
     if (!rawgResp.ok) {
       return res
-        .status(rawgResp.status)
-        .json({ error: "RAWG fetch failed", status: rawgResp.status });
+        .status(statusFor(rawgResp.status))
+        .json({ error: "RAWG fetch failed", status: statusFor(rawgResp.status) });
     }
     const data = stripKey(await rawgResp.json());
     setCached(cacheKey, data);
