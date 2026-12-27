@@ -256,7 +256,48 @@ button.chip:hover { background: var(--track); }
   .stk-pic { aspect-ratio: 1; }
 }
 
+/* ---------- Game picture ---------- */
+.pics, .grid-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.pic { position: relative; aspect-ratio: 16 / 9; border-radius: var(--r-pic); overflow: hidden; background: var(--field); }
+.pic-link { position: absolute; inset: 0; border-radius: inherit; text-decoration: none; }
+.pic-link img { position: relative; width: 100%; height: 100%; object-fit: cover; }
+.pic-link:focus-visible { outline-offset: -3px; }
+.pic-link:focus-visible::before { content: ""; position: absolute; z-index: 2; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--coral), inset 0 0 0 6px var(--bg); }
+.on-pic { font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -0.01em; }
+.on-pic > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.pic-chip { position: absolute; z-index: 2; right: 12px; top: 12px; padding: 0; border: 0; border-radius: 11px; background: none; }
+.face { display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 6px; border-radius: 11px; background: rgba(11, 11, 15, 0.92); font-size: 30px; line-height: 1; }
+span.face-at { position: absolute; z-index: 2; right: 12px; top: 12px; }
+.pic-chip:focus-visible { outline-offset: -3px; box-shadow: 0 0 0 3px var(--bg); }
+.status-menu { position: fixed; inset: auto; margin: 0; }
+.menu [aria-checked="true"] { background: var(--raised); }
+.menu [aria-checked="true"]::after { content: ""; width: 8px; height: 8px; margin-left: auto; border-radius: 50%; background: var(--ink); }
+@media (max-width: 1100px) { .pics, .grid-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+  .pics, .grid-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .on-pic { padding: 40px 11px 9px; font-size: 16px; background: linear-gradient(to top, rgba(11, 11, 15, 0.94), rgba(11, 11, 15, 0.8) calc(100% - 40px), rgba(11, 11, 15, 0.45) calc(100% - 20px), transparent); }
+  /* The chip looks 36px, the button around it is 44px. */
+  .pic-chip { right: 4px; top: 4px; padding: 4px; }
+  .face { min-width: 36px; height: 36px; font-size: 25px; }
+  span.face-at { right: 8px; top: 8px; }
+}
+
+/* ---------- Loading, empty, toast ---------- */
+.blank { border-radius: var(--r-pic); box-shadow: inset 0 0 0 2px var(--track); aspect-ratio: 16 / 9; }
+.note { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; color: var(--ink-2); }
+.toast-region { position: fixed; right: 24px; bottom: 24px; z-index: 100; pointer-events: none; }
+.toast { pointer-events: auto; display: flex; align-items: center; gap: 16px; max-width: 440px; min-height: 60px; padding: 8px 8px 8px 20px; border-radius: var(--r-control); background: var(--raised); box-shadow: inset 0 0 0 1px var(--edge), 0 16px 40px rgba(0, 0, 0, 0.6); }
+.toast span { min-width: 0; overflow-wrap: anywhere; }
+.toast:not(:has(button)) { padding-right: 20px; }
+.toast button { flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 9px; background: var(--ink); color: var(--bg); font-weight: 650; }
+@media (max-width: 700px) { .toast-region { left: 16px; right: 16px; bottom: 16px; } .toast { max-width: none; justify-content: space-between; } }
+
 /* ---------- Motion: a picture zooms on hover, a score fills when you set it. Nothing else. ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .pic-link img { transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .pic:hover .pic-link img { transform: scale(1.05); }
+  .sl-row .c { transition: background-color 0.12s linear calc(var(--i) * 20ms); }
+}
 
 /* ================================================================
    Old page styles. Each block goes when its page is rebuilt.
@@ -311,45 +352,6 @@ button.chip:hover { background: var(--track); }
 }
 .cov.shade::after { background: linear-gradient(to top, rgba(14, 15, 17, 0.8), transparent 55%); }
 
-.grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 24px 16px; }
-@media (max-width: 640px) { .grid-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; } }
-.card { position: relative; display: flex; flex-direction: column; gap: 10px; min-width: 0; container-type: inline-size; }
-.card .cov { aspect-ratio: 16 / 10; }
-.card:hover .cov, .card:focus-within .cov { box-shadow: 0 0 0 2px var(--ink); }
-.card .cov .meta-badge { position: absolute; left: 8px; top: 8px; z-index: 1; padding: 2px 5px; }
-.card-title {
-  display: block; font-size: 14px; font-weight: 500; text-decoration: none;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.card-title:focus-visible { outline: none; }
-/* stretched link: the whole tile opens the game page; quick actions sit above it */
-.card-title::after { content: ""; position: absolute; inset: 0; z-index: 1; }
-.card-meta {
-  display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 2px;
-  font-size: 13px; color: var(--ink-3); min-height: 20px;
-}
-.card-meta > span:first-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card-mine { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
-.card-mine .ic { width: 15px; height: 15px; }
-.card-mine.scored { color: var(--ink); font-family: var(--font-mono); font-size: 12px; }
-.card-mine.rate { color: var(--brand); }
-.qa { position: absolute; top: 6px; right: 6px; z-index: 2; display: flex; gap: 4px; opacity: 0; }
-.card:hover .qa, .card:focus-within .qa { opacity: 1; }
-.qa button {
-  width: 32px; height: 32px; padding: 0; border-radius: var(--r-control); border: 0;
-  background: rgba(14, 15, 17, 0.88); display: grid; place-items: center;
-}
-.qa button:hover { background: #0E0F11; }
-.qa button[aria-pressed="true"] { background: var(--ink); }
-/* Touch: always visible, along the bottom edge of the 16:10 cover (62.5% of card width) */
-@media (hover: none) { .qa { opacity: 1; top: calc(62.5cqw - 38px); } }
-@media (hover: none) and (pointer: coarse) { .qa { top: calc(62.5cqw - 50px); } }
-@media (pointer: coarse) {
-  .qa button { width: 44px; height: 44px; }
-  .btn-sm, .chip, .seg button { min-height: 44px; }
-  .pips button { height: 44px; }
-}
-
 /* Rows (list items with a thumb) */
 .row {
   display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: center; gap: 16px;
@@ -375,21 +377,6 @@ button.chip:hover { background: var(--track); }
 .sk-line.short { width: 40%; }
 .sk-row { display: grid; grid-template-columns: 96px 1fr; gap: 16px; align-items: center; padding: 8px; }
 .sk-row .sk-thumb { height: 60px; }
-
-/* ---------- Toast ---------- */
-.toast-region {
-  position: fixed; right: 24px; bottom: 24px; z-index: 100;
-  display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none;
-}
-.toast {
-  pointer-events: auto; display: flex; align-items: center; gap: 16px; max-width: 420px; min-height: 48px;
-  padding: 8px 8px 8px 16px; border-radius: var(--r-panel); background: var(--raised); border: 1px solid var(--line);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); font-size: 14px;
-}
-.toast:not(:has(button)) { padding-right: 16px; }
-.toast button { flex-shrink: 0; height: 32px; padding: 0 12px; border-radius: var(--r-control); border: 1px solid var(--line); background: transparent; color: var(--ink); font-weight: 500; }
-.toast button:hover { background: var(--surface); }
-@media (max-width: 640px) { .toast-region { left: 16px; right: 16px; bottom: 16px; align-items: stretch; } .toast { max-width: none; } }
 
 /* ---------- Avatars ---------- */
 .ava {

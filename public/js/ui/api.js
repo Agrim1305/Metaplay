@@ -1,11 +1,11 @@
 // Fetch helpers plus the two pieces of per-user state most pages share:
 // the signed-in user and the library (game id -> status).
 
-// The DB keeps the original status names; the UI uses the shelf names.
+// The DB keeps the original status names; the UI says Want, Playing and Finished.
 export const STATUS = {
-  wishlist: { db: 'wishlist', label: 'Wishlist', icon: 'bookmark', cls: 'c-wish' },
+  wishlist: { db: 'wishlist', label: 'Want', icon: 'bookmark', cls: 'c-wish' },
   playing: { db: 'collection', label: 'Playing', icon: 'play_arrow', cls: 'c-play' },
-  completed: { db: 'played', label: 'Completed', icon: 'check', cls: 'c-done' },
+  completed: { db: 'played', label: 'Finished', icon: 'check', cls: 'c-done' },
 };
 export const fromDb = { wishlist: 'wishlist', collection: 'playing', played: 'completed' };
 

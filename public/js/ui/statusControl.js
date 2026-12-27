@@ -1,4 +1,5 @@
-// Library status: one shared optimistic setter (with Undo) and the segmented control.
+// Library status: one shared optimistic setter (with Undo), the segmented control, and the
+// small menu a game picture's chip opens.
 import { STATUS, api, library } from './api.js';
 import { html, el, icon } from './dom.js';
 import { toast } from './toast.js';
@@ -25,7 +26,7 @@ export async function changeStatus(game, next) {
     toast(`Couldn’t update ${name}. ${err.message}`);
     return;
   }
-  toast(next ? `${name} moved to ${STATUS[next].label}` : `${name} removed from your library`, {
+  toast(next ? `${name}: ${STATUS[next].label}` : `${name} removed from your library`, {
     undo: () => apply(lib, game, prev).catch(() => toast(`Couldn’t undo. Try again.`)),
   });
 }
@@ -41,7 +42,7 @@ export function onStatus(gameId, fn, node) {
   document.addEventListener('library:change', handler);
 }
 
-// Segmented Wishlist / Playing / Completed. Clicking the active segment removes the game.
+// Segmented Want / Playing / Finished. Clicking the active segment removes the game.
 export function statusControl(game) {
   const root = el(html`<div class="seg" role="group" aria-label="Library status">
     ${Object.entries(STATUS).map(([key, s]) => html`
@@ -57,4 +58,43 @@ export function statusControl(game) {
     root.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.status === status)));
   }, root);
   return root;
+}
+
+// One menu for the page, opened next to the button that asked for it. `popover` gives Esc, a
+// press outside, the top layer (so no picture clips it) and focus back on the button.
+let menu;
+export async function openStatusMenu(button, game) {
+  const lib = await library().catch(() => new Map());
+  const now = lib.get(game.id) || null;
+  if (!menu) {
+    menu = el(html`<div class="menu status-menu" popover role="menu"></div>`);
+    menu.addEventListener('keydown', (e) => {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (e.key === 'Tab') menu.hidePopover();
+      if (!step) return;
+      e.preventDefault();
+      const items = [...menu.children];
+      items[(items.indexOf(document.activeElement) + step + items.length) % items.length].focus();
+    });
+    document.body.append(menu);
+    // It is placed once, when it opens, so it closes instead of drifting away from its button.
+    addEventListener('scroll', () => menu.hidePopover(), { passive: true, capture: true });
+    addEventListener('resize', () => menu.hidePopover());
+  }
+  menu.setAttribute('aria-label', `Status of ${game.name}`);
+  menu.innerHTML = html`
+    ${Object.entries(STATUS).map(([key, s]) => html`<button type="button" role="menuitemradio" tabindex="-1" aria-checked="${key === now}" data-status="${key}">${icon(s.icon, { cls: s.cls })}${s.label}</button>`)}
+    ${now ? html`<button type="button" role="menuitem" tabindex="-1" data-status="">${icon('close')}Remove</button>` : ''}`;
+  menu.onclick = (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    menu.hidePopover();
+    changeStatus(game, b.dataset.status || null);
+  };
+  menu.showPopover();
+  const at = button.getBoundingClientRect();
+  const { offsetWidth: w, offsetHeight: h } = menu;
+  menu.style.left = `${Math.max(8, Math.min(at.right - w, innerWidth - w - 8))}px`;
+  menu.style.top = `${at.bottom + 8 + h > innerHeight ? Math.max(8, at.top - 8 - h) : at.bottom + 8}px`;
+  (menu.querySelector('[aria-checked="true"]') || menu.firstElementChild).focus({ preventScroll: true });
 }
