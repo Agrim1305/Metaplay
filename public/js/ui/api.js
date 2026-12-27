@@ -5,7 +5,7 @@
 export const STATUS = {
   wishlist: { db: 'wishlist', label: 'Wishlist', icon: 'bookmark', cls: 'c-wish' },
   playing: { db: 'collection', label: 'Playing', icon: 'play_arrow', cls: 'c-play' },
-  completed: { db: 'played', label: 'Completed', icon: 'check_circle', cls: 'c-done' },
+  completed: { db: 'played', label: 'Completed', icon: 'check', cls: 'c-done' },
 };
 export const fromDb = { wishlist: 'wishlist', collection: 'playing', played: 'completed' };
 

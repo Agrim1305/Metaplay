@@ -153,7 +153,6 @@ async function loadTrending() {
     onStatus(g.id, (s) => {
       status = s;
       wish.setAttribute('aria-pressed', String(s === 'wishlist'));
-      wish.querySelector('.ms').classList.toggle('f', s === 'wishlist');
       wish.querySelector('span:last-child').textContent = s === 'wishlist' ? 'On your wishlist' : 'Wishlist';
     }, wish);
     wish.addEventListener('click', () => changeStatus(g, status === 'wishlist' ? null : 'wishlist'));
