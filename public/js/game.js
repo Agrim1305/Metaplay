@@ -1,331 +1,219 @@
-// Game page: replaces the old game modal on every page.
+// Game page: its art and scores, your score and review, how long it is, and what it is.
 import './ui/nav.js';
-import { api, rawg, myReviews, fromDb, STATUS, upstreamMessage } from './ui/api.js';
-import { html, icon, params, ago, initials } from './ui/dom.js';
-import { coverImg, covStyle } from './ui/art.js';
-import { statusControl, onStatus } from './ui/statusControl.js';
-import { scorePips, SCORE_WORDS } from './ui/scorePips.js';
+import { api, rawg, library, myReviews, batch, fromDb, STATUS, upstreamMessage } from './ui/api.js';
+import { html, el, icon, params, sentences } from './ui/dom.js';
+import { artOf, sized } from './ui/art.js';
+import { avatar } from './ui/avatar.js';
+import { ring } from './ui/ring.js';
+import { scoreLine } from './ui/scoreLine.js';
+import { lengthRows, lengthBars } from './ui/lengthBars.js';
+import { statusControl } from './ui/statusControl.js';
 import { gameCard } from './ui/gameCard.js';
-import { skeletonCards, loaded } from './ui/skeleton.js';
+import { loaded } from './ui/skeleton.js';
 import { toast } from './ui/toast.js';
 
 const root = document.getElementById('game');
 const id = Number(params().get('id'));
-
-const fmtDate = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-const band = (m) => (m >= 90 ? 'hi' : m >= 75 ? 'mid' : 'lo');
-const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? u : '');
-const HINT = { wishlist: 'On your wishlist', playing: 'On your Playing shelf', completed: 'On your Completed shelf' };
-const RATING_COLORS = { exceptional: 'var(--meta-high)', recommended: 'var(--completed)', meh: 'var(--wishlist)', skip: 'var(--brand)' };
-const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const blanks = (n) => html`${Array.from({ length: n }, () => html`<div class="pic"></div>`)}`;
 
 function fail(err) {
   loaded(root);
   const notFound = !err || err.status === 404 || err.status === 400;
-  root.innerHTML = html`<main class="page"><div class="empty boxed" role="alert">
-    <span>${notFound ? 'We couldn’t find that game.' : upstreamMessage(err)}</span>
-    ${notFound
-    ? html`<a class="btn btn-secondary" href="/pages/discover.html">Browse games</a>`
-    : html`<button type="button" class="btn btn-secondary" id="retry">Try again</button>`}
-  </div></main>`;
+  root.innerHTML = html`<main class="band wrap"><h1>${notFound ? 'Game not found' : 'No answer'}</h1>
+    <div class="note fail" role="alert"><span>${notFound ? 'There’s no game at this address.' : upstreamMessage(err)}</span>
+      ${notFound
+    ? html`<a class="btn btn-secondary btn-sm" href="/pages/discover.html">Find a game</a>`
+    : html`<button type="button" class="btn btn-secondary btn-sm" id="retry">Try again</button>`}</div></main>`;
   const retry = root.querySelector('#retry');
   if (retry) retry.addEventListener('click', () => location.reload());
 }
 
-function factsLine(g) {
-  const released = g.released ? new Date(`${g.released}T00:00:00`) : null;
-  const when = g.tba || !released
-    ? 'Release date TBA'
-    : `${released > new Date() ? 'Releases' : 'Released'} ${fmtDate(g.released)}`;
-  return [
-    g.developers && g.developers[0] && g.developers[0].name,
-    when,
-    (g.platforms || []).map((p) => p.platform.name).slice(0, 6).join(', '),
-  ].filter(Boolean).map((s) => `${s}.`).join(' ');
-}
+const average = (friends) => {
+  const scores = friends.filter((f) => f.rating).map((f) => Number(f.rating));
+  return scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
+};
+const day = (g, options) => new Date(`${g.released}T00:00:00`).toLocaleDateString('en-GB', options);
 
-function render(g) {
+// review: yours, null for none, undefined when it couldn't be loaded.
+function render(g, friends, review) {
   const upcoming = !g.released || new Date(`${g.released}T00:00:00`) > new Date();
-  const paras = (g.description_raw || '').split(/\n+/).map((s) => s.trim()).filter(Boolean);
-  const lead = paras[0] && paras[0].length < 220 ? 2 : 1;
-  const ratings = (g.ratings || []).slice().sort((a, b) => b.id - a.id);
+  const [short, full] = sentences(g.description_raw || '');
+  const facts = [
+    ...(g.genres || []).map((x) => x.name),
+    ...(g.parent_platforms || g.platforms || []).map((p) => p.platform.name),
+    g.esrb_rating && g.esrb_rating.name,
+    !g.released ? 'No release date yet' : upcoming ? `Out ${day(g, { day: 'numeric', month: 'short', year: 'numeric' })}` : day(g, { month: 'short', year: 'numeric' }),
+    g.developers && g.developers[0] && g.developers[0].name,
+  ].filter(Boolean);
   const genre = g.genres && g.genres[0];
-  const website = safeUrl(g.website);
-  const details = [
-    ['Developer', (g.developers || []).map((d) => d.name).join(', ')],
-    ['Publisher', (g.publishers || []).map((d) => d.name).join(', ')],
-    ['Released', g.released ? fmtDate(g.released) : 'TBA'],
-    ['Average playtime', g.playtime ? `${g.playtime} hours` : ''],
-    ['ESRB', g.esrb_rating && g.esrb_rating.name],
-  ].filter(([, v]) => v);
+  const unscored = friends.filter((f) => !f.rating && STATUS[fromDb[f.status]]);
+  const size = g.name.length > 30 ? 'long' : g.name.length > 14 ? 'mid' : '';
 
   loaded(root);
-  root.innerHTML = html`
-  <section class="g-hero" aria-label="Game header">
-    <div class="g-backdrop cov" aria-hidden="true" style="${covStyle(g.id)}">${coverImg(g.background_image, 1280, true)}</div>
-    <div class="g-hero-in">
-      <a class="g-back" href="/pages/dashboard.html">${icon('arrow_back')}Back</a>
-      <div class="g-head">
-        <div class="g-title-block">
-          ${g.genres && g.genres.length ? html`<div class="g-genres">${g.genres.map((x) => x.name).join(', ')}</div>` : ''}
-          <h1>${g.name}</h1>
-          <div class="g-facts">${factsLine(g)}</div>
-        </div>
-        <dl class="g-scores">
-          <div><dt>Metacritic</dt><dd class="${g.metacritic ? band(g.metacritic) : 'lo'}">${g.metacritic || '–'}</dd></div>
-          <div><dt>RAWG</dt><dd>${g.rating ? g.rating.toFixed(1) : '–'}<small>/5</small></dd></div>
-          <div><dt>You</dt><dd><span id="you-score">–</span><small>/10</small></dd></div>
-        </dl>
+  root.innerHTML = html`<main>
+    <section class="hero hero-game" aria-labelledby="name">
+      <div class="hero-art">${artOf(g, 1280, true)}</div>
+      <div class="hero-in wrap">
+        <div class="hero-main"><h1 id="name" class="${size}">${g.name}</h1><div class="flow" id="status"></div></div>
+        <div class="rings">${ring(g.metacritic, 100, 'Critics')}${ring(g.rating, 5, 'Players')}${ring(average(friends), 10, 'Friends')}</div>
       </div>
-      <div class="g-actions">
-        <span id="status-slot"></span>
-        <span class="g-hint" id="status-hint" aria-live="polite"></span>
-        ${upcoming ? '' : html`<a class="btn btn-primary push" href="#review" id="write-review">Write a review</a>`}
-        <button type="button" class="btn btn-secondary btn-icon ${upcoming ? 'push' : ''}" id="share" aria-label="Share game">${icon('ios_share')}</button>
+    </section>
+
+    <section class="wrap shots" id="shots" aria-label="Screenshots" aria-busy="true">${blanks(3)}</section>
+
+    <section class="band wrap" id="review" aria-labelledby="review-h">
+      <div class="band-head review-head"><h2 id="review-h">Your score</h2><button type="button" class="linkbtn" id="delete-review" hidden>Delete</button></div>
+      <div id="score"></div>
+      ${unscored.length ? html`<ul class="havers">${unscored.map((f) => {
+    const s = STATUS[fromDb[f.status]];
+    return html`<li>${avatar(f.username, 36, '')}<span>${f.username}</span>${icon(s.icon, { cls: s.cls, label: s.label })}</li>`;
+  })}</ul>` : ''}
+    </section>
+
+    <section class="band wrap two">
+      <div id="length" hidden><h2>How long is it?</h2><div id="bars"></div></div>
+      <div><h2>What is it?</h2>
+        ${short ? html`<p class="lead" id="about">${short}</p>` : ''}
+        ${full !== short ? html`<button type="button" class="linkbtn" id="more" aria-expanded="false" aria-controls="about">Read more</button>` : ''}
+        <ul class="chips">${facts.map((f) => html`<li class="chip">${f}</li>`)}</ul>
       </div>
-    </div>
-  </section>
-  <main class="g-main">
-    <div class="g-primary">
-      <section class="shots" aria-labelledby="shots-h" hidden>
-        <h2 id="shots-h">Screenshots</h2>
-        <div class="cov shot-main" style="${covStyle(g.id)}"></div>
-        <div class="shot-thumbs rail" role="group" aria-label="Pick a screenshot"></div>
-      </section>
-      <section class="about" aria-labelledby="about-h">
-        <h2 id="about-h">About</h2>
-        ${paras.length ? paras.slice(0, lead).map((p) => html`<p>${p}</p>`) : html`<p class="muted">RAWG doesn’t have a description for this game yet.</p>`}
-        ${paras.length > lead ? html`
-          <div id="about-more" hidden>${paras.slice(lead).map((p) => html`<p>${p}</p>`)}</div>
-          <button type="button" class="linkbtn" aria-expanded="false" aria-controls="about-more" id="about-toggle">Read more</button>` : ''}
-      </section>
-      <section class="review-form" id="review" aria-labelledby="review-h">
-        <div class="head"><h2 id="review-h">Your review</h2><span class="faint" id="edited"></span></div>
-        ${upcoming ? html`<p class="muted">You can review this once it’s out. Add it to your wishlist to see it on your release schedule.</p>` : html`
-        <div class="stack-sm">
-          <span class="score-line" id="score-line">Pick a score out of 10</span>
-          <div id="pips-slot"></div>
-        </div>
-        <label class="field">Review
-          <textarea class="input" id="review-text" rows="4" maxlength="1000" placeholder="What did you think? (optional)"></textarea>
-        </label>
-        <div class="btn-row">
-          <button type="button" class="btn btn-primary" id="save-review">Save review</button>
-          <button type="button" class="btn btn-secondary" id="delete-review" hidden>Delete</button>
-          <span class="form-msg err" id="review-msg" role="alert"></span>
-        </div>`}
-      </section>
-    </div>
-    <aside class="g-aside">
-      <section aria-labelledby="dist-h">
-        <h2 id="dist-h">RAWG player ratings</h2>
-        ${ratings.length ? html`
-          <div class="dist" aria-hidden="true">${ratings.map((r) => html`<span style="width:${r.percent}%;background:${RATING_COLORS[r.title] || 'var(--ink-3)'}"></span>`)}</div>
-          <dl class="kv">${ratings.map((r) => html`<dt>${cap(r.title)}</dt><dd>${Math.round(r.percent)}%</dd>`)}</dl>
-          <p class="faint small">${g.ratings_count.toLocaleString()} ratings</p>`
-    : html`<p class="muted small">No RAWG ratings yet.</p>`}
-      </section>
-      <section aria-labelledby="circle-h">
-        <h2 id="circle-h">In your circle</h2>
-        <div id="circle"><div class="sk sk-line"></div></div>
-      </section>
-      <section aria-labelledby="details-h">
-        <h2 id="details-h">Details</h2>
-        <dl class="details">
-          ${details.map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}
-          ${website ? html`<dt>Website</dt><dd><a class="ulink" href="${website}" target="_blank" rel="noopener noreferrer">${new URL(website).hostname.replace(/^www\./, '')}</a></dd>` : ''}
-        </dl>
-      </section>
-    </aside>
-    ${genre ? html`
-    <section class="g-similar sec" aria-labelledby="similar-h">
-      <h2 id="similar-h">More in ${genre.name}</h2>
-      <div class="grid-cards" id="similar" aria-busy="true">${skeletonCards(5)}</div>
+    </section>
+
+    ${genre ? html`<section class="band wrap" id="similar" aria-labelledby="similar-h">
+      <div class="band-head"><h2 id="similar-h">More like this</h2></div>
+      <div class="pics" aria-busy="true">${blanks(4)}</div>
     </section>` : ''}
   </main>`;
 
-  // Status control + hint
-  root.querySelector('#status-slot').replaceWith(statusControl(g));
-  const hint = root.querySelector('#status-hint');
-  onStatus(g.id, (s) => { hint.textContent = s ? HINT[s] : 'Not in your library'; }, hint);
-
-  // Back goes back when we came from inside the app
-  root.querySelector('.g-back').addEventListener('click', (e) => {
-    if (document.referrer.startsWith(location.origin) && history.length > 1) { e.preventDefault(); history.back(); }
-  });
-
-  // Share
-  root.querySelector('#share').addEventListener('click', async () => {
-    const data = { title: `${g.name} on MetaPlay`, url: location.href };
-    try {
-      if (navigator.share) await navigator.share(data);
-      else { await navigator.clipboard.writeText(location.href); toast('Link copied'); }
-    } catch { /* user cancelled */ }
-  });
-
-  // About toggle
-  const toggle = root.querySelector('#about-toggle');
-  if (toggle) {
-    toggle.addEventListener('click', () => {
-      const more = root.querySelector('#about-more');
-      more.hidden = !more.hidden;
-      toggle.setAttribute('aria-expanded', String(!more.hidden));
-      toggle.textContent = more.hidden ? 'Read more' : 'Show less';
+  root.querySelector('#status').append(statusControl(g));
+  const more = root.querySelector('#more');
+  if (more) {
+    more.addEventListener('click', () => {
+      const open = more.getAttribute('aria-expanded') !== 'true';
+      more.setAttribute('aria-expanded', String(open));
+      more.textContent = open ? 'Read less' : 'Read more';
+      root.querySelector('#about').textContent = open ? full : short;
     });
   }
 
-  if (!upcoming) setUpReview(g);
+  setUpReview(g, friends, review, upcoming);
   loadShots(g);
-  loadCircle(g);
+  loadLength(g);
   if (genre) loadSimilar(g, genre);
 }
 
-async function loadShots(g) {
-  let images = [];
-  try {
-    images = (await api(`/rawg/games/${g.id}/screenshots`)).results.map((s) => s.image);
-  } catch { /* fall back to the backdrops below */ }
-  if (!images.length) images = [g.background_image, g.background_image_additional].filter(Boolean);
-  if (!images.length) return;
-  const sec = root.querySelector('.shots');
-  const main = sec.querySelector('.shot-main');
-  const thumbs = sec.querySelector('.shot-thumbs');
-  const show = (i) => {
-    main.innerHTML = coverImg(images[i], 1280, true);
-    thumbs.querySelectorAll('button').forEach((b, j) => b.setAttribute('aria-pressed', String(i === j)));
-  };
-  if (images.length > 1) {
-    thumbs.innerHTML = images.slice(0, 6).map((src, i) => html`
-      <button type="button" class="cov" style="${covStyle(g.id)}" aria-label="Screenshot ${i + 1}" aria-pressed="false">${coverImg(src, 420)}</button>`).join('');
-    thumbs.addEventListener('click', (e) => {
-      const b = e.target.closest('button');
-      if (b) show([...thumbs.children].indexOf(b));
-    });
-  } else thumbs.remove();
-  sec.hidden = false;
-  show(0);
-}
+// ---------- Your score ----------
+function setUpReview(g, friends, review, upcoming) {
+  const box = root.querySelector('#score');
+  if (review === undefined) { box.innerHTML = html`<p class="note">Couldn’t load your score. Reload the page to try again.</p>`; return; }
+  if (upcoming && !review) { box.innerHTML = html`<p class="note">You can score it once it’s out.</p>`; return; }
 
-async function loadCircle(g) {
-  const box = root.querySelector('#circle');
-  try {
-    const friends = await api(`/api/games/${g.id}/friends`);
-    box.innerHTML = friends.length
-      ? friends.map((f) => {
-        const s = STATUS[fromDb[f.status]];
-        return html`<div class="circle-row">
-          <span class="ava sm" aria-hidden="true">${initials(f.username)}</span>
-          <span class="name">${f.username}</span>
-          ${s ? html`<span class="st">${icon(s.icon, { fill: true, cls: s.cls })}${s.label}</span>` : html`<span class="st">Reviewed</span>`}
-          <span class="sc">${f.rating ? `${f.rating}/10` : '–'}</span>
-        </div>`;
-      }).join('')
-      : html`<p class="muted small">None of your friends have this one yet. <a class="ulink" href="/pages/social.html">Find friends</a></p>`;
-  } catch {
-    box.innerHTML = html`<p class="muted small">Couldn’t load friends right now.</p>`;
-  }
-}
-
-async function loadSimilar(g, genre) {
-  const grid = root.querySelector('#similar');
-  try {
-    const [data, reviews] = await Promise.all([
-      rawg({ genres: genre.slug, ordering: '-added', page_size: 8 }),
-      myReviews(),
-    ]);
-    const games = data.results.filter((x) => x.id !== g.id).slice(0, 5);
-    grid.replaceChildren(...games.map((x) => gameCard(x, { reviews })));
-    if (!games.length) grid.innerHTML = html`<p class="empty">Nothing else in ${genre.name} right now.</p>`;
-  } catch (err) {
-    grid.innerHTML = html`<p class="empty">${upstreamMessage(err)}</p>`;
-  }
-  loaded(grid);
-}
-
-async function setUpReview(g) {
-  const sec = root.querySelector('#review');
-  const text = sec.querySelector('#review-text');
-  const save = sec.querySelector('#save-review');
-  const del = sec.querySelector('#delete-review');
-  const msg = sec.querySelector('#review-msg');
-  const edited = sec.querySelector('#edited');
-  const line = sec.querySelector('#score-line');
-  const you = root.querySelector('#you-score');
+  const del = root.querySelector('#delete-review');
   let score = 0;
-  let saved = null; // { rating, review }
-
-  const setLine = () => {
-    line.innerHTML = score
-      ? html`Score: <b>${score}/10</b>, ${SCORE_WORDS[score]}`
-      : html`Pick a score out of 10`;
-  };
-  const pips = scorePips(0, (n) => { score = n; msg.textContent = ''; setLine(); });
-  sec.querySelector('#pips-slot').replaceWith(pips);
+  let saved = null;
+  const line = scoreLine(0, (n) => { score = n; form.querySelector('.form-msg').textContent = ''; }, friends);
+  const form = el(html`<form class="review-form">
+    <textarea class="input" id="review-text" rows="1" maxlength="1000" aria-label="Your review" placeholder="What did you think?"></textarea>
+    <button type="submit" class="btn btn-light">Save</button>
+    <p class="form-msg err" role="alert"></p>
+  </form>`);
+  const text = form.querySelector('textarea');
+  const save = form.querySelector('button');
+  const msg = form.querySelector('.form-msg');
+  const slider = line.querySelector('input');
+  box.append(line, form);
 
   const show = (r) => {
     saved = r;
     score = r ? r.rating : 0;
-    pips.setValue(score);
-    text.value = r ? r.review || '' : '';
-    you.textContent = r ? r.rating : '–';
-    edited.textContent = r && r.updatedAt ? `Edited ${ago(r.updatedAt).toLowerCase()}` : '';
+    line.setValue(score);
+    text.value = (r && r.review) || '';
     del.hidden = !r;
-    save.textContent = r ? 'Update review' : 'Save review';
-    setLine();
   };
-
   const post = (r) => api('/user-review', {
     method: 'POST',
     body: { gameId: g.id, rating: r.rating, review: r.review || null, gameName: g.name, releaseDate: g.released, metaRating: g.rating },
   });
 
-  save.addEventListener('click', async () => {
-    if (!score) { msg.textContent = 'Pick a score first.'; pips.querySelector('button').focus(); return; }
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!score) { msg.textContent = 'Pick a score first.'; slider.focus(); return; }
     save.disabled = true;
-    const r = { rating: score, review: text.value.trim(), updatedAt: new Date().toISOString() };
+    msg.textContent = '';
+    const r = { rating: score, review: text.value.trim() };
     try {
       await post(r);
-      show(r);
-      toast('Review saved');
+      saved = r;
+      del.hidden = false;
+      toast('Score saved');
     } catch (err) {
-      msg.textContent = `Couldn’t save: ${err.message}`;
+      msg.textContent = `Couldn’t save. ${err.message}`;
     } finally {
       save.disabled = false;
     }
   });
-
   del.addEventListener('click', async () => {
     const prev = saved;
+    del.disabled = true;
     try {
       await api(`/user-review/${g.id}`, { method: 'DELETE' });
       show(null);
-      toast('Review deleted', { undo: () => post(prev).then(() => show(prev)).catch(() => toast('Couldn’t restore the review.')) });
+      slider.focus({ preventScroll: true }); // the button that had focus is gone
+      toast('Score deleted', { undo: () => post(prev).then(() => show(prev)).catch(() => toast('Couldn’t bring it back. Try again.')) });
     } catch (err) {
-      msg.textContent = `Couldn’t delete: ${err.message}`;
+      msg.textContent = `Couldn’t delete. ${err.message}`;
+    } finally {
+      del.disabled = false;
     }
   });
 
-  // "Write a review" and #review links land on the first pip
-  const focusReview = () => { sec.scrollIntoView({ block: 'start' }); pips.querySelector('button').focus({ preventScroll: true }); };
-  const write = root.querySelector('#write-review');
-  if (write) write.addEventListener('click', (e) => { e.preventDefault(); focusReview(); });
-
-  try {
-    show(await api(`/user-review/${g.id}`));
-  } catch {
-    show(null);
+  show(review);
+  if (location.hash === '#review') {
+    root.querySelector('#review').scrollIntoView();
+    slider.focus({ preventScroll: true });
   }
-  if (location.hash === '#review') focusReview();
+}
+
+// ---------- The parts that load on their own ----------
+async function loadShots(g) {
+  const box = root.querySelector('#shots');
+  const { results = [] } = await api(`/rawg/games/${g.id}/screenshots`).catch(() => ({}));
+  const shots = results.slice(0, 3);
+  loaded(box);
+  box.hidden = !shots.length;
+  box.innerHTML = html`${shots.map((s, i) => html`<div class="pic"><a class="pic-link" href="${s.image}" target="_blank" rel="noopener noreferrer" aria-label="Screenshot ${i + 1}, full size in a new tab"><img src="${sized(s.image, 640)}" alt=""></a></div>`)}`;
+}
+
+async function loadLength(g) {
+  if (!g.playtime) return;
+  const finished = [...await library().catch(() => [])].filter(([, s]) => s === 'completed').map(([x]) => x);
+  // ponytail: compares with your latest 40 finished games, which is one request.
+  const mine = finished.length ? Object.values(await batch(finished.slice(0, 40)).catch(() => ({}))) : [];
+  root.querySelector('#bars').innerHTML = lengthBars(lengthRows(g, mine));
+  root.querySelector('#length').hidden = false;
+}
+
+async function loadSimilar(g, genre) {
+  const sec = root.querySelector('#similar');
+  const grid = sec.querySelector('.pics');
+  const [data, reviews] = await Promise.all([rawg({ genres: genre.slug, ordering: '-added', page_size: 8 }).catch(() => ({ results: [] })), myReviews()]);
+  const games = data.results.filter((x) => x.id !== g.id).slice(0, 4);
+  loaded(grid);
+  sec.hidden = !games.length;
+  grid.replaceChildren(...games.map((x) => gameCard(x, { reviews })));
 }
 
 (async () => {
   if (!id) { fail(null); return; }
   try {
-    const game = await api(`/rawg/games/${id}`);
+    const [game, friends, review] = await Promise.all([
+      api(`/rawg/games/${id}`),
+      api(`/api/games/${id}/friends`).catch(() => []),
+      api(`/user-review/${id}`).catch((err) => (err.status === 404 ? null : undefined)),
+    ]);
     document.title = `${game.name} · MetaPlay`;
-    render(game);
+    render(game, friends, review);
   } catch (err) {
     fail(err);
   }
 })();
-

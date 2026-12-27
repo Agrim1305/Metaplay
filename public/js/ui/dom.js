@@ -69,6 +69,19 @@ export const initials = (name = '') => {
   return ((parts.length > 1 ? parts[0][0] + parts[1][0] : String(name).slice(0, 2)) || '?').toUpperCase();
 };
 
+// A game's description as [its first two sentences or so, all of it]. RAWG marks headings with
+// ###, which are left out. The two are the same when there is nothing more to read.
+export function sentences(raw) {
+  const text = raw.split(/\n+/).map((s) => s.trim()).filter((s) => s && !s.startsWith('#')).join('\n\n');
+  let short = '';
+  for (const { segment } of new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text)) {
+    if (short && short.length + segment.trim().length > 240) break;
+    short += segment;
+  }
+  short = short.trim().replace(/\s+/g, ' ');
+  return [short, short === text.replace(/\s+/g, ' ') ? short : text];
+}
+
 export const params = () => new URLSearchParams(location.search);
 
 // "3 hours ago", "Yesterday", "12 Oct"

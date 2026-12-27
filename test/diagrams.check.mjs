@@ -8,6 +8,7 @@ import { stacks } from '../public/js/ui/scoreStacks.js';
 import { grid, whoLiked } from '../public/js/ui/whoLiked.js';
 import { lengthRows } from '../public/js/ui/lengthBars.js';
 import { avatarCells } from '../public/js/ui/avatar.js';
+import { sentences } from '../public/js/ui/dom.js';
 import { weekOf, perDay } from '../public/js/ui/releaseSchedule.js';
 import { batch, isoDay } from '../public/js/ui/api.js';
 
@@ -66,6 +67,13 @@ assert.notDeepStrictEqual(avatarCells('Maya'), avatarCells('Jules'));
 const { cells } = avatarCells('Priyanka');
 const has = new Set(cells.map(String));
 cells.forEach(([x, y]) => assert.ok(has.has(String([7 - x, y])) && x > 0 && x < 7 && y > 0 && y < 7));
+
+// A description is cut after whole sentences; RAWG's ### headings are left out.
+const S = 'It is a long game about a city. ';
+assert.deepStrictEqual(sentences(''), ['', '']);
+assert.deepStrictEqual(sentences('###Plot\nOne. Two.'), ['One. Two.', 'One. Two.']);
+const [cut, whole] = sentences(`${S.repeat(9)}\n### More\n${S}`);
+assert(cut.length <= 240 && cut.endsWith('.') && whole.length > cut.length && !whole.includes('#'));
 
 // Out this week: Monday to Sunday, also when today is Sunday; your games first, else the biggest one.
 const week = weekOf(new Date(2026, 11, 27));
