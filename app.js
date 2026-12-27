@@ -11,6 +11,7 @@ const PgSession = require('connect-pg-simple')(session);
 const passport = require('passport');
 const { DatabaseError } = require('pg');
 const pool = require('./db');
+const { limiter, MINUTE_MS } = require('./utils/rate-limit');
 
 const app = express();
 
@@ -357,8 +358,11 @@ app.use('/rawg', require('./routes/rawg'));
 app.use('/api', require('./routes/social'));
 
 // Google OAuth routes
+// Starting a sign-in saves its state in a session row, so it is limited like
+// the passkey routes that do the same.
 app.get(
   '/auth/google',
+  limiter('google-start', { windowMs: 5 * MINUTE_MS, limit: 20 }),
   passport.authenticate('google', { scope: ['profile', 'email'], prompt: 'select_account' })
 );
 

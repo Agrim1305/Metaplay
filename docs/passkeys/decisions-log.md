@@ -469,3 +469,35 @@ e2e test (local Chrome) exit 0; `.env` sha256 identical afterwards.
 before the database check finishes goes through the normal shutdown path and
 isn't tested. Setting Render's Health Check Path to `/livez` is a dashboard
 change the owner makes; this commit doesn't change Render.
+
+## 9. Sign-in, sign-up and account changes (2026-12-27)
+
+### Limits on passwords, sign-ups and Google sign-in
+
+| Route | Limit | Counted per |
+|---|---|---|
+| `POST /auth` | 20 per 5 minutes | client IP |
+| `POST /auth` | 10 wrong passwords per 15 minutes | username |
+| `POST /signup` | 10 per hour | client IP |
+| `GET /auth/google` | 20 per 5 minutes | client IP |
+
+They use the passkey limiter's store option, now in `utils/rate-limit.js`: in
+memory by default, so the counts are per instance and a restart clears them;
+`RATE_LIMIT_STORE=redis` shares them.
+
+- **Why per username as well.** A per-IP limit does nothing against one
+  account being guessed from many addresses.
+- **The trade-off: lockout.** Anyone who knows a username can send 10 wrong
+  passwords and block password sign-in to that account for up to 15 minutes,
+  and can keep doing it. While it lasts the right password is refused too;
+  otherwise the limit would not stop a guess. I accept that here because
+  passkey and Google sign-in are not affected, sessions that are already open
+  keep working, and the block ends by itself. The usual alternatives (a
+  CAPTCHA, or an unlock email) need a third party or mail the app doesn't send.
+- **Names that don't exist** are counted the same way and answered the same
+  way, so a 429 doesn't say whether an account exists. The password is also
+  compared with a fixed bcrypt hash when the name is unknown or the account has
+  no password, so the time taken doesn't say so either. Sign-up still answers
+  "Username is already taken", so names can be found there, 10 an hour per IP.
+- **Shared addresses.** 10 sign-ups an hour also applies to a classroom or an
+  office behind one IP, failed attempts included.

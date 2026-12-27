@@ -236,6 +236,83 @@ test('oauth: a failure goes to the sign-in page and nothing from outside is logg
   assert.match(logged, /^\[auth\] google callback failed: DatabaseError 22001$/m);
 });
 
+// ---------- Rate limits ----------
+const TOO_MANY = { error: 'Too many sign-in attempts. Try again later.' };
+const signIn = (username, password = PASSWORD, client = new Client(base)) => client.post('/auth', { username, password });
+
+test('limits: 20 sign-ins per IP in 5 minutes', async () => {
+  const user = await signedIn();
+  const client = new Client(base);
+  for (let i = 0; i < 20; i++) assert.strictEqual((await client.post('/auth', {})).status, 400);
+  const res = await signIn(user.name, PASSWORD, client);
+  assert.deepStrictEqual([res.status, res.json], [429, TOO_MANY]);
+  assert.strictEqual((await signIn(user.name)).status, 200, 'another IP');
+  assert.strictEqual((await client.post('/auth/passkey/login/options')).status, 200, 'only POST /auth is counted');
+});
+
+test('limits: 10 failed passwords per username in 15 minutes', async () => {
+  const user = await signedIn();
+  const passkey = await addPasskey(user);
+  const fail = async (name, status = 401) => {
+    const res = await signIn(name, 'wrong password');
+    assert.strictEqual(res.status, status);
+    return res.json;
+  };
+  for (let i = 0; i < 9; i++) await fail(i % 2 ? user.name : ` ${user.name} `);
+  for (let i = 0; i < 3; i++) assert.strictEqual((await signIn(user.name)).status, 200, 'successes are not counted');
+  await fail(user.name);
+  const locked = await signIn(user.name);
+  assert.deepStrictEqual([locked.status, locked.json], [429, TOO_MANY], 'locked, even with the right password');
+  assert.strictEqual((await new Client(base).passkeySignIn(passkey)).status, 200, 'a passkey still works');
+
+  for (let i = 0; i < 10; i++) await fail('nobody_by_this_name');
+  assert.deepStrictEqual(await fail('nobody_by_this_name', 429), TOO_MANY, 'the same for a name that does not exist');
+});
+
+test('limits: guesses sent at the same moment are all counted', async () => {
+  const user = await signedIn();
+  const all = await Promise.all(Array.from({ length: 15 }, () => signIn(user.name, 'wrong password')));
+  assert.strictEqual(all.filter((r) => r.status === 401).length, 10);
+  assert.strictEqual(all.filter((r) => r.status === 429).length, 5);
+});
+
+test('limits: 10 sign-ups per IP in an hour', async () => {
+  const client = new Client(base);
+  for (let i = 0; i < 10; i++) assert.strictEqual((await client.post('/signup', {})).status, 400);
+  const body = () => { const name = unique('limited'); return { username: name, email: `${name}@example.test`, password: PASSWORD }; };
+  const res = await client.post('/signup', body());
+  assert.deepStrictEqual([res.status, res.json], [429, { error: 'Too many sign-ups. Try again later.' }]);
+  assert.strictEqual((await new Client(base).post('/signup', body())).status, 201, 'another IP');
+});
+
+test('limits: 20 Google sign-ins started per IP in 5 minutes', async () => {
+  const client = new Client(base);
+  for (let i = 0; i < 20; i++) await startGoogle(client);
+  assert.strictEqual((await client.get('/auth/google')).status, 429);
+  await startGoogle(new Client(base));
+});
+
+test('sign-in: a hash is compared even when there is none for that name', async () => {
+  const noPassword = await verify(profile('g-nohash', 'nohash@example.test'));
+  const bcrypt = require('bcrypt');
+  const { compare } = bcrypt;
+  const hashes = [];
+  bcrypt.compare = (password, hash) => { hashes.push(hash); return compare(password, hash); };
+  try {
+    for (const name of ['nobody_at_all', noPassword.Username]) {
+      const res = await signIn(name);
+      assert.deepStrictEqual([res.status, res.json], [401, { error: 'Invalid username or password.' }]);
+    }
+    // Even if someone found a password for the fixed hash, it opens nothing.
+    bcrypt.compare = async () => true;
+    for (const name of ['nobody_at_all', noPassword.Username]) assert.strictEqual((await signIn(name)).status, 401);
+  } finally {
+    bcrypt.compare = compare;
+  }
+  assert.strictEqual(hashes.length, 2);
+  for (const h of hashes) assert.strictEqual(bcrypt.getRounds(h), 10, 'the same cost as a real one');
+});
+
 (async () => {
   await createTestDb();
   await flushRedisOnce();

@@ -10,7 +10,6 @@
 
 const crypto = require('crypto');
 const express = require('express');
-const rateLimit = require('express-rate-limit');
 const {
   generateRegistrationOptions,
   verifyRegistrationResponse,
@@ -18,6 +17,7 @@ const {
   verifyAuthenticationResponse
 } = require('@simplewebauthn/server');
 const pool = require('../db');
+const { limiter, MINUTE_MS, TOO_MANY_SIGN_INS } = require('../utils/rate-limit');
 
 const router = express.Router();
 
@@ -161,30 +161,16 @@ function reasonFor(err) {
 // row and a challenge in Postgres, so both sign-in routes are limited per
 // client IP. req.ip depends on TRUST_PROXY_HOPS in app.js, which must match
 // the number of proxies in front of the app, or every user shares one key
-// (too low) or clients can spoof theirs (too high). The default store is in
-// memory: fine for one instance, but each of several instances counts
-// separately, so N instances allow N times the limit (docs/scale, E4).
-// RATE_LIMIT_STORE=redis (opt-in) shares one count across instances.
+// (too low) or clients can spoof theirs (too high).
 // PASSKEY_LOGIN_RATE_LIMIT raises the limit for the benchmark only.
 // Reasoning: docs/passkeys/decisions-log.md.
-const LOGIN_WINDOW_MS = 5 * 60 * 1000;
 const LOGIN_LIMIT = Number(process.env.PASSKEY_LOGIN_RATE_LIMIT) || 20;
-const { rateLimitStore } = require('../config');
-const sharedStore = (name) => {
-  if (rateLimitStore !== 'redis') return {};
-  const { RedisStore } = require('rate-limit-redis');
-  const { command } = require('../utils/redis');
-  return { store: new RedisStore({ prefix: `rl:${name}:`, sendCommand: (...args) => command(args) }) };
-};
-const loginLimiter = (name) => rateLimit({
-  ...sharedStore(name),
-  windowMs: LOGIN_WINDOW_MS,
+const loginLimiter = (name) => limiter(name, {
+  windowMs: 5 * MINUTE_MS,
   limit: LOGIN_LIMIT,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
   handler: (req, res, next, options) => {
     audit(req, { event: 'signin_failure', reason: 'rate_limited', started: process.hrtime.bigint() });
-    res.status(options.statusCode).json({ error: 'Too many sign-in attempts. Try again later.' });
+    res.status(options.statusCode).json(TOO_MANY_SIGN_INS);
   }
 });
 const optionsLimiter = loginLimiter('options');

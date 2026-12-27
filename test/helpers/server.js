@@ -136,10 +136,13 @@ async function startServer({ env, readyPath = '/healthz', dbEnv } = {}) {
   throw new Error(`server did not start:\n${server.output}`);
 }
 
-// One browser: keeps the session cookie, and optionally pretends to come
-// from a given client IP via X-Forwarded-For (as Render's proxy would add).
+// One browser: keeps the session cookie, and pretends to come from its own
+// client IP via X-Forwarded-For (as Render's proxy would add), so the per-IP
+// limits count each one separately. Pass `ip` to choose it.
+let clients = 0;
+const nextIp = () => { clients += 1; return `10.1.${(clients >> 8) & 255}.${clients & 255}`; };
 class Client {
-  constructor(base, { ip } = {}) {
+  constructor(base, { ip = nextIp() } = {}) {
     this.base = base;
     this.ip = ip;
     this.cookie = null;
@@ -155,7 +158,7 @@ class Client {
       redirect: 'manual',
       headers: {
         ...(this.cookie ? { Cookie: this.cookie } : {}),
-        ...(this.ip ? { 'X-Forwarded-For': this.ip } : {}),
+        'X-Forwarded-For': this.ip,
         ...(body ? { 'Content-Type': 'application/json' } : {})
       },
       body: body ? JSON.stringify(body) : undefined
