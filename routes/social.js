@@ -134,6 +134,9 @@ router.get('/users/search', async (req, res) => {
   if (!searchTerm) {
     return res.status(400).json({ error: 'Search term is required' });
   }
+  if (typeof searchTerm !== 'string') {
+    return res.status(400).json({ error: 'Search term must be a string' });
+  }
 
   try {
     const { rows: users } = await pool.query(
@@ -361,7 +364,11 @@ router.delete('/friends/:friendId', async (req, res) => {
 // An empty search lists the biggest groups, so the Social page has groups to suggest.
 router.get('/groups/search', async (req, res) => {
   const userId = getLoggedInUserId(req);
-  const searchTerm = (req.query.q || '').trim();
+  const { q = '' } = req.query;
+  if (typeof q !== 'string') {
+    return res.status(400).json({ error: 'Search term must be a string' });
+  }
+  const searchTerm = q.trim();
 
   try {
     const { rows: groups } = await pool.query(

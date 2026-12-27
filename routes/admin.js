@@ -48,6 +48,10 @@ router.put('/users/:id', async (req, res) => {
  username, email, bio, role
 } = req.body;
 
+  if ([username, email, bio, role].some((v) => v !== null && v !== undefined && typeof v !== 'string')) {
+    return res.status(400).json({ error: 'Fields must be strings.' });
+  }
+
   const fields = [];
   const values = [];
   let idx = 1;
