@@ -545,6 +545,42 @@ test('profile: only the fields that are sent change', async () => {
   assert.strictEqual(await bio(), '', 'an empty bio clears it');
 });
 
+// ---------- Adding a passkey ----------
+test('passkey: adding one needs a sign-in in the last 10 minutes', async () => {
+  const { origin } = new URL(process.env.GOOGLE_CALLBACK_URL);
+  const device = () => new SoftAuthenticator({ rpId: 'localhost', origin });
+  const refused = (res, label) => assert.deepStrictEqual([res.status, res.json],
+    [403, { error: 'Sign in again to add a passkey.', signInAgain: true }], label);
+  const count = async (user) => (await user.get('/auth/passkey')).json.length;
+
+  const user = await signedIn();
+  const first = await addPasskey(user); // right after a password sign-in
+  const options = await user.post('/auth/passkey/register/options');
+  assert.strictEqual(options.status, 200);
+  const response = device().register(options.json);
+  for (const [label, edit] of [
+    ['over 10 minutes ago', (s) => { s.signedInAt = minutesAgo(10.1); }],
+    ['a session from before the time was stored', (s) => { delete s.signedInAt; delete s.signedInWith; }]
+  ]) {
+    await editSession(user, edit);
+    refused(await user.post('/auth/passkey/register/options'), `options, ${label}`);
+    refused(await user.post('/auth/passkey/register/verify', { response }), `verify, ${label}`);
+    assert.strictEqual(await count(user), 1);
+  }
+
+  const withPasskey = new Client(base);
+  assert.strictEqual((await withPasskey.passkeySignIn(first)).status, 200);
+  await addPasskey(withPasskey);
+  await editSession(withPasskey, (s) => { s.signedInAt = minutesAgo(9.5); });
+  await addPasskey(withPasskey);
+  await addPasskey(await signedInWithGoogle());
+
+  // Removing one is allowed from the old session.
+  assert.strictEqual(await count(user), 3);
+  assert.strictEqual((await user.del(`/auth/passkey/${first.id}`)).status, 200);
+  assert.strictEqual(await count(user), 2);
+});
+
 (async () => {
   await createTestDb();
   await flushRedisOnce();

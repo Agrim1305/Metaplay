@@ -18,6 +18,7 @@ const {
 } = require('@simplewebauthn/server');
 const pool = require('../db');
 const { limiter, MINUTE_MS, TOO_MANY_SIGN_INS } = require('../utils/rate-limit');
+const { recordSignIn, signedInRecently } = require('../utils/sessions');
 
 const router = express.Router();
 
@@ -178,7 +179,17 @@ const verifyLimiter = loginLimiter('verify');
 
 // ── Registration (signed in) ────────────────────────────────────────────
 
-router.post('/register/options', requireUser, async (req, res) => {
+// A passkey is a lasting way in, so an old session, which may be stolen or left
+// open on a shared computer, isn't enough to add one.
+function requireRecentSignIn(req, res, next) {
+  if (signedInRecently(req)) return next();
+  audit(req, {
+    event: 'register_failure', reason: 'sign_in_too_old', userId: currentUserId(req), started: process.hrtime.bigint()
+  });
+  return res.status(403).json({ error: 'Sign in again to add a passkey.', signInAgain: true });
+}
+
+router.post('/register/options', requireUser, requireRecentSignIn, async (req, res) => {
   const userId = currentUserId(req);
   try {
     await ensureTable();
@@ -215,7 +226,7 @@ router.post('/register/options', requireUser, async (req, res) => {
   }
 });
 
-router.post('/register/verify', requireUser, async (req, res) => {
+router.post('/register/verify', requireUser, requireRecentSignIn, async (req, res) => {
   const started = process.hrtime.bigint();
   const userId = currentUserId(req);
   const { response } = req.body || {};
@@ -394,9 +405,7 @@ router.post('/login/verify', verifyLimiter, async (req, res) => {
       console.error('[passkeys] session regenerate failed:', err.message);
       return fail(500, 'server_error');
     }
-    req.session.username = row.username;
-    req.session.userId = row.userId;
-    req.session.isAdmin = row.role === 'admin';
+    recordSignIn(req, { Username: row.username, User_ID: row.userId, Role: row.role }, 'passkey');
     audit(req, {
       event: 'signin_success', userId: row.userId, credentialId: row.id, started, verifyNs
     });

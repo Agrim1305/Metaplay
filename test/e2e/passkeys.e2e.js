@@ -44,7 +44,6 @@ const PASSWORD = 'correct horse battery staple';
     await pg.query(`CREATE FUNCTION slow_session_insert() RETURNS trigger LANGUAGE plpgsql
       AS $$ BEGIN PERFORM pg_sleep(0.3); RETURN NEW; END $$`);
     await pg.query('CREATE TRIGGER slow_session_insert BEFORE INSERT ON "session" FOR EACH ROW EXECUTE FUNCTION slow_session_insert()');
-    await pg.end();
     // The default GOOGLE_CALLBACK_URL from the helper is http://localhost:<port>,
     // so the relying party is "localhost": a secure context for WebAuthn.
     server = await startServer();
@@ -133,6 +132,22 @@ const PASSWORD = 'correct horse battery staple';
     await page.waitForFunction(() => document.getElementById('pk-msg').textContent.includes('already has a MetaPlay passkey'));
     await assertCount(passkeyItems(), 1);
     await shot('03-same-device-blocked');
+
+    step = '3b. a sign-in from over 10 minutes ago has to be repeated first';
+    await pg.query("UPDATE session SET sess = jsonb_set(sess::jsonb, '{signedInAt}', '0')::json");
+    await pg.end();
+    await page.click('#pk-add');
+    await page.waitForFunction(() => document.getElementById('pk-msg').textContent.includes('Sign in again to add a passkey.'));
+    await page.click('#pk-msg a');
+    await page.waitForLoadState('networkidle');
+    assert.strictEqual(new URL(page.url()).pathname, '/pages/login.html', 'stays on the form while signed in');
+    await page.fill('input[name=username]', 'e2e_one');
+    await page.fill('input[name=password]', PASSWORD);
+    await page.click('#form button[type=submit]');
+    await page.waitForURL('**/pages/dashboard.html');
+    await editProfile();
+    await page.click('#pk-add'); // past the check now: the device itself says no
+    await page.waitForFunction(() => document.getElementById('pk-msg').textContent.includes('already has a MetaPlay passkey'));
 
     step = '4. sign out, sign in with only the passkey';
     await signOut();

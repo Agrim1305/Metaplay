@@ -6,6 +6,7 @@ const router = express.Router();
 const pool = require('../db');
 const { logError } = require('../utils/log-error');
 const { limiter, failedPasswordLimiter, MINUTE_MS } = require('../utils/rate-limit');
+const { recordSignIn } = require('../utils/sessions');
 
 // Compared when there is no such username or the account has no password, so
 // both take as long as a wrong password. A bcrypt hash of random bytes nobody
@@ -58,9 +59,7 @@ router.post('/', limits, async (req, res) => {
         logError(req, err);
         return res.status(500).json({ error: 'Internal server error.' });
       }
-      req.session.username = user.Username;
-      req.session.userId = user.User_ID;
-      req.session.isAdmin = (user.Role === 'admin');
+      recordSignIn(req, user, 'password');
       return res.json({
         message: 'Login successful!',
         username: user.Username,

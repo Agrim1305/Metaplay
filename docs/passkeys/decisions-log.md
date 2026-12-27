@@ -542,3 +542,12 @@ began with a Google sign-in in the last 10 minutes. The thief of an older
 cookie would need the victim's Google account too. A cookie stolen within those
 10 minutes still works. The simpler choice, never allowing it, would leave
 people whose password was removed by a link without one for good.
+
+### Adding a passkey needs a recent sign-in
+
+A passkey outlives the session that added it, so `register/options` and
+`register/verify` both need a sign-in, of any kind, in the last 10 minutes.
+Each sign-in stores its time in the new session. Sessions from before this
+change have no time and count as old. Both routes check, so a setup that
+starts just inside the 10 minutes and ends after them is refused, and the user
+signs in again. Removing a passkey doesn't need it: that takes a way in away.

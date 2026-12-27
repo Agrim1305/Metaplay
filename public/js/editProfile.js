@@ -127,9 +127,12 @@ if (webauthn && webauthn.browserSupportsWebAuthn()) {
       pkSay(`${res.message} You can now sign in with it.`, true);
       await loadPasskeys();
     } catch (err) {
-      pkSay(err && err.name === 'NotAllowedError' ? 'Passkey setup was cancelled.'
-        : err && err.name === 'InvalidStateError' ? 'This device already has a MetaPlay passkey.'
-          : err.message || 'Could not add a passkey.');
+      if (err && err.signInAgain) sayError(pkMsg, err);
+      else {
+        pkSay(err && err.name === 'NotAllowedError' ? 'Passkey setup was cancelled.'
+          : err && err.name === 'InvalidStateError' ? 'This device already has a MetaPlay passkey.'
+            : err.message || 'Could not add a passkey.');
+      }
     } finally {
       pkAdd.disabled = false;
     }
