@@ -440,7 +440,7 @@ test('request log: DELETE /auth/passkey/:id never logs the credential ID', async
   assert.deepStrictEqual(lines.map((l) => l.split(' ').slice(0, 3).join(' ')), [
     'DELETE /auth/passkey/[redacted] 200',
     'DELETE /AUTH/Passkey/[redacted] 200',
-    'DELETE /auth/passkey/[redacted]?again=1 404'
+    'DELETE /auth/passkey/[redacted] 404' // sent with ?again=1; query strings are not logged
   ]);
   for (const auth of [one, two]) assert.ok(!server.output.includes(auth.id), 'raw credential ID in the server output');
 

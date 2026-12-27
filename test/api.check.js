@@ -394,6 +394,24 @@ test('error log: a body that cannot be read gets a 4xx and is not logged', () =>
   assert.ok(!/SyntaxError|PayloadTooLarge|UnsupportedMedia/.test(server.output), 'no stack trace');
 }));
 
+// ---------- Request log ----------
+test('request log: no query strings, and passkey ids stay redacted', () => withServer({}, async (server) => {
+  const user = await signedIn(server);
+  const secret = 'Zq7Vx2Kw9Jp4';
+  // error=access_denied: the callback answers without contacting Google.
+  const callback = await user.get(`/auth/google/callback?error=access_denied&code=${secret}`);
+  assert.strictEqual(callback.headers.get('location'), '/pages/login.html');
+  assert.strictEqual((await user.get(`/api/users/search?q=${secret}`)).status, 200);
+  await user.get(`/?q=${secret}`);
+  await user.del(`/auth/passkey/${secret}?q=${secret}`);
+  await user.get(`/none?q=${secret}`);
+  await waitForOutput(server, /GET \/none \S*404/); // the last request's log line
+  assert.match(server.output, /GET \/auth\/google\/callback \S*302/);
+  assert.match(server.output, /GET \/api\/users\/search \S*200/);
+  assert.match(server.output, /DELETE \/auth\/passkey\/\[redacted\] /);
+  assert.ok(!server.output.includes(secret));
+}));
+
 // ---------- Liveness ----------
 test('livez: reports the deployed commit, null when unknown', async () => {
   const commit = async (server) => (await (await fetch(`${server.base}/livez`)).json()).commit;

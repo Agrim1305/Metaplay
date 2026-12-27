@@ -76,13 +76,16 @@ app.get('/healthz', async (req, res) => {
   }
 });
 
-// Request log. DELETE /auth/passkey/:id carries a raw credential ID, a stable
-// per-user identifier, so every path under /auth/passkey/ except the
+// The path as every log line shows it: without the query string, which can
+// carry a search term or the one-time code on /auth/google/callback, and
+// without passkey credential IDs. DELETE /auth/passkey/:id carries a raw one, a
+// stable per-user identifier, so every path under /auth/passkey/ except the
 // register/ and login/ routes is logged as /auth/passkey/[redacted] (any case,
 // trailing slash or not, as Express routes them). Redefining morgan's own :url
-// token, not adding one to a single format, keeps it out of any format.
-logger.token('url', (req) => (req.originalUrl || req.url)
-  .replace(/^(\/auth\/passkey\/)(?!(?:register|login)\/)[^?]+/i, '$1[redacted]'));
+// token, not adding one to a single format, keeps both out of any format.
+const loggedPath = (req) => (req.originalUrl || req.url).split('?')[0]
+  .replace(/^(\/auth\/passkey\/)(?!(?:register|login)\/).+/i, '$1[redacted]');
+logger.token('url', loggedPath);
 // LOG_FINISH_TIME=on (off by default) adds the time to the response's last
 // byte. :response-time stops at the headers, and express-session saves a new
 // or changed session after them (for passkey verify, one more database round
@@ -432,7 +435,7 @@ if (require('./utils/redis').client) {
   const redisDown = (e) => !!e && (DOWN.some((C) => e instanceof C) || redisDown(e.cause));
   app.use((err, req, res, next) => {
     if (res.headersSent || !redisDown(err)) return next(err);
-    console.error(`[redis] unavailable (${err.constructor.name}): ${req.method} ${req.originalUrl} answered 503`);
+    console.error(`[redis] unavailable (${err.constructor.name}): ${req.method} ${loggedPath(req)} answered 503`);
     res.set('Retry-After', '5');
     return res.status(503).json({ error: 'Sign-in is unavailable. Try again shortly.' });
   });

@@ -119,6 +119,11 @@ const MEMORY = { ...RP, SESSION_STORE: 'redis', RATE_LIMIT_STORE: 'memory', REDI
     assert.strictEqual(v.status, 503, 'A: verify with an existing session, Redis down');
     assert.ok(ms < 1000, `A: verify took ${ms} ms`);
     console.log(`  ok 5. A, Redis down: verify with a session 503 in ${ms} ms`);
+    // The 503's own log line has no query string and no credential ID either.
+    assert.strictEqual((await midCeremony.del('/auth/passkey/hidden-id?q=hidden-term')).status, 503);
+    assert.match(both.output, /\[redis\] unavailable \(\w+\): DELETE \/auth\/passkey\/\[redacted\] answered 503/);
+    assert.ok(!both.output.includes('hidden-'), 'neither reaches the log');
+    console.log('  ok 5. A, Redis down: the log has no query string or credential ID');
     await proxy.restore();
     const t0 = Date.now();
     for (;;) {
