@@ -20,14 +20,21 @@
       // Already signed in? Skip the form.
       fetch('/get-user', { credentials: 'same-origin' }).then((r) => { if (r.ok) location.replace('/pages/dashboard.html'); }).catch(() => {});
     }
-    const btn = form.querySelector('button');
+    const btn = form.querySelector('[type=submit]');
+    // Says what is wrong, and which field it is about until that is typed in again.
+    const wrong = (field, text) => {
+      msg.textContent = text;
+      field.setAttribute('aria-invalid', 'true');
+      field.setAttribute('aria-describedby', 'msg');
+      field.addEventListener('input', () => { field.removeAttribute('aria-invalid'); field.removeAttribute('aria-describedby'); }, { once: true });
+      field.focus();
+    };
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const username = form.elements.username.value.trim();
       const password = form.elements.password.value;
       if (!username || !password) {
-        msg.textContent = 'Enter your username and password.';
-        (username ? form.elements.password : form.elements.username).focus();
+        wrong(username ? form.elements.password : form.elements.username, 'Enter your username and password.');
         return;
       }
       btn.disabled = true;
@@ -89,29 +96,30 @@
 </head>
 <body>
   <div class="door">
-    <div class="hero">
-      <div class="hero-art"></div>
-      <div class="wrap door-brand"><a class="brand" href="/" aria-label="MetaPlay home"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path fill="#F4EEF0" d="M5.8 2.5H16.4L19 5.1V21.2L12 16.6L5 21.2V3.3C5 2.9 5.4 2.5 5.8 2.5Z"/><rect fill="#FF4D6D" x="7.6" y="5.4" width="8.8" height="6.2" rx="0.7"/></svg>MetaPlay</a></div>
-      <div class="wrap hero-in"><h1>Press start</h1></div>
-    </div>
-    <main class="wrap">
+    <main class="door-main">
+      <a class="brand" href="/" aria-label="MetaPlay home"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path fill="#F4EEF0" d="M5.8 2.5H16.4L19 5.1V21.2L12 16.6L5 21.2V3.3C5 2.9 5.4 2.5 5.8 2.5Z"/><rect fill="#FF4D6D" x="7.6" y="5.4" width="8.8" height="6.2" rx="0.7"/></svg>MetaPlay</a>
       <div class="door-in">
-        <button type="button" class="btn btn-primary btn-tall" id="passkey"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 7.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0-9M12.5 12H21v4M17 12v3" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Use a passkey</button>
-        <a class="btn btn-secondary btn-tall" href="/auth/google">Continue with Google</a>
-        <hr>
+        <h1>Sign in to MetaPlay</h1>
+        <button type="button" class="btn btn-primary" id="passkey"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0-9M12.5 12H21v4M17 12v3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Use a passkey</button>
+        <a class="btn btn-secondary" href="/auth/google">Continue with Google</a>
+        <p class="or">or use your password</p>
         <p class="form-msg err" id="msg" role="alert"></p>
         <form class="door-form" id="form" novalidate>
           <label class="field">Username
             <input class="input" name="username" autocomplete="username" required autofocus>
           </label>
-          <label class="field">Password
-            <input class="input" name="password" type="password" autocomplete="current-password" required>
-          </label>
-          <button type="submit" class="btn btn-light">Sign in</button>
+          <div class="secret">
+            <label class="field">Password
+              <input class="input" name="password" type="password" autocomplete="current-password" required>
+            </label>
+            <button type="button" class="eye"><span>Show</span><span class="sr-only"> password</span></button>
+          </div>
+          <button type="submit" class="btn btn-secondary">Sign in</button>
         </form>
-        <p class="door-alt">New here? <a class="ulink" href="/pages/registration.html">Create an account</a></p>
+        <p class="door-alt">New here? <a href="/pages/registration.html">Create an account</a></p>
       </div>
     </main>
+    <div class="wall" id="wall" aria-hidden="true"></div>
   </div>
 </body>
 </html>

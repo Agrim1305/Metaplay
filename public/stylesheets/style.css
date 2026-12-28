@@ -528,15 +528,41 @@ h2[tabindex="-1"]:focus { outline: none; }
 }
 
 /* ---------- Sign in, sign up ---------- */
-.door { display: flex; flex-wrap: wrap; min-height: 100vh; }
-.door .hero { flex: 1.15 1 420px; min-height: 240px; }
-.door-brand { position: absolute; z-index: 1; top: 12px; left: 0; }
-.door main { flex: 1 1 380px; display: grid; place-items: center; padding-top: 28px; padding-bottom: 28px; }
-.door-in, .door-form { display: grid; gap: 12px; width: 100%; max-width: 348px; }
-.door hr { width: 100%; border: 0; border-top: 1px solid var(--track); margin: 6px 0; }
+.door { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); min-height: 100vh; }
+.door-main { display: flex; flex-direction: column; align-items: flex-start; padding: 20px 32px 28px; }
+.door-in { width: 100%; max-width: 348px; margin: auto; padding: 16px 0; }
+.door-in h1 { margin-bottom: 22px; }
+.door-in .btn { width: 100%; min-height: 44px; font-size: var(--text); }
+.door-in > .btn + .btn { margin-top: 10px; }
+.door-form { display: grid; gap: 14px; }
+.door-form [type="submit"] { margin-top: 6px; }
+.door-form .input { font-size: 16px; }
+.or { display: flex; align-items: center; gap: 12px; margin: 20px 0 14px; color: var(--ink-2); font-size: var(--quiet); }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--hover); }
+.secret { position: relative; }
+.secret .input { padding-right: 72px; }
+/* Next to the label, not in it: a press on "Password" must not press Show. */
+.eye { position: absolute; right: 0; bottom: 0; height: 44px; min-width: 60px; padding: 0 14px; border: 0; border-radius: var(--r-control); background: none; color: var(--ink-2); font-size: var(--quiet); font-weight: 550; }
+.eye:hover { color: var(--ink); }
+.door .field-hint { margin-top: 6px; }
 .door .form-msg:empty { display: none; }
-.door-alt { font-size: var(--quiet); color: var(--ink-2); }
-.door-in .btn { min-height: 44px; font-size: var(--text); }
+.door-in > .form-msg { margin-bottom: 14px; }
+.door-alt { display: flex; align-items: center; gap: 5px; margin-top: 10px; color: var(--ink-2); font-size: var(--quiet); }
+.door-alt a { display: flex; align-items: center; min-height: 44px; color: var(--ink); font-weight: 550; text-underline-offset: 3px; }
+.wall { position: sticky; top: 12px; height: calc(100vh - 24px); max-height: 1100px; margin: 12px 12px 12px 0; overflow: hidden; border-radius: 16px; background: #101116; }
+.wall-cols { position: absolute; inset: -14% -8%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.wall-col { display: grid; align-content: start; gap: 12px; }
+.wall-col:nth-child(2) { margin-top: -70px; }
+.wall-col:nth-child(3) { margin-top: -20px; }
+.wall span { aspect-ratio: 4 / 3; border-radius: var(--r-pic); overflow: hidden; background: var(--panel); }
+.wall img { width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 820px) {
+  .door { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .door-main { padding: 10px 16px 32px; }
+  .door-in { max-width: 420px; margin: 12px auto 0; }
+  .wall { position: relative; top: 0; order: -1; height: 132px; margin: 0; border-radius: 0; }
+  .wall-cols { inset: -60px -10px; }
+}
 
 /* ---------- Edit profile, new group, admin ---------- */
 .narrow { max-width: calc(480px + 2 * var(--gutter)); margin-left: auto; margin-right: auto; }
