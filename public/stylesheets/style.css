@@ -119,7 +119,7 @@ select.input { width: auto; min-height: 48px; padding: 0 14px; font-size: 16px; 
 
 /* ---------- Chips (facts and filters) ---------- */
 .chips { display: flex; flex-wrap: wrap; gap: 10px; }
-.chip { display: inline-flex; align-items: center; min-height: 48px; padding: 8px 18px; border: 0; border-radius: 10px; background: var(--raised); color: var(--ink); font-weight: 600; }
+.chip { display: inline-flex; align-items: center; min-width: 44px; min-height: 48px; padding: 8px 18px; border: 0; border-radius: 10px; background: var(--raised); color: var(--ink); font-weight: 600; }
 button.chip:hover { background: var(--track); }
 .chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 
@@ -159,7 +159,9 @@ button.chip:hover { background: var(--track); }
 @media (max-width: 700px) { .nav-links { justify-content: space-between; } .nav-links a { padding: 0 clamp(3px, 2.6vw, 10px); } }
 @media (max-width: 370px) { .nav-links a { font-size: 16px; } .brand { font-size: 20px; } }
 /* The smallest phones: only the logo mark, and the tabs without their icons. */
-@media (max-width: 350px) { .brand { font-size: 0; gap: 0; min-width: 44px; justify-content: center; } #tabs .ic { display: none; } .pics .pic { aspect-ratio: 4 / 3; } }
+@media (max-width: 420px) { #tabs { gap: 2px; } #tabs button { padding: 0 4px; gap: 4px; } }
+@media (max-width: 380px) { #tabs .ic { display: none; } }
+@media (max-width: 350px) { .seg { gap: 2px; padding: 4px; } .seg button { padding: 0 4px; gap: 4px; min-width: 44px; } .seg.unset { gap: 4px; } .seg.unset button { padding: 0 4px; } .brand { font-size: 0; gap: 0; min-width: 44px; justify-content: center; } .pics .pic { aspect-ratio: 4 / 3; } }
 
 .foot { margin-top: 96px; padding-top: 32px; padding-bottom: 36px; border-top: 1px solid var(--rule); display: flex; flex-wrap: wrap; gap: 0 28px; font-size: 16px; }
 .foot > * { display: flex; align-items: center; min-height: 44px; }
@@ -245,7 +247,7 @@ button.chip:hover { background: var(--track); }
 .bars .num { font-size: 28px; line-height: 1; }
 
 /* Too narrow for a name: the picture stands alone, and screen readers still get the name. */
-@media (max-width: 1000px) { .stk-pic b { width: 1px; height: 1px; padding: 0; clip-path: inset(50%); } }
+@media (max-width: 1000px) { .stk-pic { aspect-ratio: 1; } .stk-pic b { width: 1px; height: 1px; padding: 0; clip-path: inset(50%); } }
 @media (max-width: 700px) {
   .wide-only { display: none; }
   .phone-only { display: revert; }
@@ -258,7 +260,6 @@ button.chip:hover { background: var(--track); }
   .tree b { font-size: 16px; padding-left: 8px; padding-right: 8px; padding-bottom: 6px; }
   .stk { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
   .stk:not(.stk-all) .no { display: none; }
-  .stk-pic { aspect-ratio: 1; }
 }
 
 /* ---------- Game picture ---------- */
@@ -372,8 +373,8 @@ span.face-at { position: absolute; z-index: 2; right: 12px; top: 12px; }
   .hero-game { min-height: 780px; }
   .hero-game .hero-art { height: 64%; }
   .hero-game .hero-main { flex-basis: 100%; }
-  .rings { gap: 14px; }
-  .rings .ring { width: 104px !important; flex: 0 1 104px; }
+  .rings { gap: 14px; width: 100%; }
+  .rings .ring { width: 104px !important; min-width: 0; flex: 0 1 104px; }
   .shots { gap: 12px; }
   .shots .pic { border-radius: 10px; }
 }
