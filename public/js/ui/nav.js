@@ -65,11 +65,11 @@ btn.addEventListener('click', () => setOpen(menu.hidden));
 document.addEventListener('click', (e) => { if (!menu.hidden && !nav.querySelector('.nav-account').contains(e.target)) setOpen(false); });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !menu.hidden) { setOpen(false); btn.focus(); }
-  // "/" focuses search (the page's own search field where there is one).
+  // "/" goes to the search box.
   const at = document.activeElement;
   const typing = (/^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName) && at.type !== 'range') || at.isContentEditable;
   if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey) {
     e.preventDefault();
-    (document.querySelector('[data-search]') || nav.querySelector('#nav-q')).focus();
+    nav.querySelector('#nav-q').focus();
   }
 });

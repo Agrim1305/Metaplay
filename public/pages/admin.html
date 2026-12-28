@@ -11,14 +11,15 @@
   <script type="module" src="/js/admin.js"></script>
 </head>
 <body data-page="admin">
-  <main class="page admin">
-    <div class="sec-head"><h1 class="page-title">Users</h1><span class="aside" id="user-count"></span></div>
-    <div id="userTable" class="table-wrap" aria-busy="true"></div>
+  <main class="wrap page-top">
+    <h1 class="page-h">Users</h1>
+    <p class="muted users-n" id="user-count"></p>
+    <div id="userTable" class="scr" tabindex="0" role="region" aria-label="Users" aria-busy="true"></div>
   </main>
 
   <dialog class="dlg" id="confirmModal" aria-labelledby="confirmText">
     <h2 id="confirmText">Are you sure?</h2>
-    <p class="muted small">This permanently deletes the account and everything it owns.</p>
+    <p class="muted">This permanently deletes the account and everything it owns.</p>
     <div class="dlg-actions">
       <button type="button" id="confirmCancel" class="btn btn-secondary">Cancel</button>
       <button type="button" id="confirmOk" class="btn btn-primary">Delete user</button>
@@ -27,14 +28,14 @@
 
   <dialog class="dlg" id="editModal" aria-labelledby="editTitle">
     <h2 id="editTitle">Edit user</h2>
-    <form id="editForm" class="stack">
+    <form id="editForm" class="form">
       <input type="hidden" id="editUserId">
       <input type="hidden" id="editOriginalRole">
       <label class="field">Username<input class="input" type="text" id="editUsername" required></label>
       <label class="field">Email<input class="input" type="email" id="editEmail" required></label>
       <label class="field">Bio<textarea class="input" id="editBio" rows="3"></textarea></label>
       <label class="field">Role
-        <select class="input" id="editRole" required style="height:40px;font-size:15px;width:100%">
+        <select class="input" id="editRole" required>
           <option value="user">user</option>
           <option value="admin">admin</option>
         </select>

@@ -1,4 +1,4 @@
-// Admin: list, edit and delete users. Restyled only; same endpoints and rules as before.
+// Admin: list, edit and delete users. Same endpoints and rules as ever.
 import './ui/nav.js';
 import { api } from './ui/api.js';
 import { html } from './ui/dom.js';
@@ -27,7 +27,8 @@ async function loadUsers() {
   } catch (err) {
     if (err.status === 403) { location.replace('/pages/accessDenied.html'); return; }
     loaded(box);
-    box.innerHTML = html`<div class="empty boxed"><span>Couldn’t load users. ${err.message}</span></div>`;
+    box.innerHTML = html`<p class="note" role="alert"><span>Couldn’t load users. ${err.message}</span><button type="button" class="btn btn-secondary btn-sm">Try again</button></p>`;
+    box.querySelector('button').addEventListener('click', loadUsers);
     return;
   }
   loaded(box);
@@ -37,17 +38,17 @@ async function loadUsers() {
       <thead><tr><th scope="col">ID</th><th scope="col">Username</th><th scope="col">Email</th><th scope="col">Bio</th><th scope="col">Role</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
       <tbody>${users.map((u) => html`
         <tr>
-          <td class="mono faint">${u.id}</td>
+          <td class="muted">${u.id}</td>
           <td>${u.username}</td>
           <td class="muted">${u.email}</td>
           <td class="muted cell-clip">${u.bio || ''}</td>
-          <td>${u.role === 'admin' ? html`<span class="role-pill">admin</span>` : 'user'}</td>
+          <td>${u.role === 'admin' ? html`<b>admin</b>` : 'user'}</td>
           <td class="cell-actions">
-            <button type="button" class="btn btn-secondary btn-sm" data-edit="${u.id}">Edit</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-edit="${u.id}" aria-label="Edit ${u.username}">Edit</button>
             <button type="button" class="btn btn-secondary btn-sm" data-delete="${u.id}" aria-label="Delete ${u.username}">Delete</button>
           </td>
         </tr>`)}</tbody>
-    </table>` : html`<div class="empty boxed"><span>No users found.</span></div>`;
+    </table>` : html`<p class="note">No users found.</p>`;
 }
 
 async function deleteUser(id) {

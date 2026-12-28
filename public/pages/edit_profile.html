@@ -12,40 +12,35 @@
   <script type="module" src="/js/editProfile.js"></script>
 </head>
 <body data-page="profile">
-  <main class="page form-page">
-    <div>
-      <a class="g-back rv-back" href="/pages/profile.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5.5L4.5 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Profile</a>
-      <h1 class="page-title" style="margin-top:16px">Edit profile</h1>
-      <p class="page-sub">Change your username, password or bio. Leave a field blank to keep it.</p>
-    </div>
-    <form id="form" autocomplete="off" novalidate>
+  <main class="wrap page-top narrow">
+    <a class="btn btn-secondary btn-sm" href="/pages/profile.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5.5L4.5 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Profile</a>
+    <h1 class="page-h">Edit profile</h1>
+    <form class="form" id="form" autocomplete="off" novalidate>
       <label class="field">Username
         <input class="input" id="username" name="username" autocomplete="username" maxlength="50">
       </label>
+      <label class="field">Bio
+        <textarea class="input" id="bio" name="bio" rows="3" maxlength="500" placeholder="What do you play?"></textarea>
+      </label>
       <label class="field">New password
-        <input class="input" id="password" name="password" type="password" autocomplete="new-password" placeholder="Leave blank to keep your current password">
-        <span class="field-hint">At least 8 characters.</span>
+        <input class="input" id="password" name="password" type="password" autocomplete="new-password" aria-describedby="new-hint">
+        <span class="field-hint" id="new-hint">At least 8 characters. Leave blank to keep your current one.</span>
       </label>
       <label class="field">Current password
-        <input class="input" id="current-password" name="current-password" type="password" autocomplete="current-password">
-        <span class="field-hint">Only needed to change your password. Leave blank if you have none because you use Google.</span>
+        <input class="input" id="current-password" name="current-password" type="password" autocomplete="current-password" aria-describedby="now-hint">
+        <span class="field-hint" id="now-hint">Only needed to change your password. Leave blank if you have none because you use Google.</span>
       </label>
-      <label class="field">Bio
-        <textarea class="input" id="bio" name="bio" rows="4" maxlength="500" placeholder="What do you play? What are you stuck on?"></textarea>
-      </label>
-      <div class="btn-row">
+      <p class="form-msg" id="msg" role="status"></p>
+      <div class="flow">
         <button type="submit" class="btn btn-primary" id="save">Save changes</button>
         <a class="btn btn-secondary" href="/pages/profile.html">Cancel</a>
       </div>
-      <p class="form-msg" id="msg" role="status"></p>
     </form>
-    <section class="pk" id="pk" aria-labelledby="pk-title" hidden>
-      <h2 class="pk-title" id="pk-title">Passkeys</h2>
-      <p class="page-sub">Sign in with Touch ID, Face ID or your device PIN instead of a password. MetaPlay stores only a public key, so there is no secret to leak.</p>
+    <section class="band" id="pk" aria-labelledby="pk-title" hidden>
+      <h2 id="pk-title">Passkeys</h2>
+      <p class="muted pk-about">Sign in with Touch ID, Face ID or your device PIN instead of a password.</p>
       <ul class="pk-list" id="pk-list"></ul>
-      <div class="btn-row">
-        <button type="button" class="btn btn-secondary" id="pk-add">Add a passkey</button>
-      </div>
+      <button type="button" class="btn btn-secondary" id="pk-add">Add a passkey</button>
       <p class="form-msg" id="pk-msg" role="status"></p>
     </section>
   </main>

@@ -64,11 +64,6 @@ export const icon = (name, { size = 20, cls = '', label = '' } = {}) => (ICONS[n
   ? html`<svg class="ic ${cls}" viewBox="0 0 24 24" style="width:${size}px;height:${size}px" ${label ? html`role="img" aria-label="${label}"` : html`aria-hidden="true"`}>${new Safe(ICONS[name])}</svg>`
   : '');
 
-export const initials = (name = '') => {
-  const parts = String(name).split(/[\s._-]+/).filter(Boolean);
-  return ((parts.length > 1 ? parts[0][0] + parts[1][0] : String(name).slice(0, 2)) || '?').toUpperCase();
-};
-
 // A game's description as [its first two sentences or so, all of it]. RAWG marks headings with
 // ###, which are left out. The two are the same when there is nothing more to read.
 export function sentences(raw) {
