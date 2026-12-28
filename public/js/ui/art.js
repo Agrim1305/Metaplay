@@ -22,3 +22,6 @@ export function artOf(game, w = 640, eager = false) {
   const known = (game.genres || []).map((g) => GENRE_ICON[g.slug]).find(Boolean);
   return html`<span class="no-art" aria-hidden="true">${icon(known || 'gamepad', { size: 44 })}</span>${coverImg(game.background_image, w, eager)}`;
 }
+
+// The same games, with the ones that have no picture last.
+export const picturesFirst = (games) => [...games.filter((g) => g.background_image), ...games.filter((g) => !g.background_image)];

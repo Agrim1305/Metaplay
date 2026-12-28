@@ -8,6 +8,7 @@ import { stacks } from '../public/js/ui/scoreStacks.js';
 import { grid, whoLiked } from '../public/js/ui/whoLiked.js';
 import { lengthRows } from '../public/js/ui/lengthBars.js';
 import { avatarCells } from '../public/js/ui/avatar.js';
+import { picturesFirst } from '../public/js/ui/art.js';
 import { sentences } from '../public/js/ui/dom.js';
 import { weekOf, perDay } from '../public/js/ui/releaseSchedule.js';
 import { findShort, shortestFirst } from '../public/js/ui/shortGames.js';
@@ -99,6 +100,11 @@ assert.deepStrictEqual(shortestFirst(found.seen.slice(0, 3)).map((g) => g.playti
 found = await findShort(async (n) => { if (n > 1) throw new Error('RAWG'); return { results: [game(1, 5)], next: true }; });
 assert.deepStrictEqual([found.short.length, found.next], [1, 2], 'a later page that fails keeps the first');
 await assert.rejects(findShort(async () => { throw new Error('RAWG'); }));
+
+// Discover's Best view: games without a picture go last, both halves keep their order, none is lost.
+const mixed = [{ id: 1, background_image: null }, { id: 2, background_image: 'a' }, { id: 3 }, { id: 4, background_image: 'b' }, { id: 5, background_image: '' }];
+assert.deepStrictEqual(picturesFirst(mixed).map((g) => g.id), [2, 4, 1, 3, 5]);
+assert.strictEqual(mixed[0].id, 1, 'the list it was given is left alone');
 
 // batch() asks in groups of 40, and keeps what loaded when a later group fails.
 const asked = [];

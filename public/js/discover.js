@@ -4,7 +4,7 @@
 import './ui/nav.js';
 import { api, library, rawg, isoDay, addDays, gameHref, STATUS, upstreamMessage } from './ui/api.js';
 import { html, el, icon, params } from './ui/dom.js';
-import { artOf } from './ui/art.js';
+import { artOf, picturesFirst } from './ui/art.js';
 import { ring } from './ui/ring.js';
 import { changeStatus, onStatus, openStatusMenu, retryLibrary } from './ui/statusControl.js';
 import { findShort, shortestFirst, SHORT } from './ui/shortGames.js';
@@ -159,7 +159,8 @@ async function load(append = false) {
     } else {
       const data = await rawg(query(next));
       if (my !== token) return;
-      first = paint(data.results, append);
+      // Best rated, each page on its own: a blank tile shouldn't open the page.
+      first = paint(order() === 'best' && !S.q ? picturesFirst(data.results) : data.results, append);
       next = data.next ? next + 1 : null;
     }
   } catch (err) {
