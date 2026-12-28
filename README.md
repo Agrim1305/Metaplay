@@ -15,8 +15,8 @@ MetaPlay is a full-stack game library tracker built on the RAWG catalogue of ove
 
 ## Features
 
-- **Your games.** Mark any game as Want, Playing or Finished, from any picture, with Undo.
-- **Release schedule.** A week-by-week view of upcoming releases, with your wishlisted games highlighted.
+- **Your games.** Mark any game as Want, Playing or Finished, from Home, Discover or the game's page, with Undo.
+- **Out this week.** This week's releases, day by day, with the ones you want marked.
 - **Game pages.** Artwork, screenshots, critics', players' and friends' scores, how long it usually takes, and your own score and review.
 - **10-point reviews.** Score and review anything you have played, then edit or delete it later.
 - **Player profile.** Your biggest finished games drawn by how long they usually take, how you score, and every review you wrote.
