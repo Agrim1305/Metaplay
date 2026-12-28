@@ -11,6 +11,21 @@ async function sessionRows(db) {
   return rows;
 }
 
+// Makes every signed-in session look like it began long ago.
+async function ageSessions(db) {
+  if (process.env.SESSION_STORE !== 'redis') {
+    await db.query("UPDATE session SET sess = jsonb_set(sess::jsonb, '{signedInAt}', '0')::json");
+    return;
+  }
+  const { createClient } = require('redis');
+  const r = createClient({ url: process.env.REDIS_URL });
+  await r.connect();
+  for (const { sid, sess } of await sessionRows(db)) {
+    await r.set(`sess:${sid}`, JSON.stringify({ ...sess, signedInAt: 0 }), { KEEPTTL: true });
+  }
+  await r.close();
+}
+
 // Empties the test Redis once per test process, so sessions and rate-limit
 // counts from an earlier run can't leak in. No-op without REDIS_URL.
 let flushed;
@@ -26,4 +41,4 @@ function flushRedisOnce() {
   return flushed;
 }
 
-module.exports = { sessionRows, flushRedisOnce };
+module.exports = { sessionRows, ageSessions, flushRedisOnce };
