@@ -51,7 +51,7 @@ me().then((user) => {
   nav.querySelector('.who').textContent = user.username;
   nav.querySelector('.role').textContent = user.role === 'admin' ? 'Admin' : (user.email || '');
   nav.querySelector('.admin').hidden = user.role !== 'admin';
-}).catch(() => { /* api() already redirects on 401 */ });
+}).catch(() => { nav.querySelector('.avatar-btn').innerHTML = icon('person', { size: 26 }); });
 
 // Account menu: click to toggle, Esc or outside click closes.
 const btn = nav.querySelector('.avatar-btn');

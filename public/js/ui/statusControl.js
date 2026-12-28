@@ -15,15 +15,17 @@ async function apply(lib, game, status) {
 
 // next = 'wishlist' | 'playing' | 'completed' | null (remove). game needs { id, name }.
 export async function changeStatus(game, next) {
-  const lib = await library();
+  const name = game.name || 'Game';
+  const failed = (err) => toast(`Couldn’t update ${name}. ${err.message}`);
+  let lib;
+  try { lib = await library(); } catch (err) { failed(err); return; }
   const prev = lib.get(game.id) || null;
   if (prev === next) return;
-  const name = game.name || 'Game';
   try {
     await apply(lib, game, next);
   } catch (err) {
     await apply(lib, game, prev).catch(() => {});
-    toast(`Couldn’t update ${name}. ${err.message}`);
+    failed(err);
     return;
   }
   toast(next ? `${name}: ${STATUS[next].label}` : `${name} removed from your library`, {
@@ -31,16 +33,21 @@ export async function changeStatus(game, next) {
   });
 }
 
-// Run fn(status) now and whenever this game's status changes on the page.
-// Pass the owning node so the listener drops itself once that node leaves the DOM.
+// Run fn(status) now and whenever this game's status changes on the page. The status is null
+// for a game you haven't added, and undefined when your library couldn't load. Pass the
+// owning node so the listeners drop themselves once that node leaves the DOM.
 export function onStatus(gameId, fn, node) {
-  library().then((lib) => fn(lib.get(gameId) || null)).catch(() => fn(null));
+  const ask = () => library().then((lib) => fn(lib.get(gameId) || null), () => fn(undefined));
   const handler = (e) => {
-    if (node && !node.isConnected) document.removeEventListener('library:change', handler);
+    if (node && !node.isConnected) ['library:change', 'library:retry'].forEach((type) => document.removeEventListener(type, handler));
+    else if (e.type === 'library:retry') ask();
     else if (e.detail.gameId === gameId) fn(e.detail.status);
   };
   document.addEventListener('library:change', handler);
+  document.addEventListener('library:retry', handler);
+  ask();
 }
+const retry = () => document.dispatchEvent(new CustomEvent('library:retry'));
 
 // Segmented Want / Playing / Finished. Clicking the active segment removes the game.
 export function statusControl(game) {
@@ -48,14 +55,20 @@ export function statusControl(game) {
     ${Object.entries(STATUS).map(([key, s]) => html`
       <button type="button" data-status="${key}" aria-pressed="false">${icon(s.icon, { cls: s.cls })}${s.label}</button>`)}
   </div>`);
+  const note = el(html`<p class="note" role="alert"><span>Couldn’t load your status.</span><button type="button" class="btn btn-secondary btn-sm">Try again</button></p>`);
+  note.querySelector('button').addEventListener('click', retry);
   let current = null;
-  root.addEventListener('click', (e) => {
+  root.addEventListener('click', async (e) => {
     const b = e.target.closest('button');
-    if (b) changeStatus(game, current === b.dataset.status ? null : b.dataset.status);
+    if (!b) return;
+    const unknown = current === undefined;
+    await changeStatus(game, current === b.dataset.status ? null : b.dataset.status);
+    if (unknown) retry();
   });
   onStatus(game.id, (status) => {
     current = status;
-    root.classList.toggle('unset', !status); // not added yet: Want is a filled white button
+    if (status === undefined) root.after(note); else note.remove();
+    root.classList.toggle('unset', status === null); // not added yet: Want is a filled white button
     root.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.status === status)));
   }, root);
   return root;
@@ -65,7 +78,8 @@ export function statusControl(game) {
 // press outside, the top layer (so no picture clips it) and focus back on the button.
 let menu;
 export async function openStatusMenu(button, game) {
-  const lib = await library().catch(() => new Map());
+  let lib;
+  try { lib = await library(); } catch (err) { toast(`Couldn’t update ${game.name}. ${err.message}`); return; }
   const now = lib.get(game.id) || null;
   if (!menu) {
     menu = el(html`<div class="menu status-menu" popover role="menu"></div>`);

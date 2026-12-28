@@ -28,18 +28,20 @@ export async function api(url, { method = 'GET', body } = {}) {
   return res.json();
 }
 
-let mePromise;
-export const me = () => (mePromise ||= api('/get-user'));
+// Asks once and keeps the answer. A failure isn't kept: the next call asks again.
+const once = (ask) => {
+  let kept;
+  return () => (kept ||= ask().catch((err) => { kept = null; throw err; }));
+};
 
-let libPromise;
-export const library = () => (libPromise ||= api('/user-games')
+export const me = once(() => api('/get-user'));
+
+export const library = once(() => api('/user-games')
   .then((rows) => new Map(rows.map((r) => [r.gameId, fromDb[r.status]]))));
 
-// game id -> { rating, review, updatedAt }
-let reviewsPromise;
-export const myReviews = () => (reviewsPromise ||= api('/user-review')
-  .then((rows) => new Map(rows.map((r) => [r.gameId, r])))
-  .catch(() => new Map()));
+// game id -> { rating, review, updatedAt }. Empty when they can't load.
+const reviews = once(() => api('/user-review').then((rows) => new Map(rows.map((r) => [r.gameId, r]))));
+export const myReviews = () => reviews().catch(() => new Map());
 
 // RAWG details for many games. Returns { [id]: game }, missing ids dropped. The server takes
 // 40 ids per call, so longer lists go in groups of 40, one after the other. A later group that

@@ -10,7 +10,7 @@ import { lengthRows } from '../public/js/ui/lengthBars.js';
 import { avatarCells } from '../public/js/ui/avatar.js';
 import { sentences } from '../public/js/ui/dom.js';
 import { weekOf, perDay } from '../public/js/ui/releaseSchedule.js';
-import { batch, isoDay } from '../public/js/ui/api.js';
+import { batch, isoDay, library, me, myReviews } from '../public/js/ui/api.js';
 
 const close = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} is not ${b}`);
 
@@ -92,5 +92,16 @@ globalThis.fetch = async (url, { body }) => {
 const got = await batch(Array.from({ length: 95 }, (_, i) => i + 1));
 assert.deepStrictEqual([asked, Object.keys(got).length], [[40, 40, 15], 80]);
 await assert.rejects(batch([1]), 'throws when nothing loaded');
+
+// One failed request doesn't stick: the next call asks again, and an answer is kept.
+for (const [ask, good] of [[library, [{ gameId: 1, status: 'played' }]], [me, { username: 'Sam' }], [myReviews, [{ gameId: 1, rating: 8 }]]]) {
+  let calls = 0;
+  globalThis.fetch = async () => { calls += 1; return { ok: calls > 1, status: 500, json: async () => good }; };
+  if (ask === myReviews) assert.strictEqual((await ask()).size, 0); else await assert.rejects(ask());
+  const second = await ask();
+  assert.ok(second.size === 1 || second.username === 'Sam', 'the second call asks again');
+  assert.strictEqual(await ask(), second);
+  assert.strictEqual(calls, 2);
+}
 
 console.log('diagrams.check.mjs: all assertions passed');
