@@ -15,11 +15,11 @@ MetaPlay is a full-stack game library tracker built on the RAWG catalogue of ove
 
 ## Features
 
-- **Your games.** Mark any game as Want, Playing or Finished, from Home, Discover or the game's page, with Undo.
-- **Out this week.** This week's releases, day by day, with the ones you want marked.
+- **Home.** What is new in games: the month's most added game, new and popular, out this week, coming soon and the past year's best scored, plus the games you're playing and what your friends are up to. A new account picks games it has finished from a short list.
+- **Your games.** Mark any game as Want, Playing or Finished, with Undo. Say you beat a game and Home asks for your score there and then.
 - **Game pages.** Artwork, screenshots, critics', players' and friends' scores, how long it usually takes, and your own score and review.
 - **10-point reviews.** Score and review anything you have played, then edit or delete it later.
-- **Player profile.** Your biggest finished games drawn by how long they usually take, how you score, and every review you wrote.
+- **Profile.** A dashboard of your games: every list, how you score, which genres you play, your longest finished games drawn by how long they usually take, your reviews, and what is coming out from your list.
 - **Friends.** Who liked what (your friends' scores side by side), what they are playing, friend requests, and groups.
 - **Discover.** Search with live results, genre and platform filters, and the best rated, new or short games.
 - **Accounts.** Username and password (bcrypt), or Google sign-in. Admins get a user management dashboard.
