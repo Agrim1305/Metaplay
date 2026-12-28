@@ -47,7 +47,7 @@ document.body.append(el(html`
   </footer>`));
 
 me().then((user) => {
-  nav.querySelector('.avatar-btn').innerHTML = avatar(user.username, 46, '');
+  nav.querySelector('.avatar-btn').innerHTML = avatar(user.username, 36, '');
   nav.querySelector('.who').textContent = user.username;
   nav.querySelector('.role').textContent = user.role === 'admin' ? 'Admin' : (user.email || '');
   nav.querySelector('.admin').hidden = user.role !== 'admin';
