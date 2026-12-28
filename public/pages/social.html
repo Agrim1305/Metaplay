@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Social · MetaPlay</title>
+  <title>Friends · MetaPlay</title>
   <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16.png">
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
@@ -11,41 +11,32 @@
   <script type="module" src="/js/social.js"></script>
 </head>
 <body data-page="social">
-  <main class="page social">
-    <div class="soc-top">
-      <h1 class="page-title">Friends</h1>
-      <label class="soc-search">
-        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 1 0 13a6.5 6.5 0 1 1 0-13M15.5 15.5L21 21" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
-        <span class="sr-only">Find players or groups</span>
-        <input type="search" id="find" placeholder="Find players or groups" autocomplete="off">
-      </label>
-    </div>
+  <main>
+    <section class="wrap page-top" aria-labelledby="liked-h">
+      <h1 class="page-h" id="liked-h">Who liked what</h1>
+      <div id="liked" aria-busy="true"></div>
+    </section>
 
-    <section class="soc-results" id="results" aria-label="Search results" aria-live="polite" hidden></section>
+    <section class="band wrap" id="now-sec" aria-label="Requests and what friends are playing">
+      <div class="panels" id="now" aria-busy="true"></div>
+    </section>
 
-    <div class="soc-body">
-      <section class="soc-feed" aria-labelledby="feed-h">
-        <h2 id="feed-h" class="rule-h">Activity</h2>
-        <div id="feed" aria-busy="true"></div>
-      </section>
-      <aside class="soc-aside">
-        <section aria-labelledby="req-h">
-          <h2 id="req-h" class="rule-h small-h">Requests <span class="count-badge" id="req-count" hidden></span></h2>
-          <div id="requests"></div>
-        </section>
-        <section aria-labelledby="friends-h">
-          <h2 id="friends-h" class="rule-h small-h">Your friends <span class="faint" id="friend-count"></span></h2>
-          <div id="friends" aria-busy="true"></div>
-        </section>
-      </aside>
-    </div>
-
-    <section class="sec" aria-labelledby="groups-h">
-      <div class="sec-head">
-        <h2 id="groups-h">Groups</h2>
-        <a class="btn btn-secondary btn-sm" href="/pages/group_create.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>New group</a>
+    <section class="band wrap" aria-labelledby="friends-h">
+      <div class="band-head">
+        <h2 id="friends-h" tabindex="-1">Your friends</h2>
+        <label class="find find-people">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 1 0 13a6.5 6.5 0 1 1 0-13M15.5 15.5L21 21" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+          <span class="sr-only">Find people or groups</span>
+          <input type="search" id="find" placeholder="Find people or groups" autocomplete="off">
+        </label>
       </div>
-      <div class="groups" id="groups" aria-busy="true"></div>
+      <div class="panel results" id="results" aria-live="polite" hidden></div>
+      <div id="friends" aria-busy="true"></div>
+    </section>
+
+    <section class="band wrap" aria-labelledby="groups-h">
+      <div class="band-head"><h2 id="groups-h" tabindex="-1">Groups</h2><a class="btn btn-secondary btn-sm" href="/pages/group_create.html">New group</a></div>
+      <div id="groups" aria-busy="true"></div>
     </section>
   </main>
 </body>

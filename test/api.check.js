@@ -186,6 +186,35 @@ test('social: other users\' emails are neither returned nor searchable', () => w
   assert.deepStrictEqual((await a.get('/api/users/search?q=example.test')).json, [], 'emails are not searched');
 }));
 
+test('social: friends\' scores never include a stranger or a pending request', () => withServer({}, async (server) => {
+  const people = [];
+  for (let i = 0; i < 6; i++) people.push(await signedIn(server));
+  const [a, friend1, friend2, sent, received, other] = people;
+  // Friends rows can point either way.
+  await db.query('INSERT INTO Friends (User_ID_1, User_ID_2) VALUES ($1, $2), ($3, $1)', [a.id, friend1.id, friend2.id]);
+  await db.query('INSERT INTO FriendRequests (Sender_ID, Receiver_ID) VALUES ($1, $2), ($3, $1)', [a.id, sent.id, received.id]);
+  await db.query('INSERT INTO Friends (User_ID_1, User_ID_2) VALUES ($1, $2)', [friend1.id, other.id]); // a friend of a friend
+  await db.query('INSERT INTO Games (Game_ID) SELECT generate_series(1, 12) ON CONFLICT DO NOTHING');
+  const score = (who, game, rating) => db.query('INSERT INTO Game_Reviews (User_ID, Game_ID, Rating) VALUES ($1, $2, $3)', [who.id, game, rating]);
+  for (const who of people) await score(who, 1, 7);
+  await score(a, 2, 9);
+  await score(friend2, 2, 8);
+  for (const who of [sent, received, other]) await score(who, 11, 1); // three strangers' scores don't make a game popular
+  for (let game = 3; game <= 10; game++) await score(friend1, game, 5);
+
+  const { status, json } = await a.get('/api/friends/scores');
+  assert.strictEqual(status, 200);
+  assert.deepStrictEqual([...new Set(json.map((r) => r.userId))].sort((x, y) => x - y), [a.id, friend1.id, friend2.id].sort((x, y) => x - y));
+  const games = [...new Set(json.map((r) => r.gameId))];
+  assert.strictEqual(games.length, 8, 'at most 8 games');
+  assert.deepStrictEqual(games.slice(0, 2), [1, 2], 'the games most of you scored come first');
+  assert.ok(!games.includes(11), 'a game only strangers scored');
+  assert.deepStrictEqual(json.filter((r) => r.gameId === 2).map((r) => [r.userId, r.rating, r.you]).sort((x, y) => x[0] - y[0]), [[a.id, 9, true], [friend2.id, 8, false]]);
+  assert.deepStrictEqual(Object.keys(json[0]).sort(), ['gameId', 'rating', 'title', 'userId', 'username', 'you']);
+
+  assert.deepStrictEqual((await sent.get('/api/friends/scores')).json.map((r) => r.userId), [sent.id, sent.id], 'without friends, only your own');
+}));
+
 test('social: %, _ and \\ in a search match only themselves', () => withServer({}, async (server) => {
   const user = await signedIn(server, { name: 'wild_card' });
   await signedIn(server, { name: 'wildXcard' });
@@ -329,6 +358,7 @@ const FAILING = [
   ['PUT', '/user-review/:gameId', review],
   ['DELETE', '/user-review/:gameId'],
   ['GET', '/api/games/:id/friends'],
+  ['GET', '/api/friends/scores'],
   ['GET', '/api/me/stats'],
   ['GET', '/api/feed'],
   ['GET', '/api/users/search', undefined, '/api/users/search?q=private'],
