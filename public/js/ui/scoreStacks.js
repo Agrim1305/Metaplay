@@ -15,9 +15,9 @@ export function stacks(rated) {
 
 export function scoreStacks(rated) {
   const cols = stacks(rated);
-  // A phone fits five columns: with more scores in use it shows all ten, five and five.
+  // A phone fits five columns: with more scores in use (or none) it shows all ten, five and five.
   const used = cols.filter((c) => c.shown.length).length;
-  return html`<ul class="stk ${used > 5 ? 'stk-all' : ''}">${cols.map((c) => html`
+  return html`<ul class="stk ${used > 5 || !used ? 'stk-all' : ''}">${cols.map((c) => html`
     <li class="col ${c.shown.length ? '' : 'no'}">
       <span class="sr-only">${c.shown.length + c.more} ${c.shown.length === 1 ? 'game' : 'games'} scored ${c.score}</span>
       ${c.more ? html`<span class="stk-more">+${c.more}</span>` : ''}

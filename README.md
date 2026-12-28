@@ -19,7 +19,7 @@ MetaPlay is a full-stack game library tracker built on the RAWG catalogue of ove
 - **Release schedule.** A week-by-week view of upcoming releases, with your wishlisted games highlighted.
 - **Game pages.** Artwork, Metacritic and RAWG scores, screenshots, community rating split, and your own review.
 - **10-point reviews.** Score and review anything you have played, then edit or delete it later.
-- **Player profile.** A level and XP bar, achievement badges, your genre breakdown, score histogram and favourites, all computed from your library.
+- **Player profile.** Your biggest finished games drawn by how long they usually take, how you score, and every review you wrote.
 - **Social.** Friend requests, a friend activity feed, what your friends are playing, and groups.
 - **Discover.** Search with live results, genre and platform filters, sorting, and grid or list views.
 - **Accounts.** Username and password (bcrypt), or Google sign-in. Admins get a user management dashboard.

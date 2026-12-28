@@ -44,7 +44,7 @@ export function fitTiles(games, width, height) {
 
 const tree = (tiles, w, h, cls) => html`<ul class="tree ${cls}" style="aspect-ratio:${w}/${h}">${tiles.map((t) => html`
   <li style="left:${(t.x / t.bw) * 100}%;top:${(t.y / t.bh) * 100}%;width:${(t.w / t.bw) * 100}%;height:${(t.h / t.bh) * 100}%">
-    <a href="${gameHref(t.game.id)}">${artOf(t.game, 640)}<b>${t.game.name}</b><i class="num"><span aria-hidden="true">${t.game.playtime}h</span><span class="sr-only">, usually ${t.game.playtime} hours</span></i></a>
+    <a href="${gameHref(t.game.id)}">${artOf(t.game, 640)}<b><span>${t.game.name}</span></b><i class="num"><span aria-hidden="true">${t.game.playtime}h</span><span class="sr-only">, usually ${t.game.playtime} hours</span></i></a>
   </li>`)}</ul>`;
 
 // Two layouts, wide and tall; CSS shows one. Each is fitted at the narrowest screen it is used on.
