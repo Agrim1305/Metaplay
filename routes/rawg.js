@@ -4,6 +4,7 @@ const express = require("express");
 const router = express.Router();
 const { ensureAuth } = require("../utils/auth");
 const { logError } = require("../utils/log-error");
+const { visitorDay, homeQuery, homeGames } = require("../utils/home-lists");
 
 // Get API key from environment. RAWG_BASE_URL points the proxy at a local
 // RAWG mock for load tests (scripts/scale/rawg-mock.js); unset in production.
@@ -108,6 +109,36 @@ router.get("/genres", async (req, res) => {
     return res.json(genres);
   } catch (err) {
     return res.status(err.name === "AbortError" ? 504 : 502).json({ error: "RAWG upstream error" });
+  }
+});
+
+// The lists on Home, the same for everyone: /home/week?today=2026-12-28, where
+// today is the visitor's own date. The key has the dates in it, so yesterday's
+// list is never served as today's. Each entry is the request itself, so people
+// arriving together share one call to RAWG. They have their own cache: the 300
+// entries above turn over quickly, and there are only a few of these.
+const homeCache = new Map(); // key -> { games: promise, expires }
+async function askHome(list, query) {
+  const rawgResp = await fetchWithTimeout(`${RAWG}/games?${new URLSearchParams({ ...query, key: RAWG_API_KEY })}`);
+  if (!rawgResp.ok) throw Object.assign(new Error("RAWG fetch failed"), { status: statusFor(rawgResp.status) });
+  return homeGames(list, (await rawgResp.json()).results || []);
+}
+router.get("/home/:list", async (req, res) => {
+  const { list } = req.params;
+  const query = homeQuery(list, visitorDay(req.query.today));
+  if (!query) return res.status(404).json({ error: "No such list" });
+  const key = `${list}:${query.dates || ""}`;
+  for (const [k, { expires }] of homeCache) if (Date.now() > expires) homeCache.delete(k);
+  if (!homeCache.has(key)) {
+    const entry = { games: askHome(list, query), expires: Date.now() + CACHE_TTL };
+    homeCache.set(key, entry);
+    // A failure isn't kept: the next request asks again.
+    entry.games.catch(() => { if (homeCache.get(key) === entry) homeCache.delete(key); });
+  }
+  try {
+    return res.json(await homeCache.get(key).games);
+  } catch (err) {
+    return res.status(err.status || (err.name === "AbortError" ? 504 : 502)).json({ error: "RAWG fetch failed" });
   }
 });
 
@@ -239,8 +270,8 @@ router.post("/games/batch", async (req, res) => {
   }
 });
 
-// The listing parameters public/js sends (discover.js, home.js, game.js,
-// ui/releaseSchedule.js). A page that needs another one must add it here.
+// The listing parameters public/js sends (discover.js, game.js,
+// ui/shortGames.js). A page that needs another one must add it here.
 const LIST_PARAMS = [
   "page", "page_size", "search", "search_precise", "genres", "parent_platforms", "dates", "ordering",
 ];

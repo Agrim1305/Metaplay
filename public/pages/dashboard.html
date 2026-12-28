@@ -11,27 +11,40 @@
   <script type="module" src="/js/home.js"></script>
 </head>
 <body data-page="home">
-  <main>
-    <section class="hero" id="hero" aria-label="Up next" aria-busy="true"></section>
+  <main class="wrap home">
+    <h1 class="sr-only">Home</h1>
+    <p class="note" role="alert" id="no-library" hidden><span>Couldn’t load your games.</span><button type="button" class="btn btn-secondary btn-sm">Try again</button></p>
 
-    <section class="band wrap" aria-labelledby="games-h">
-      <div class="band-head">
-        <h2 id="games-h">Your games</h2>
-        <div class="seg" id="tabs" role="tablist" aria-label="Your games" hidden></div>
-      </div>
-      <div class="pics" id="games" role="tabpanel" aria-busy="true"></div>
-      <button type="button" class="btn btn-secondary btn-more" id="show-all" hidden>Show all</button>
+    <section class="sec" id="playing-sec" aria-labelledby="playing-h" hidden>
+      <div class="hd"><h2 id="playing-h" tabindex="-1">Keep playing</h2><a class="more" href="/pages/dashboard.html?tab=playing">Your games</a></div>
+      <div class="pl" id="playing"></div>
     </section>
 
-    <section class="band wrap" aria-labelledby="friends-h">
-      <div class="band-head"><h2 id="friends-h">Friends</h2></div>
-      <div class="pics" id="friends" aria-busy="true"></div>
+    <div class="sec top">
+      <section id="feature" aria-label="Most added new game" aria-busy="true"></section>
+      <section aria-labelledby="week-h">
+        <div class="hd"><h2 id="week-h">Out this week</h2><a class="more" href="/pages/discover.html?sort=new">All new</a></div>
+        <div id="week" aria-busy="true"></div>
+      </section>
+    </div>
+
+    <section class="sec pick" id="pick-sec" aria-labelledby="pick-h" hidden>
+      <div class="hd wr"><h2 id="pick-h">Played any of these?</h2><span class="q" id="pick-n">Tap the ones you’ve finished. Your profile builds from them.</span></div>
+      <div class="g6" id="pick"></div>
     </section>
 
-    <section class="band wrap" aria-labelledby="week-h">
-      <div class="band-head"><h2 id="week-h">Out this week</h2></div>
-      <div class="scr" id="week" tabindex="0" role="region" aria-labelledby="week-h" aria-busy="true"></div>
+    <section class="sec" aria-labelledby="popular-h">
+      <div class="hd"><h2 id="popular-h">New and popular</h2><a class="more" href="/pages/discover.html?sort=new">See all</a></div>
+      <div class="g6 side-scroll" id="popular" aria-busy="true"></div>
     </section>
+
+    <div class="sec g3">
+      <section aria-labelledby="soon-h"><div class="hd"><h2 id="soon-h">Coming soon</h2></div><div id="soon" aria-busy="true"></div></section>
+      <section aria-labelledby="best-h"><div class="hd"><h2 id="best-h">Best of the past year</h2></div><div id="best" aria-busy="true"></div></section>
+      <section aria-labelledby="friends-h"><div class="hd"><h2 id="friends-h">Friends</h2><a class="more" href="/pages/social.html">All friends</a></div><div id="friends" aria-busy="true"></div></section>
+    </div>
+
+    <section class="sec" id="games-sec" aria-labelledby="games-h"></section>
   </main>
 </body>
 </html>

@@ -252,7 +252,7 @@ async function withRawg(fn) {
     setTimeout(() => {
       inProgress -= 1;
       const id = Number(pathname.split('/')[2]);
-      res.writeHead(mock.statuses[pathname] || 200, { 'Content-Type': 'application/json' });
+      res.writeHead(mock.statuses[pathname] || (mock.fail && mock.fail(Object.fromEntries(searchParams))) || 200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(id ? { id, name: `Game ${id}` } : { results: mock.results || [] }));
     }, 10);
   });
@@ -305,6 +305,60 @@ test('rawg: listings forward only the parameters the pages use', () => withRawg(
   assert.strictEqual(mock.calls.length, 1, 'an ignored parameter does not miss the cache');
   await user.get('/rawg/games?page[]=1&page[a]=2');
   assert.deepStrictEqual(mock.calls[1].query, { key: 'unused-in-tests' }, 'only plain strings are forwarded');
+}));
+
+const today = () => new Date().toISOString().slice(0, 10);
+const HOME = ['month', 'popular', 'week', 'soon', 'best', 'known'];
+const listed = (id, more) => ({
+  id, name: `Game ${id}`, released: today(), background_image: `https://media.rawg.io/${id}.jpg`, metacritic: 80, playtime: 9, added: 5,
+  genres: [{ id: 4, name: 'Action', slug: 'action', games_count: 9 }, { id: 5, name: 'RPG', slug: 'rpg' }], ...more
+});
+
+test('rawg: Home lists are asked for once an hour, for one day, by everyone together', () => withRawg(async (user, mock) => {
+  mock.results = [listed(1)];
+  const get = (day) => user.get(`/rawg/home/popular?today=${day}`);
+  await Promise.all([get(today()), get(today()), get(today())]);
+  await get(today());
+  assert.strictEqual(mock.calls.length, 1, 'one call, also for requests that arrive together');
+  // Just after midnight in Adelaide it is still yesterday in UTC, and the other way round in Hawaii.
+  const next = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  const last = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  await get(next);
+  await get(last);
+  assert.deepStrictEqual(mock.calls.map((c) => c.query.dates.split(',')[1]), [today(), next, last], 'each day has its own list');
+  for (const odd of ['1999-01-01', '2026-02-31', 'x', '', '2026-01-01%2C2099-01-01']) await get(odd);
+  assert.strictEqual(mock.calls.length, 3, 'any other date is today, so nobody can fill the cache');
+}));
+
+test('rawg: one Home list failing leaves the others alone, and it is asked for again', () => withRawg(async (user, mock) => {
+  mock.results = [listed(1)];
+  mock.fail = (query) => query.metacritic && 500;
+  const all = () => Promise.all(HOME.map((l) => user.get(`/rawg/home/${l}?today=${today()}`)));
+  assert.deepStrictEqual((await all()).map((r) => r.status), [200, 200, 200, 200, 500, 200]);
+  assert.strictEqual(mock.calls.length, 6);
+  mock.fail = null;
+  assert.deepStrictEqual((await all()).map((r) => r.status), [200, 200, 200, 200, 200, 200]);
+  assert.strictEqual(mock.calls.length, 7, 'only the failed one');
+  mock.fail = () => 401;
+  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  assert.strictEqual((await user.get(`/rawg/home/month?today=${tomorrow}`)).status, 502, 'our key being refused is not a sign-out');
+}));
+
+test('rawg: Home lists need a sign-in, and carry only what Home shows, never the key', () => withRawg(async (user, mock) => {
+  mock.results = [listed(1, { next: 'https://api.rawg.io/api/games?key=unused-in-tests' }), listed(2, { background_image: null })];
+  for (const list of HOME) {
+    const res = await user.get(`/rawg/home/${list}?today=${today()}`);
+    assert.ok(!JSON.stringify([res.json, [...res.headers]]).includes('unused-in-tests'), list);
+    if (list === 'soon') continue; // empty when today is the last day of a month
+    assert.deepStrictEqual(res.json, [{
+      id: 1, name: 'Game 1', released: today(), background_image: 'https://media.rawg.io/1.jpg', metacritic: 80, playtime: 9,
+      genres: [{ name: 'Action', slug: 'action' }]
+    }], `${list}: these fields, and only games with a picture`);
+  }
+  for (const list of ['nope', 'constructor', '__proto__']) assert.strictEqual((await user.get(`/rawg/home/${list}`)).status, 404);
+  assert.strictEqual(mock.calls.length, 6);
+  user.cookie = null;
+  assert.strictEqual((await user.get('/rawg/home/week')).status, 401);
 }));
 
 test('rawg: 401 and 403 from RAWG become 502 on every route', () => withRawg(async (user, mock, batch) => {
