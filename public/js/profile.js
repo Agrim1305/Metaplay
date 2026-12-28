@@ -1,320 +1,134 @@
-// Player profile: a player card built from your shelves, reviews and friends.
-// ?view=reviews shows every review with inline edit and delete (replaces my_reviews.html).
+// Profile: who you are, your biggest games and how you score.
+// ?view=reviews lists every score and review (old links to "Your reviews" land here).
 import './ui/nav.js';
-import { api, me, library, myReviews, batch } from './ui/api.js';
-import { html, el, icon, initials, params, ago } from './ui/dom.js';
-import { coverImg, covStyle } from './ui/art.js';
-import { gameHref } from './ui/gameCard.js';
-import { scorePips } from './ui/scorePips.js';
+import { api, me, library, loadReviews, batch, gameHref, STATUS } from './ui/api.js';
+import { html, el, icon, params, ago } from './ui/dom.js';
+import { artOf, coverImg } from './ui/art.js';
+import { avatar } from './ui/avatar.js';
+import { treemap } from './ui/treemap.js';
+import { scoreStacks } from './ui/scoreStacks.js';
+import { chipFace } from './ui/gameCard.js';
 import { toast } from './ui/toast.js';
 import { loaded } from './ui/skeleton.js';
-import { xpFor, levelFor, badgesFor, genreCounts } from './ui/progress.js';
 
-const root = document.getElementById('profile');
-const V = [
-  'linear-gradient(135deg,#3b1d4a,#c2416b 60%,#ffb47a)', 'linear-gradient(160deg,#0f2b3d,#1f7a8c 55%,#bfe3c0)',
-  'linear-gradient(140deg,#1a1a2e,#4b3f8f 50%,#e0a3ff)', 'linear-gradient(150deg,#2d1606,#a2471a 55%,#f6c667)',
-  'linear-gradient(135deg,#071d14,#1f6f4a 55%,#d4f59b)', 'linear-gradient(160deg,#1d0b0b,#7d1d2a 50%,#ff7a59)',
-  'linear-gradient(140deg,#0b1430,#2b5bb8 55%,#9fd3ff)',
-];
-const GENRE_COLORS = ['#FF4D6D', '#FFB547', '#C79BFF', '#5AB8FF', '#5BE3A8', '#8CEBE6'];
-const GENRE_ICONS = {
-  action: 'bolt', indie: 'auto_awesome', 'role-playing-games-rpg': 'swords', adventure: 'explore', platformer: 'sports_esports',
-  strategy: 'chess', shooter: 'target', puzzle: 'extension', racing: 'sports_motorsports', sports: 'sports_soccer',
-  simulation: 'precision_manufacturing', arcade: 'joystick', casual: 'mood', fighting: 'sports_mma',
-  'massively-multiplayer': 'groups', family: 'family_restroom', 'board-games': 'casino', card: 'playing_cards', educational: 'school',
+const $ = (s) => document.querySelector(s);
+const COVER = 6; // pictures across the top
+const again = (message) => {
+  const note = el(html`<p class="note" role="alert"><span>${message}</span><button type="button" class="btn btn-secondary btn-sm">Try again</button></p>`);
+  note.querySelector('button').addEventListener('click', () => location.reload());
+  return note;
 };
-// Profile score colours (board 05): 1-4 red, 5-7 amber, 8-10 green.
-const band = (n) => (n >= 8 ? '#5BE3A8' : n >= 5 ? '#FFB547' : '#FF4D6D');
-const tint = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const findOne = html`<a class="btn btn-primary" href="/pages/discover.html">Find a game</a>`;
 
-function fail(err) {
-  loaded(root);
-  root.innerHTML = html`<main class="page"><div class="empty boxed" role="alert"><span>Couldn’t load your profile. ${err.message}</span>
-    <button type="button" class="btn btn-secondary btn-sm" id="retry">Try again</button></div></main>`;
-  root.querySelector('#retry').addEventListener('click', () => location.reload());
+function renderTop(user, lib, games) {
+  const count = (s) => [...lib.values()].filter((x) => x === s).length;
+  const ids = (s) => [...lib].filter(([, x]) => x === s).map(([id]) => id);
+  const art = [...ids('completed'), ...ids('playing'), ...ids('wishlist')].map((id) => games[id]).filter((g) => g && g.background_image).slice(0, COVER);
+  $('#cover').innerHTML = html`${Array.from({ length: COVER }, (_, i) => html`<span><span>${art[i] ? coverImg(art[i].background_image, 640, true) : ''}</span></span>`)}`;
+  $('#who').innerHTML = html`
+    <span class="who-av">${avatar(user.username, 148, '')}</span>
+    <h1 class="${user.username.length > 12 ? 'long' : ''}">${user.username}</h1>
+    ${user.bio ? html`<p class="who-bio">${user.bio}</p>` : ''}
+    <ul class="who-counts">${['completed', 'playing', 'wishlist'].map((s) => html`<li><a href="/pages/dashboard.html?tab=${s}">
+      ${icon(STATUS[s].icon, { size: 32, cls: STATUS[s].cls })}<span class="num">${count(s)}</span><span class="who-label">${STATUS[s].label}</span></a></li>`)}</ul>`;
+  loaded($('#who'));
 }
 
-// ---------- Player card ----------
-function renderCard({ user, stats, lib, reviews, games }) {
-  const idsOn = (s) => [...lib].filter(([, st]) => st === s).map(([id]) => id);
-  const known = (ids) => ids.map((id) => games[id]).filter(Boolean);
-  const tracked = known([...lib.keys()]);
-  const genres = genreCounts(tracked);
-  const doneGenres = genreCounts(known(idsOn('completed')));
-  const specialist = doneGenres[0] ? { genre: doneGenres[0].name, count: doneGenres[0].count } : null;
-  const title = specialist && specialist.count >= 5 ? `${specialist.genre} specialist`
-    : genres[0] ? `${genres[0].name} fan` : 'New player';
-  const c = stats.counts;
-  const lv = levelFor(xpFor({ completed: c.completed, reviews: stats.reviews, tracked: stats.tracked }));
-  const hint = lv.toNext <= 50 ? 'One more review gets you there.'
-    : lv.toNext <= 100 ? 'One more completed game gets you there.'
-      : `About ${Math.ceil(lv.toNext / 100)} more completed games.`;
-  const badges = badgesFor({ completed: c.completed, reviews: stats.reviews, tracked: stats.tracked, friends: stats.friends, ownsGroup: stats.ownsGroup, specialist })
-    .sort((a, b) => b.on - a.on);
-  const banner = known([...idsOn('completed'), ...idsOn('playing'), ...reviews.keys(), ...idsOn('wishlist')]).filter((g) => g.background_image);
-  const uniqueBanner = [...new Map(banner.map((g) => [g.id, g])).values()].slice(0, 7);
-  const playing = known(idsOn('playing')).slice(0, 4);
-  const top = genres.slice(0, 6).map((g, i) => ({ ...g, color: GENRE_COLORS[i] }));
-  const hist = stats.histogram;
-  const max = Math.max(1, ...hist);
-  const rated = [...reviews.values()];
-  const vsRawg = rated.filter((r) => games[r.gameId] && games[r.gameId].rating);
-  const diff = vsRawg.length
-    ? vsRawg.reduce((a, r) => a + r.rating - games[r.gameId].rating * 2, 0) / vsRawg.length : null;
-  const fame = rated.filter((r) => r.rating >= 9).sort((a, b) => b.rating - a.rating).slice(0, 10);
-  const recent = rated.slice(0, 3);
-  const name = (r) => (games[r.gameId] && games[r.gameId].name) || r.gameName || 'Game';
-  const img = (id) => games[id] && games[id].background_image;
-  const tiles = [
-    ['Playing now', c.playing, 'play_arrow', '#FF4D6D', '/pages/discover.html?scope=playing'],
-    ['On the wishlist', c.wishlist, 'bookmark', '#FFB547', '/pages/discover.html?scope=wishlist'],
-    ['Games beaten', c.completed, 'emoji_events', '#5AB8FF', '/pages/discover.html?scope=completed'],
-    ['Reviews written', stats.reviews, 'rate_review', '#5BE3A8', '/pages/profile.html?view=reviews'],
-  ];
-
-  loaded(root);
-  root.innerHTML = html`
-  <section class="pc" aria-label="Player card">
-    <div class="pc-banner" aria-hidden="true">
-      ${V.map((grad, i) => html`<span class="pc-tile" style="background-image:${grad}">${uniqueBanner[i] ? coverImg(uniqueBanner[i].background_image, 420, true) : ''}</span>`)}
-    </div>
-    <div class="pc-shade" aria-hidden="true"></div>
-    <div class="pc-in">
-      <span class="pc-ava" aria-hidden="true"><span>${initials(user.username)}</span></span>
-      <div class="pc-id">
-        <div class="pc-chips">
-          <span class="title-chip">${icon('swords', { fill: true })}${title}</span>
-          ${user.role === 'admin' ? html`<span class="role-chip">Admin</span>` : ''}
-        </div>
-        <h1>${user.username}</h1>
-        ${user.bio ? html`<p class="pc-bio">${user.bio}</p>` : html`<p class="pc-bio faint">No bio yet. <a class="ulink" href="/pages/edit_profile.html">Add one</a></p>`}
-      </div>
-      <div class="lvl">
-        <div class="lvl-top">
-          <div class="lvl-n"><span>Level</span><span class="num lvl-num" style="background:linear-gradient(135deg,#FFD27A,#FF4D6D);-webkit-background-clip:text;background-clip:text;color:transparent">${lv.level}</span></div>
-          <span class="lvl-xp">${lv.xp.toLocaleString()} XP</span>
-        </div>
-        <div class="xpbar" role="progressbar" aria-label="Progress to level ${lv.level + 1}" aria-valuenow="${lv.pct}" aria-valuemin="0" aria-valuemax="100"><div style="width:${lv.pct}%"></div></div>
-        <div class="lvl-hint">${lv.toNext.toLocaleString()} XP to level ${lv.level + 1}. ${hint}</div>
-        <div class="btn-row">
-          <button type="button" class="btn btn-primary" id="share">Share profile</button>
-          <a class="btn btn-secondary" href="/pages/edit_profile.html">Edit profile</a>
-        </div>
-      </div>
-    </div>
-  </section>
-  <main class="p-main">
-    <section class="tiles" aria-label="Shelves">
-      ${tiles.map(([label, n, ic, color, href]) => html`
-        <a class="tile pcard" href="${href}" style="--c:${color};background:${tint(color, 0.1)};border:1px solid ${tint(color, 0.28)}">
-          <span class="tile-ic">${icon(ic, { fill: true })}</span>
-          <span class="tile-text"><span class="num">${n}</span><span class="tile-l">${label}</span></span>
-        </a>`)}
-    </section>
-
-    <div class="two">
-      <section class="p-sec" aria-labelledby="ach">
-        <div class="p-head"><h2 id="ach">Achievements</h2><span class="aside"><b class="gold">${badges.filter((b) => b.on).length}</b> of ${badges.length} unlocked</span></div>
-        <ul class="badges">
-          ${badges.map((b) => html`
-            <li class="badge ${b.on ? '' : 'locked'}">
-              <span class="hex" style="${b.on ? `background:${b.bg}` : ''}">${icon(b.icon, { fill: true })}</span>
-              <b>${b.name}</b><span class="d">${b.on ? '' : html`<span class="sr-only">Locked. </span>`}${b.desc}</span>
-            </li>`)}
-        </ul>
-      </section>
-      <section class="p-sec" aria-labelledby="now">
-        <div class="p-head"><h2 id="now">Now playing</h2>${c.playing ? html`<a href="/pages/discover.html?scope=playing">All ${c.playing}</a>` : ''}</div>
-        ${playing.length ? html`<div class="now">${playing.map((g) => html`
-          <a class="pcard" href="${gameHref(g.id)}">
-            <span class="cov shade" style="${covStyle(g.id)}">${coverImg(g.background_image, 640)}
-              <span class="play-tag">${icon('play_arrow', { fill: true })}Playing</span>
-              <span class="now-name">${g.name}</span>
-            </span>
-          </a>`)}</div>`
-    : html`<div class="empty boxed"><span>Nothing on the go.</span><a class="btn btn-secondary btn-sm" href="/pages/discover.html?scope=wishlist">Pick from your wishlist</a></div>`}
-      </section>
-    </div>
-
-    <div class="two">
-      <section class="p-sec" aria-labelledby="genres">
-        <div class="p-head"><div><h2 id="genres">What you play</h2><p>Genres across ${plural(tracked.length, 'game')}</p></div></div>
-        ${top.length ? html`
-          <div class="gbar" aria-hidden="true">${top.map((g) => html`<span style="flex:${g.count};background:${g.color}"></span>`)}</div>
-          <ul class="chips gchips">${top.map((g) => html`
-            <li class="gchip" style="background:${tint(g.color, 0.14)}">
-              <i style="background:${g.color}">${icon(GENRE_ICONS[g.slug] || 'sports_esports', { fill: true })}</i>${g.name}<span class="mono">${g.count}</span>
-            </li>`)}</ul>`
-    : html`<div class="empty boxed"><span>Add games to your shelves to see what you play.</span></div>`}
-      </section>
-      <section class="p-sec" aria-labelledby="dist">
-        <div class="p-head">
-          <div><h2 id="dist">How you score</h2>
-            <p>${stats.reviews ? `${plural(stats.reviews, 'review')}.` : 'No reviews yet.'}${diff !== null && Math.abs(diff) >= 0.1 ? ` You rate ${Math.abs(diff).toFixed(1)} ${diff > 0 ? 'higher' : 'lower'} than RAWG players.` : ''}</p></div>
-          ${stats.averageScore !== null ? html`<span class="avg"><span class="num" style="color:${band(Math.round(stats.averageScore))}">${stats.averageScore.toFixed(1)}</span><span>avg</span></span>` : ''}
-        </div>
-        <div class="hist" role="img" aria-label="Score distribution: ${hist.map((n, i) => `${i + 1}: ${n}`).join(', ')}">
-          ${hist.map((n, i) => html`<div><span class="c">${n || ''}</span><span class="b" style="height:${n ? Math.round((n / max) * 116) : 3}px;background:${n ? band(i + 1) : '#24262B'}"></span></div>`)}
-        </div>
-        <div class="hist-n" aria-hidden="true">${hist.map((_, i) => html`<span class="num" style="color:${band(i + 1)}">${i + 1}</span>`)}</div>
-      </section>
-    </div>
-
-    <section class="p-sec" aria-labelledby="fame">
-      <div class="p-head"><h2 id="fame">Hall of fame</h2><span class="aside">Every game you scored 9 or 10</span></div>
-      ${fame.length ? html`<div class="fame">${fame.map((r) => html`
-        <a class="pcard" href="${gameHref(r.gameId)}">
-          <span class="cov shade" style="${covStyle(r.gameId)}">${coverImg(img(r.gameId), 640)}
-            <span class="medal ${r.rating === 10 ? 'gold' : 'silver'}" aria-label="Scored ${r.rating}"><span class="num">${r.rating}</span></span>
-            <span class="fame-name">${name(r)}</span>
-          </span>
-        </a>`)}</div>`
-    : html`<div class="empty boxed"><span>Score a game 9 or 10 and it lands here.</span></div>`}
-    </section>
-
-    <section class="p-sec" aria-labelledby="recent">
-      <div class="p-head"><h2 id="recent">Recent reviews</h2>${stats.reviews ? html`<a href="/pages/profile.html?view=reviews">All ${plural(stats.reviews, 'review')}</a>` : ''}</div>
-      ${recent.length ? html`<div class="recent">${recent.map((r) => html`
-        <article class="rcard">
-          <span class="cov" style="${covStyle(r.gameId)}">${coverImg(img(r.gameId), 420)}</span>
-          <div class="rcard-body">
-            <div class="rcard-top"><a href="${gameHref(r.gameId)}">${name(r)}</a><span class="num schip" style="background:${band(r.rating)}" aria-label="Scored ${r.rating} out of 10">${r.rating}</span></div>
-            ${r.review ? html`<p>${r.review}</p>` : html`<p class="faint">No written review.</p>`}
-            <span class="when">${ago(r.updatedAt || r.createdAt)}</span>
-          </div>
-        </article>`)}</div>`
-    : html`<div class="empty boxed"><span>You haven’t reviewed anything yet.</span><a class="btn btn-secondary btn-sm" href="/pages/discover.html?scope=completed">Rate a completed game</a></div>`}
-    </section>
-  </main>`;
-
-  root.querySelector('#share').addEventListener('click', async () => {
-    const text = `${user.username} on MetaPlay: level ${lv.level}, ${plural(c.completed, 'game')} beaten, ${plural(stats.reviews, 'review')}.`;
-    try {
-      if (navigator.share) await navigator.share({ title: 'MetaPlay', text });
-      else { await navigator.clipboard.writeText(text); toast('Copied a summary of your profile'); }
-    } catch { /* cancelled */ }
-  });
+function renderBiggest(finished, games) {
+  const box = $('#biggest');
+  loaded(box);
+  const known = finished.map((id) => games[id]).filter(Boolean);
+  if (!finished.length) box.innerHTML = html`<div class="blank-tree" aria-hidden="true">${Array.from({ length: 5 }, () => html`<span></span>`)}</div><p class="empty-act">${findOne}</p>`;
+  else if (!known.length) box.replaceChildren(again('Couldn’t load your games.'));
+  else box.innerHTML = String(treemap(known)) || html`<p class="note">RAWG doesn’t know how long your finished games are.</p>`;
 }
 
-// ---------- All reviews ----------
-function renderReviews({ reviews, games }) {
-  const list = [...reviews.values()];
-  const name = (r) => (games[r.gameId] && games[r.gameId].name) || r.gameName || 'Game';
-  loaded(root);
-  root.innerHTML = html`
-    <main class="page rv">
-      <div class="rv-head">
-        <a class="g-back" href="/pages/profile.html">${icon('arrow_back')}Profile</a>
-        <h1 class="page-title">All reviews</h1>
-        <p class="muted" id="rv-count"></p>
-      </div>
-      <div class="rv-list" id="rv-list"></div>
-    </main>`;
-  const box = root.querySelector('#rv-list');
-  const count = () => {
-    root.querySelector('#rv-count').textContent = list.length ? plural(list.length, 'review') : '';
-    if (!list.length) box.innerHTML = html`<div class="empty boxed"><span>You haven’t reviewed anything yet.</span><a class="btn btn-secondary btn-sm" href="/pages/discover.html?scope=completed">Rate a completed game</a></div>`;
-  };
+function renderScores(reviews, games) {
+  const box = $('#scores');
+  loaded(box);
+  if (!reviews) { box.replaceChildren(again('Couldn’t load your scores.')); return; }
+  const rated = [...reviews.values()].map((r) => ({ rating: r.rating, game: games[r.gameId] || { id: r.gameId, name: r.gameName || 'Details unavailable' } }));
+  box.innerHTML = scoreStacks(rated);
+  $('#all-reviews').hidden = !rated.length;
+}
 
-  const item = (r) => {
-    const node = el(html`<article class="rv-item">
-      <a class="cov" href="${gameHref(r.gameId)}" style="${covStyle(r.gameId)}" tabindex="-1" aria-hidden="true">${coverImg(games[r.gameId] && games[r.gameId].background_image, 420)}</a>
-      <div class="rv-body"></div>
-    </article>`);
-    const body = node.querySelector('.rv-body');
-    const view = () => {
-      body.innerHTML = html`
-        <div class="rv-top"><a class="rv-name" href="${gameHref(r.gameId)}">${name(r)}</a><span class="mono rv-score">${r.rating}/10</span></div>
-        ${r.review ? html`<p class="rv-text">${r.review}</p>` : html`<p class="rv-text faint">No written review.</p>`}
-        <div class="rv-foot"><span class="faint small">${ago(r.updatedAt || r.createdAt)}</span>
-          <span class="btn-row"><button type="button" class="btn btn-secondary btn-sm" data-act="edit">Edit</button><button type="button" class="btn btn-secondary btn-sm" data-act="delete">Delete</button></span></div>`;
-    };
-    const edit = () => {
-      let score = r.rating;
-      body.innerHTML = html`
-        <div class="rv-top"><span class="rv-name">${name(r)}</span></div>
-        <div class="pips-slot"></div>
-        <label class="field">Review<textarea class="input" rows="3" maxlength="1000">${r.review || ''}</textarea></label>
-        <div class="btn-row"><button type="button" class="btn btn-primary btn-sm" data-act="save">Save</button><button type="button" class="btn btn-secondary btn-sm" data-act="cancel">Cancel</button></div>`;
-      const pips = scorePips(score, (n) => { score = n; }, `Score for ${name(r)}`);
-      body.querySelector('.pips-slot').replaceWith(pips);
-      pips.querySelectorAll('button')[score - 1].focus();
-      body.getScore = () => score;
-    };
-    body.addEventListener('click', async (e) => {
-      const act = e.target.closest('[data-act]') && e.target.closest('[data-act]').dataset.act;
-      if (act === 'edit') edit();
-      if (act === 'cancel') { view(); body.querySelector('[data-act="edit"]').focus(); }
-      if (act === 'save') {
-        const next = { rating: body.getScore(), review: body.querySelector('textarea').value.trim() };
-        try {
-          await api(`/user-review/${r.gameId}`, { method: 'PUT', body: next });
-          Object.assign(r, next, { updatedAt: new Date().toISOString() });
-          view();
-          toast('Review saved');
-        } catch (err) { toast(`Couldn’t save: ${err.message}`); }
+// ---------- Every review ----------
+function renderReviews(reviews, games) {
+  const main = $('#profile');
+  main.innerHTML = html`<section class="wrap page-top" aria-labelledby="rv-h">
+    <a class="btn btn-secondary btn-sm" href="/pages/profile.html">${icon('arrow_back')}Profile</a>
+    <h1 class="page-h" id="rv-h">Your reviews</h1><div id="rv"></div></section>`;
+  const box = $('#rv');
+  if (!reviews) { box.replaceChildren(again('Couldn’t load your reviews.')); return; }
+  const list = el(html`<ul class="rv"></ul>`);
+  const empty = () => { box.innerHTML = html`<p class="note"><span>You haven’t scored a game yet.</span>${findOne}</p>`; };
+  const row = (r) => {
+    const g = games[r.gameId] || { id: r.gameId, name: r.gameName || 'Details unavailable' };
+    const li = el(html`<li>
+      <div class="pic">
+        <a class="pic-link" href="${gameHref(g.id)}">${artOf(g, 640)}<b class="on-pic"><span>${g.name}</span></b></a>
+        <span class="face-at"><span class="sr-only">You scored it </span>${chipFace(null, r.rating)}</span>
+      </div>
+      <div class="rv-text">
+        <p>${r.review || ''}</p>
+        <div class="flow"><span class="muted rv-when">${ago(r.updatedAt || r.createdAt)}</span>
+          <a class="btn btn-secondary btn-sm" href="${gameHref(g.id)}#review" aria-label="Edit your review of ${g.name}">Edit</a>
+          <button type="button" class="btn btn-secondary btn-sm" aria-label="Delete your review of ${g.name}">Delete</button></div>
+      </div></li>`);
+    const del = li.querySelector('button');
+    del.addEventListener('click', async () => {
+      del.disabled = true;
+      try {
+        await api(`/user-review/${r.gameId}`, { method: 'DELETE' });
+      } catch (err) {
+        del.disabled = false;
+        toast(`Couldn’t delete. ${err.message}`);
+        return;
       }
-      if (act === 'delete') {
+      del.disabled = false;
+      const next = li.nextElementSibling;
+      const to = next || li.previousElementSibling;
+      li.remove();
+      if (to) to.querySelector('a').focus({ preventScroll: true }); else { empty(); box.querySelector('a').focus({ preventScroll: true }); }
+      toast('Score deleted', { undo: async () => {
         try {
-          await api(`/user-review/${r.gameId}`, { method: 'DELETE' });
-          const at = list.indexOf(r);
-          list.splice(at, 1);
-          const next = node.nextElementSibling;
-          node.remove();
-          count();
-          toast(`Deleted your review of ${name(r)}`, {
-            undo: async () => {
-              try {
-                await api('/user-review', { method: 'POST', body: { gameId: r.gameId, rating: r.rating, review: r.review, gameName: name(r) } });
-                list.splice(at, 0, r);
-                if (!list.length || box.querySelector('.empty')) box.replaceChildren();
-                box.insertBefore(node, next && next.isConnected ? next : null);
-                count();
-              } catch { toast('Couldn’t restore the review.'); }
-            },
-          });
-        } catch (err) { toast(`Couldn’t delete: ${err.message}`); }
-      }
+          await api('/user-review', { method: 'POST', body: { gameId: r.gameId, rating: r.rating, review: r.review || null, gameName: r.gameName || g.name, releaseDate: g.released, metaRating: g.rating } });
+        } catch { toast('Couldn’t bring it back. Try again.'); return; }
+        if (!list.isConnected) box.replaceChildren(list);
+        list.insertBefore(li, next && next.isConnected ? next : null);
+      } });
     });
-    view();
-    return node;
+    return li;
   };
-
-  box.replaceChildren(...list.map(item));
-  count();
+  if (!reviews.size) { empty(); return; }
+  list.append(...[...reviews.values()].map(row));
+  box.replaceChildren(list);
 }
 
-// ---------- Boot ----------
+// ---------- Start ----------
+$('#cover').innerHTML = html`${Array.from({ length: COVER }, () => html`<span></span>`)}`;
 (async () => {
-  let user; let stats; let lib; let reviews;
+  let user; let lib;
+  const mine = loadReviews().catch(() => null);
   try {
-    [user, stats, lib, reviews] = await Promise.all([me(), api('/api/me/stats'), library(), myReviews()]);
-  } catch (err) {
-    fail(err);
+    [user, lib] = await Promise.all([me(), library()]);
+  } catch {
+    $('#profile').innerHTML = html`<section class="wrap page-top"><h1 class="page-h">Profile</h1><div id="failed"></div></section>`;
+    $('#failed').append(again('Couldn’t load your profile.'));
     return;
   }
-  // RAWG details: shelves and reviewed games, most relevant first.
-  // ponytail: two batches (80 games); genre stats cover what we load, add paging if libraries outgrow it.
-  const ids = [...new Set([
-    ...[...lib].filter(([, s]) => s === 'playing').map(([id]) => id),
-    ...[...lib].filter(([, s]) => s === 'completed').map(([id]) => id),
-    ...reviews.keys(),
-    ...[...lib].filter(([, s]) => s === 'wishlist').map(([id]) => id),
-  ])].slice(0, 80);
-  const games = {};
-  try {
-    const [a, b] = await Promise.all([batch(ids.slice(0, 40)), batch(ids.slice(40))]);
-    Object.assign(games, a, b);
-  } catch { /* cards fall back to gradients and stored names */ }
-
+  const reviews = await mine;
+  const finished = [...lib].filter(([, s]) => s === 'completed').map(([id]) => id);
+  const others = [...lib].filter(([, s]) => s !== 'completed').map(([id]) => id).slice(0, COVER);
+  // ponytail: the latest 200 finished games, five requests; ask in parallel if libraries outgrow it.
+  const wanted = params().get('view') === 'reviews' ? [] : [...finished.slice(0, 200), ...others];
+  const games = await batch([...(reviews ? reviews.keys() : []), ...wanted]).catch(() => ({}));
   if (params().get('view') === 'reviews') {
     document.title = 'Your reviews · MetaPlay';
-    renderReviews({ reviews, games });
-  } else {
-    document.title = `${user.username} · MetaPlay`;
-    renderCard({ user, stats, lib, reviews, games });
+    renderReviews(reviews, games);
+    return;
   }
+  renderTop(user, lib, games);
+  renderBiggest(finished, games);
+  renderScores(reviews, games);
 })();
-

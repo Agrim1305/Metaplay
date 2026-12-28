@@ -7,7 +7,8 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16.png">
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
-  <link rel="stylesheet" href="/stylesheets/landing.css">
+  <link rel="stylesheet" href="/stylesheets/style.css">
+  <script type="module" src="/js/ui/doorArt.js"></script>
   <script type="module">
     const form = document.getElementById('form');
     const msg = document.getElementById('msg');
@@ -21,7 +22,6 @@
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      msg.className = 'a-msg';
       const username = f.username.value.trim();
       const email = f.email.value.trim().toLowerCase();
       const password = f.password.value;
@@ -29,7 +29,7 @@
       if (!f.email.checkValidity()) { msg.textContent = 'That email address doesn’t look right.'; f.email.focus(); return; }
       if (password.length < 8) { msg.textContent = 'Password must be at least 8 characters.'; f.password.focus(); return; }
       btn.disabled = true;
-      btn.textContent = 'Creating your shelf…';
+      btn.textContent = 'Creating your account…';
       msg.textContent = '';
       try {
         const res = await post('/signup', { username, email, password, bio: f.bio.value.trim() });
@@ -50,40 +50,36 @@
   </script>
 </head>
 <body>
-  <header class="l-head">
-    <a class="l-brand" href="/" aria-label="MetaPlay home">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="logo-body" d="M5.8 2.5H16.4L19 5.1V21.2L12 16.6L5 21.2V3.3C5 2.9 5.4 2.5 5.8 2.5Z"/><rect class="logo-label" x="7.6" y="5.4" width="8.8" height="6.2" rx="0.7"/><rect class="logo-grip" x="7.6" y="13" width="8.8" height="0.9"/></svg>
-      <span>MetaPlay</span>
-    </a>
-    <nav class="l-nav" aria-label="Account"><a class="l-link" href="/pages/login.html">Sign in</a></nav>
-  </header>
-  <main class="a-main">
-    <div class="a-card">
-      <h1>Start your shelf</h1>
-      <p class="a-sub">Free, and it takes about thirty seconds.</p>
-      <form class="a-form" id="form" novalidate>
-        <label class="a-field">Username
-          <input name="username" autocomplete="username" maxlength="50" required autofocus>
-        </label>
-        <label class="a-field">Email
-          <input name="email" type="email" autocomplete="email" maxlength="100" required>
-        </label>
-        <label class="a-field">Password <span class="a-hint">At least 8 characters</span>
-          <input name="password" type="password" autocomplete="new-password" minlength="8" required>
-        </label>
-        <label class="a-field">Bio <span class="a-hint">Optional</span>
-          <textarea name="bio" rows="3" maxlength="500" placeholder="What do you play?"></textarea>
-        </label>
-        <p class="a-msg" id="msg" role="alert"></p>
-        <button type="submit" class="l-cta">Create account</button>
-      </form>
-      <div class="a-or">OR</div>
-      <a class="l-google l-light" href="/auth/google">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.5 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.9a5 5 0 0 1-2.2 3.3v2.7h3.5c2.1-1.9 3.3-4.7 3.3-8z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.5-2.7c-1 .7-2.3 1.1-3.8 1.1-2.9 0-5.4-2-6.3-4.6H2.1v2.8A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.7 14.1a6.6 6.6 0 0 1 0-4.2V7.1H2.1a11 11 0 0 0 0 9.8z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.1-3.1A11 11 0 0 0 2.1 7.1l3.6 2.8C6.6 7.3 9.1 5.4 12 5.4z"/></svg>
-        Sign up with Google
-      </a>
-      <p class="a-alt">Already tracking? <a href="/pages/login.html">Sign in</a></p>
+  <div class="door">
+    <div class="hero">
+      <div class="hero-art"></div>
+      <div class="wrap door-brand"><a class="brand" href="/" aria-label="MetaPlay home"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path fill="#F4EEF0" d="M5.8 2.5H16.4L19 5.1V21.2L12 16.6L5 21.2V3.3C5 2.9 5.4 2.5 5.8 2.5Z"/><rect fill="#FF4D6D" x="7.6" y="5.4" width="8.8" height="6.2" rx="0.7"/></svg>MetaPlay</a></div>
+      <div class="wrap hero-in"><h1>Join in</h1></div>
     </div>
-  </main>
+    <main class="wrap">
+      <div class="door-in">
+        <a class="btn btn-secondary btn-tall" href="/auth/google">Continue with Google</a>
+        <hr>
+        <form class="door-form" id="form" novalidate>
+          <label class="field">Username
+            <input class="input" name="username" autocomplete="username" maxlength="50" required autofocus>
+          </label>
+          <label class="field">Email
+            <input class="input" name="email" type="email" autocomplete="email" maxlength="100" required>
+          </label>
+          <label class="field">Password
+            <input class="input" name="password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="pw-hint">
+            <span class="field-hint" id="pw-hint">At least 8 characters</span>
+          </label>
+          <label class="field">Bio (optional)
+            <textarea class="input" name="bio" rows="3" maxlength="500" placeholder="What do you play?"></textarea>
+          </label>
+          <p class="form-msg err" id="msg" role="alert"></p>
+          <button type="submit" class="btn btn-primary">Create account</button>
+        </form>
+        <p class="door-alt">Already have an account? <a class="ulink" href="/pages/login.html">Sign in</a></p>
+      </div>
+    </main>
+  </div>
 </body>
 </html>

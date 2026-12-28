@@ -7,12 +7,6 @@ const msg = document.getElementById('msg');
 const field = (id) => document.getElementById(id);
 let user;
 
-me().then((u) => {
-  user = u;
-  field('username').value = u.username || '';
-  field('bio').value = u.bio || '';
-});
-
 const say = (text, ok) => { msg.textContent = text; msg.className = `form-msg ${ok ? 'ok' : 'err'}`; };
 // Shows an error, with a link when it takes a fresh sign-in to go on.
 const sayError = (el, err) => {
@@ -24,6 +18,27 @@ const sayError = (el, err) => {
   link.textContent = 'Go to sign in';
   el.append(' ', link);
 };
+
+// Nothing can be saved over a profile that never loaded.
+function load() {
+  field('save').disabled = true;
+  me().then((u) => {
+    user = u;
+    field('username').value = u.username || '';
+    field('bio').value = u.bio || '';
+    field('save').disabled = false;
+    say('', true);
+  }).catch(() => {
+    say('Couldn’t load your profile. ');
+    const again = document.createElement('button');
+    again.type = 'button';
+    again.className = 'linkbtn';
+    again.textContent = 'Try again';
+    again.addEventListener('click', load);
+    msg.append(again);
+  });
+}
+load();
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -77,14 +92,14 @@ function renderPasskeys(keys) {
     name.className = 'pk-name';
     name.textContent = k.name;
     const meta = document.createElement('div');
-    meta.className = 'pk-meta';
+    meta.className = 'muted';
     meta.textContent = `Added ${day(k.createdAt)}${k.lastUsedAt ? ` · Last used ${day(k.lastUsedAt)}` : ' · Not used yet'}${k.backedUp ? ' · Synced' : ''}`;
     text.append(name, meta);
 
     // Two-step remove instead of a confirm() dialog.
     const remove = document.createElement('button');
     remove.type = 'button';
-    remove.className = 'btn btn-sm btn-quiet';
+    remove.className = 'btn btn-sm btn-secondary';
     remove.textContent = 'Remove';
     remove.addEventListener('click', async () => {
       if (remove.dataset.armed !== '1') {

@@ -1,281 +1,233 @@
-// Social: friend activity, one-tap requests, friends with "now playing", groups.
+// Friends: who liked what, requests, what friends are playing, your friends, and groups.
 import './ui/nav.js';
-import { api, me, batch } from './ui/api.js';
-import { html, icon, initials, ago } from './ui/dom.js';
-import { coverImg, covStyle, artFor } from './ui/art.js';
-import { gameHref } from './ui/gameCard.js';
-import { skeletonRows, loaded } from './ui/skeleton.js';
+import { api, me, batch, gameHref } from './ui/api.js';
+import { html, icon } from './ui/dom.js';
+import { artOf } from './ui/art.js';
+import { avatar } from './ui/avatar.js';
+import { whoLiked } from './ui/whoLiked.js';
+import { chipFace } from './ui/gameCard.js';
+import { loaded } from './ui/skeleton.js';
 import { toast } from './ui/toast.js';
 
 const $ = (s) => document.querySelector(s);
-const VERB = { review: 'reviewed', playing: 'started playing', completed: 'completed' };
-let user = null;
-let friends = [];
-let sent = new Set();  // user ids with a pending request from me
-let groups = [];       // mine plus suggestions, with isMember / isOwner
+const PLAYING = 6; // pictures of what friends are playing; everyone's is in the list below them
+let friends = null; // null while they couldn't be loaded
+let requests = [];
+let groups = [];
+let games = {};
+let sent = new Set(); // people you've asked
 
-// ---------- Activity ----------
-async function loadFeed() {
-  const box = $('#feed');
-  box.innerHTML = skeletonRows(4);
-  let events;
+const note = (message, id, button = 'Try again') => html`<p class="note" role="alert"><span>${message}</span><button type="button" class="btn btn-secondary btn-sm" id="${id}">${button}</button></p>`;
+
+// ---------- Who liked what ----------
+async function loadScores() {
+  const box = $('#liked');
+  let rows;
+  let found;
   try {
-    events = await api('/api/feed?limit=20');
-  } catch (err) {
+    rows = await api('/api/friends/scores');
+    found = await batch(rows.map((r) => r.gameId)).catch(() => ({}));
+  } catch {
     loaded(box);
-    box.innerHTML = html`<div class="empty"><span>Couldn’t load activity. ${err.message}</span><button type="button" class="btn btn-secondary btn-sm" id="feed-retry">Try again</button></div>`;
-    $('#feed-retry').addEventListener('click', loadFeed);
+    box.innerHTML = note('Couldn’t load your friends’ scores.', 'liked-retry');
+    $('#liked-retry').addEventListener('click', loadScores);
     return;
   }
-  let games = {};
-  try { games = await batch(events.map((e) => e.gameId)); } catch { /* titles from DB, gradient covers */ }
   loaded(box);
-  if (!events.length) {
-    box.innerHTML = html`<div class="empty"><span>${friends.length
-      ? 'Your friends haven’t logged anything yet.'
-      : 'Add friends to see what they’re playing and how they rate it.'}</span>
-      ${friends.length ? '' : html`<button type="button" class="btn btn-secondary btn-sm" id="find-friends">Find players</button>`}</div>`;
-    const b = $('#find-friends');
-    if (b) b.addEventListener('click', () => $('#find').focus());
+  const theirs = rows.filter((r) => !r.you);
+  if (!theirs.length) {
+    const none = friends && !friends.length;
+    box.innerHTML = html`<div class="blank-mx" aria-hidden="true">${Array.from({ length: 24 }, () => html`<span></span>`)}</div>
+      <p class="empty-act">${none ? html`<button type="button" class="btn btn-primary" id="find-friends">Find friends</button>` : html`<span class="note">Your friends haven’t scored a game yet.</span>`}</p>`;
+    if (none) $('#find-friends').addEventListener('click', () => $('#find').focus());
     return;
   }
-  box.innerHTML = html`${events.map((e) => {
-    const g = games[e.gameId];
-    const title = (g && g.name) || e.title || 'a game';
-    return html`<article class="feed-item">
-      <span class="ava" aria-hidden="true">${initials(e.username)}</span>
-      <div class="feed-body">
-        <div class="feed-line"><b>${e.username}</b> ${VERB[e.kind] || 'updated'} <a href="${gameHref(e.gameId)}">${title}</a></div>
-        ${e.kind === 'review' ? html`<span class="mono feed-score">${e.rating}/10</span>` : ''}
-        ${e.review ? html`<p>${e.review}</p>` : ''}
-        <span class="faint small">${ago(e.at)}</span>
-      </div>
-      <a class="cov feed-cov" href="${gameHref(e.gameId)}" tabindex="-1" aria-hidden="true" style="${covStyle(e.gameId)}">${coverImg(g && g.background_image, 420)}</a>
-    </article>`;
+  // The rows come most-scored game first. Friends go by name, and you're last.
+  const list = [...new Map(rows.map((r) => [r.gameId, found[r.gameId] || { id: r.gameId, name: r.title || 'Details unavailable' }])).values()];
+  const people = [...new Map(theirs.map((r) => [r.userId, { userId: r.userId, username: r.username }])).values()].sort((a, b) => a.username.localeCompare(b.username));
+  const you = rows.find((r) => r.you) || await me().then((u) => ({ userId: u.userId, username: u.username })).catch(() => null);
+  if (you) people.push({ userId: you.userId, username: you.username, you: true });
+  box.innerHTML = whoLiked(people, list, rows);
+}
+
+// ---------- Requests, and what friends are playing ----------
+function renderNow() {
+  const box = $('#now');
+  loaded(box);
+  const playing = (friends || []).filter((f) => f.nowPlayingId).slice(0, PLAYING);
+  $('#now-sec').hidden = !requests.length && !playing.length;
+  box.innerHTML = html`${requests.map((r) => html`
+    <div class="panel ask" data-req="${r.Request_ID}" data-name="${r.Username}">
+      <div class="ask-who">${avatar(r.Username, 84, '')}<h3>${r.Username} wants to join you</h3></div>
+      <div class="flow"><button type="button" class="btn btn-primary" data-act="accept" aria-label="Accept ${r.Username}">Accept</button>
+        <button type="button" class="btn btn-secondary" data-act="reject" aria-label="Decline ${r.Username}">Decline</button></div>
+    </div>`)}${playing.map((f) => {
+    const g = games[f.nowPlayingId] || { id: f.nowPlayingId, name: f.nowPlayingTitle || 'a game' };
+    return html`<article class="pic pic-friend"><a class="pic-link" href="${gameHref(g.id)}">${artOf(g, 640)}
+      <span class="on-pic by">${avatar(f.Username, 46, '')}<span>${f.Username} is playing ${g.name}</span></span></a>
+      <span class="face-at" aria-hidden="true">${chipFace('playing')}</span></article>`;
   })}`;
 }
-
-// ---------- Requests ----------
 async function loadRequests() {
-  const box = $('#requests');
-  let reqs = [];
-  try { reqs = await api('/api/friends/requests'); } catch { /* shown as empty */ }
-  const badge = $('#req-count');
-  badge.hidden = !reqs.length;
-  badge.textContent = reqs.length;
-  box.innerHTML = reqs.length
-    ? html`${reqs.map((r) => html`<div class="req-row" data-req="${r.Request_ID}" data-name="${r.Username}">
-        <span class="ava" aria-hidden="true">${initials(r.Username)}</span>
-        <div class="req-text"><div class="req-name">${r.Username}</div><div class="faint small">Sent ${ago(r.Timestamp).toLowerCase()}</div></div>
-        <button type="button" class="btn btn-primary btn-sm" data-act="accept">Accept</button>
-        <button type="button" class="btn btn-secondary btn-sm btn-icon" data-act="reject" aria-label="Decline ${r.Username}">${icon('close')}</button>
-      </div>`)}`
-    : html`<p class="faint small pad-y">No pending requests.</p>`;
+  try { requests = await api('/api/friends/requests'); } catch { toast('Couldn’t load friend requests. Reload the page to try again.'); }
 }
 
-$('#requests').addEventListener('click', async (e) => {
+$('#now').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
-  const row = b.closest('.req-row');
-  const name = row.dataset.name;
-  const action = b.dataset.act;
-  row.hidden = true; // optimistic
+  const card = b.closest('.ask');
+  const { name, req } = card.dataset;
+  const yes = b.dataset.act === 'accept';
+  card.querySelectorAll('button').forEach((x) => { x.disabled = true; });
   try {
-    await api(`/api/friends/request/${row.dataset.req}`, { method: 'POST', body: { action } });
-    toast(action === 'accept' ? `You and ${name} are now friends` : `Declined ${name}`);
-    await loadRequests();
-    if (action === 'accept') { await loadFriends(); loadFeed(); }
+    await api(`/api/friends/request/${req}`, { method: 'POST', body: { action: b.dataset.act } });
   } catch (err) {
-    row.hidden = false;
-    toast(`Couldn’t ${action === 'accept' ? 'accept' : 'decline'}: ${err.message}`);
-  }
-});
-
-// ---------- Friends ----------
-async function loadFriends() {
-  const box = $('#friends');
-  try {
-    friends = await api('/api/friends');
-  } catch (err) {
-    loaded(box);
-    box.innerHTML = html`<p class="faint small pad-y">Couldn’t load friends.</p>`;
+    card.querySelectorAll('button').forEach((x) => { x.disabled = false; });
+    b.focus();
+    toast(`Couldn’t ${yes ? 'accept' : 'decline'}. ${err.message}`);
     return;
   }
-  let games = {};
-  const missing = friends.filter((f) => f.nowPlayingId && !f.nowPlayingTitle).map((f) => f.nowPlayingId);
-  try { games = await batch(missing); } catch { /* fall back to "Playing" */ }
-  loaded(box);
-  $('#friend-count').textContent = friends.length || '';
-  box.innerHTML = friends.length
-    ? html`${friends.map((f) => {
-      const playing = f.nowPlayingId && (f.nowPlayingTitle || (games[f.nowPlayingId] && games[f.nowPlayingId].name) || 'a game');
-      return html`<div class="row friend-row">
-        <span class="ava sm" aria-hidden="true">${initials(f.Username)}</span>
-        <span class="friend-name">${f.Username}</span>
-        <span class="friend-now">${playing
-    ? html`${icon('play_arrow', { fill: true, cls: 'c-play', label: 'Playing' })}<a href="${gameHref(f.nowPlayingId)}">${playing}</a>`
-    : 'Not playing anything'}</span>
-        <button type="button" class="btn btn-secondary btn-sm btn-icon friend-remove" data-remove="${f.User_ID}" data-name="${f.Username}" aria-label="Remove ${f.Username} from friends">${icon('person_remove')}</button>
-      </div>`;
-    })}`
-    : html`<p class="faint small pad-y">No friends yet. Search for players above.</p>`;
-}
+  toast(yes ? `You and ${name} are now friends` : `Declined ${name}`);
+  requests = requests.filter((r) => String(r.Request_ID) !== req);
+  if (yes) { await loadFriends(); loadScores(); }
+  renderNow();
+  ($('#now [data-act]') || $('#friends-h')).focus({ preventScroll: true }); // the button that had focus is gone
+});
 
+// ---------- Your friends ----------
+async function loadFriends() {
+  try { friends = await api('/api/friends'); } catch { friends = null; }
+  games = await batch((friends || []).filter((f) => f.nowPlayingId).map((f) => f.nowPlayingId)).catch(() => ({}));
+  renderFriends();
+}
+const person = (name, line, action) => html`<li class="person">${avatar(name, 56, '')}<div class="person-in"><b>${name}</b>${line ? html`<span>${line}</span>` : ''}</div>${action}</li>`;
+function renderFriends() {
+  const box = $('#friends');
+  loaded(box);
+  if (!friends) {
+    box.innerHTML = note('Couldn’t load your friends.', 'friends-retry');
+    $('#friends-retry').addEventListener('click', async () => { await loadFriends(); renderNow(); });
+    return;
+  }
+  box.innerHTML = friends.length ? html`<ul class="people">${friends.map((f) => {
+    const g = f.nowPlayingId && ((games[f.nowPlayingId] && games[f.nowPlayingId].name) || f.nowPlayingTitle);
+    return person(f.Username, g ? html`Playing <a class="ulink" href="${gameHref(f.nowPlayingId)}">${g}</a>` : '',
+      html`<button type="button" class="btn btn-secondary btn-sm btn-icon" data-remove="${f.User_ID}" data-name="${f.Username}" aria-label="Remove ${f.Username} from your friends">${icon('person_remove')}</button>`);
+  })}</ul>` : html`<p class="note">No friends yet. Search for someone by name.</p>`;
+}
 $('#friends').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-remove]');
-  if (!b) return;
-  if (!confirm(`Remove ${b.dataset.name} from your friends?`)) return;
+  if (!b || !confirm(`Remove ${b.dataset.name} from your friends?`)) return;
   try {
     await api(`/api/friends/${b.dataset.remove}`, { method: 'DELETE' });
-    toast(`Removed ${b.dataset.name}`);
-    await loadFriends();
-    loadFeed();
-  } catch (err) {
-    toast(`Couldn’t remove: ${err.message}`);
-  }
+  } catch (err) { toast(`Couldn’t remove ${b.dataset.name}. ${err.message}`); return; }
+  toast(`Removed ${b.dataset.name}`);
+  await loadFriends();
+  renderNow();
+  loadScores();
+  $('#friends-h').focus({ preventScroll: true });
 });
 
 // ---------- Groups ----------
-const groupCard = (g) => html`<article class="grp">
-  <div class="grp-head">
-    <span class="cov grp-ini" style="background-image:${artFor(`g${g.id}`)}" aria-hidden="true">${initials(g.name)}</span>
-    <div class="grp-id"><div class="grp-name">${g.name || 'Unnamed group'}</div>
-      <div class="faint small">${[g.groupType, `${g.memberCount} member${g.memberCount === 1 ? '' : 's'}`].filter(Boolean).join(', ')}${g.isOwner ? ', yours' : ''}</div></div>
-  </div>
-  <p class="grp-bio">${g.description || 'No description yet.'}</p>
-  <button type="button" class="btn btn-sm ${g.isMember ? 'btn-secondary' : 'btn-primary'}" data-group="${g.id}" aria-pressed="${g.isMember}">
-    ${g.isMember ? (g.isOwner ? 'Owner' : 'Joined') : 'Join'}
-  </button>
+const groupCard = (g) => html`<article class="panel group">
+  <h3>${g.name || 'Unnamed group'}</h3>
+  <p class="muted">${[g.groupType, `${g.memberCount} member${g.memberCount === 1 ? '' : 's'}`, g.isOwner && 'yours'].filter(Boolean).join(', ')}</p>
+  ${g.description ? html`<p class="group-about">${g.description}</p>` : ''}
+  <button type="button" class="btn btn-sm ${g.isMember ? 'btn-secondary' : 'btn-light'}" data-group="${g.id}" aria-label="${g.isMember ? (g.isOwner ? 'Delete' : 'Leave') : 'Join'} ${g.name || 'this group'}">${g.isMember ? (g.isOwner ? 'Delete' : 'Leave') : 'Join'}</button>
 </article>`;
-
 function renderGroups() {
   const box = $('#groups');
   loaded(box);
-  box.innerHTML = groups.length
-    ? html`${groups.map(groupCard)}`
-    : html`<div class="empty boxed"><span>No groups yet. Start one for your co-op crew or backlog club.</span><a class="btn btn-secondary btn-sm" href="/pages/group_create.html">New group</a></div>`;
+  if (!groups) {
+    box.innerHTML = note('Couldn’t load groups.', 'groups-retry');
+    $('#groups-retry').addEventListener('click', loadGroups);
+  } else box.innerHTML = groups.length ? html`<div class="panels">${groups.map(groupCard)}</div>` : html`<p class="note">No groups yet.</p>`;
 }
-
 async function loadGroups() {
   try {
     const [mine, popular] = await Promise.all([api('/api/groups'), api('/api/groups/search?q=')]);
-    const byId = new Map([...mine, ...popular].map((g) => [g.id, g]));
-    groups = [...byId.values()].sort((a, b) => (b.isMember - a.isMember) || (b.memberCount - a.memberCount));
-  } catch {
-    groups = [];
-  }
+    groups = [...new Map([...popular, ...mine].map((g) => [g.id, g])).values()].sort((a, b) => (b.isMember - a.isMember) || (b.memberCount - a.memberCount));
+  } catch { groups = null; }
   renderGroups();
 }
-
-async function toggleGroup(id) {
-  const g = groups.find((x) => x.id === id) || searchGroups.find((x) => x.id === id);
-  if (!g) return;
-  if (g.isMember && g.isOwner
-    && !confirm(`You own ${g.name}. Leaving deletes the group for all ${g.memberCount} member${g.memberCount === 1 ? '' : 's'}. Delete it?`)) return;
-  const join = !g.isMember;
-  try {
-    if (join) await api(`/api/groups/${id}/join`, { method: 'POST' });
-    else await api(`/api/groups/${id}/leave`, { method: 'DELETE' });
-    toast(join ? `Joined ${g.name}` : (g.isOwner ? `Deleted ${g.name}` : `Left ${g.name}`));
-    if (!join && g.isOwner) groups = groups.filter((x) => x.id !== id);
-    for (const x of [...groups, ...searchGroups].filter((y) => y.id === id)) {
-      x.isMember = join;
-      x.memberCount += join ? 1 : -1;
-    }
-    if (!groups.some((x) => x.id === id) && join) groups.unshift(g);
-    renderGroups();
-    if (!$('#results').hidden) renderResults();
-  } catch (err) {
-    toast(`Couldn’t ${join ? 'join' : 'leave'}: ${err.message}`);
-  }
-}
-
-document.addEventListener('click', (e) => {
+document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-group]');
-  if (b) toggleGroup(Number(b.dataset.group));
+  if (!b) return;
+  const id = Number(b.dataset.group);
+  const g = [...(groups || []), ...found.groups].find((x) => x.id === id);
+  if (g.isOwner && !confirm(`Delete ${g.name}? It goes for all ${g.memberCount} member${g.memberCount === 1 ? '' : 's'}.`)) return;
+  const join = !g.isMember;
+  b.disabled = true;
+  try {
+    await api(`/api/groups/${id}/${join ? 'join' : 'leave'}`, { method: join ? 'POST' : 'DELETE' });
+  } catch (err) {
+    b.disabled = false;
+    toast(`Couldn’t ${join ? 'join' : g.isOwner ? 'delete' : 'leave'} ${g.name}. ${err.message}`);
+    return;
+  }
+  toast(join ? `Joined ${g.name}` : g.isOwner ? `Deleted ${g.name}` : `Left ${g.name}`);
+  const inResults = !!b.closest('#results');
+  if (g.isOwner) found.groups = found.groups.filter((x) => x.id !== id);
+  else found.groups.filter((x) => x.id === id).forEach((x) => { x.isMember = join; x.memberCount += join ? 1 : -1; });
+  await loadGroups();
+  if (inResults) renderResults();
+  ($(`${inResults ? '#results' : '#groups'} [data-group="${id}"]`) || $('#groups-h')).focus({ preventScroll: true });
 });
 
-// ---------- Search (players and groups) ----------
-let searchUsers = [];
-let searchGroups = [];
-let lastQ = '';
-
-function userAction(u) {
-  if (user && u.User_ID === user.userId) return html`<span class="faint small">You</span>`;
-  if (friends.some((f) => f.User_ID === u.User_ID)) return html`<span class="faint small">Friends</span>`;
-  if (sent.has(u.User_ID)) return html`<span class="faint small">Requested</span>`;
-  return html`<button type="button" class="btn btn-primary btn-sm" data-add="${u.User_ID}" data-name="${u.Username}">Add friend</button>`;
+// ---------- Find people and groups ----------
+let found = { q: '', people: [], groups: [], me: null };
+function personAction(u) {
+  if (found.me === u.User_ID) return html`<span class="muted">You</span>`;
+  if ((friends || []).some((f) => f.User_ID === u.User_ID)) return html`<span class="muted">Friends</span>`;
+  if (sent.has(u.User_ID)) return html`<span class="muted">Asked</span>`;
+  return html`<button type="button" class="btn btn-light btn-sm" data-add="${u.User_ID}" data-name="${u.Username}" aria-label="Add ${u.Username} as a friend">Add</button>`;
 }
-
 function renderResults() {
   const box = $('#results');
   box.hidden = false;
-  box.innerHTML = html`
-    <div class="sec-head"><h2>Results for “${lastQ}”</h2><button type="button" class="linkbtn" id="clear-search">Clear</button></div>
-    <div class="soc-res-cols">
-      <div>
-        <h3 class="small-h">Players</h3>
-        ${searchUsers.length ? searchUsers.map((u) => html`<div class="req-row">
-          <span class="ava" aria-hidden="true">${initials(u.Username)}</span>
-          <div class="req-text"><div class="req-name">${u.Username}</div><div class="faint small clamp">${u.Bio || ''}</div></div>
-          ${userAction(u)}
-        </div>`) : html`<p class="faint small pad-y">No players match.</p>`}
-      </div>
-      <div>
-        <h3 class="small-h">Groups</h3>
-        ${searchGroups.length ? html`<div class="groups compact">${searchGroups.map(groupCard)}</div>` : html`<p class="faint small pad-y">No groups match.</p>`}
-      </div>
-    </div>`;
-  $('#clear-search').addEventListener('click', () => {
-    $('#find').value = '';
-    box.hidden = true;
-    $('#find').focus();
-  });
+  box.innerHTML = html`<h3>People</h3>
+    ${found.people.length ? html`<ul class="people">${found.people.map((u) => person(u.Username, u.Bio, personAction(u)))}</ul>` : html`<p class="note">Nobody called “${found.q}”.</p>`}
+    <h3>Groups</h3>
+    ${found.groups.length ? html`<div class="panels">${found.groups.map(groupCard)}</div>` : html`<p class="note">No groups called “${found.q}”.</p>`}`;
 }
-
-let debounce;
-$('#find').addEventListener('input', (e) => {
-  clearTimeout(debounce);
-  const q = e.target.value.trim();
-  debounce = setTimeout(async () => {
+let wait;
+$('#find').addEventListener('input', () => {
+  clearTimeout(wait);
+  wait = setTimeout(async () => {
+    const q = $('#find').value.trim();
     if (q.length < 2) { $('#results').hidden = true; return; }
     try {
-      const [users, grps, pending] = await Promise.all([
-        api(`/api/users/search?q=${encodeURIComponent(q)}`),
-        api(`/api/groups/search?q=${encodeURIComponent(q)}`),
-        api('/api/friends/requests/sent'),
-      ]);
+      const [people, grps, pending, user] = await Promise.all([
+        api(`/api/users/search?q=${encodeURIComponent(q)}`), api(`/api/groups/search?q=${encodeURIComponent(q)}`),
+        api('/api/friends/requests/sent'), me().catch(() => ({}))]);
       if ($('#find').value.trim() !== q) return;
-      lastQ = q;
-      searchUsers = users;
-      searchGroups = grps;
+      found = { q, people, groups: grps, me: user.userId };
       sent = new Set(pending.map((r) => r.Receiver_ID));
       renderResults();
-    } catch (err) {
-      toast(`Search failed: ${err.message}`);
-    }
+    } catch (err) { toast(`Couldn’t search. ${err.message}`); }
   }, 300);
 });
-
 $('#results').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-add]');
   if (!b) return;
   b.disabled = true;
   try {
     await api('/api/friends/request', { method: 'POST', body: { receiverId: Number(b.dataset.add) } });
-    sent.add(Number(b.dataset.add));
-    toast(`Friend request sent to ${b.dataset.name}`);
-    renderResults();
   } catch (err) {
     b.disabled = false;
-    toast(`Couldn’t send request: ${err.message}`);
+    toast(`Couldn’t ask ${b.dataset.name}. ${err.message}`);
+    return;
   }
+  sent.add(Number(b.dataset.add));
+  toast(`Asked ${b.dataset.name} to be friends`);
+  renderResults();
+  $('#find').focus({ preventScroll: true });
 });
 
-// ---------- Boot ----------
-$('#friends').innerHTML = skeletonRows(3);
-$('#groups').innerHTML = skeletonRows(2);
-me().then((u) => { user = u; }).catch(() => {});
-loadRequests();
-loadFriends().then(loadFeed);
-loadGroups();
+// ---------- Start ----------
+(async () => {
+  loadGroups();
+  await Promise.all([loadRequests(), loadFriends()]);
+  renderNow();
+  loadScores();
+})();

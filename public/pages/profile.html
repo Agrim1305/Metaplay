@@ -11,13 +11,17 @@
   <script type="module" src="/js/profile.js"></script>
 </head>
 <body data-page="profile">
-  <div id="profile" aria-busy="true">
-    <section class="pc" aria-label="Loading profile">
-      <div class="pc-in">
-        <div class="sk" style="width:132px;height:132px;border-radius:22px"></div>
-        <div style="flex:1 1 360px"><div class="sk sk-line short"></div><div class="sk" style="height:44px;width:220px;margin:12px 0"></div><div class="sk sk-line"></div></div>
-      </div>
+  <main id="profile">
+    <div class="cover" id="cover" aria-hidden="true"></div>
+    <section class="wrap who-is" id="who" aria-label="You" aria-busy="true"></section>
+    <section class="band wrap first-band" aria-labelledby="biggest-h">
+      <div class="band-head"><h2 id="biggest-h">Your biggest games</h2></div>
+      <div id="biggest" aria-busy="true"><div class="tree tree-wait"></div></div>
     </section>
-  </div>
+    <section class="band wrap" aria-labelledby="scores-h">
+      <div class="band-head"><h2 id="scores-h">How you score</h2><a class="btn btn-secondary btn-sm" id="all-reviews" href="/pages/profile.html?view=reviews" hidden>Your reviews</a></div>
+      <div id="scores" aria-busy="true"></div>
+    </section>
+  </main>
 </body>
 </html>

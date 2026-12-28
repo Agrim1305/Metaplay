@@ -7,21 +7,22 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16.png">
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
-  <link rel="stylesheet" href="/stylesheets/landing.css">
+  <link rel="stylesheet" href="/stylesheets/style.css">
+  <script type="module" src="/js/ui/doorArt.js"></script>
 </head>
 <body>
-  <header class="l-head">
-    <a class="l-brand" href="/" aria-label="MetaPlay home"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="logo-body" d="M5.8 2.5H16.4L19 5.1V21.2L12 16.6L5 21.2V3.3C5 2.9 5.4 2.5 5.8 2.5Z"/><rect class="logo-label" x="7.6" y="5.4" width="8.8" height="6.2" rx="0.7"/><rect class="logo-grip" x="7.6" y="13" width="8.8" height="0.9"/></svg><span>MetaPlay</span></a>
-  </header>
-  <main class="a-main">
-    <div class="a-card">
-      <h1>Sign in to continue</h1>
-      <p class="a-sub">That page lives on your shelf. Sign in, or create an account in about thirty seconds.</p>
-      <div class="a-stack">
-        <a class="l-cta" href="/pages/login.html">Sign in</a>
-        <a class="l-google l-light" href="/pages/registration.html">Create an account</a>
-      </div>
+  <div class="door">
+    <div class="hero">
+      <div class="hero-art"></div>
+      <div class="wrap door-brand"><a class="brand" href="/" aria-label="MetaPlay home"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path fill="#F4EEF0" d="M5.8 2.5H16.4L19 5.1V21.2L12 16.6L5 21.2V3.3C5 2.9 5.4 2.5 5.8 2.5Z"/><rect fill="#FF4D6D" x="7.6" y="5.4" width="8.8" height="6.2" rx="0.7"/></svg>MetaPlay</a></div>
+      <div class="wrap hero-in"><h1>Sign in to continue</h1></div>
     </div>
-  </main>
+    <main class="wrap">
+      <div class="door-in">
+        <a class="btn btn-primary btn-tall" href="/pages/login.html">Sign in</a>
+        <a class="btn btn-secondary btn-tall" href="/pages/registration.html">Create an account</a>
+      </div>
+    </main>
+  </div>
 </body>
 </html>

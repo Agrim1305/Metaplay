@@ -11,17 +11,17 @@
 
 MetaPlay is a full-stack game library tracker built on the RAWG catalogue of over 500,000 games. It started as a university web and database project; since then I have redesigned it, migrated its infrastructure twice, and hardened its security.
 
-> **Try it:** open the live link, register (or sign in with Google), and add a game to a shelf. It runs on free hosting with external uptime checks every 5 minutes, which keep it awake; if it has been idle, the first load takes about 20 to 25 seconds.
+> **Try it:** open the live link, register (or sign in with Google), and add a game. It runs on free hosting with external uptime checks every 5 minutes, which keep it awake; if it has been idle, the first load takes about 20 to 25 seconds.
 
 ## Features
 
-- **Three shelves.** Move any game between Wishlist, Playing and Completed in one click, from any card.
-- **Release schedule.** A week-by-week view of upcoming releases, with your wishlisted games highlighted.
-- **Game pages.** Artwork, Metacritic and RAWG scores, screenshots, community rating split, and your own review.
+- **Your games.** Mark any game as Want, Playing or Finished, from Home, Discover or the game's page, with Undo.
+- **Out this week.** This week's releases, day by day, with the ones you want marked.
+- **Game pages.** Artwork, screenshots, critics', players' and friends' scores, how long it usually takes, and your own score and review.
 - **10-point reviews.** Score and review anything you have played, then edit or delete it later.
-- **Player profile.** A level and XP bar, achievement badges, your genre breakdown, score histogram and favourites, all computed from your library.
-- **Social.** Friend requests, a friend activity feed, what your friends are playing, and groups.
-- **Discover.** Search with live results, genre and platform filters, sorting, and grid or list views.
+- **Player profile.** Your biggest finished games drawn by how long they usually take, how you score, and every review you wrote.
+- **Friends.** Who liked what (your friends' scores side by side), what they are playing, friend requests, and groups.
+- **Discover.** Search with live results, genre and platform filters, and the best rated, new or short games.
 - **Accounts.** Username and password (bcrypt), or Google sign-in. Admins get a user management dashboard.
 
 ## Tech stack

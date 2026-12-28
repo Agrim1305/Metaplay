@@ -23,6 +23,7 @@ const { chromium } = require('playwright');
 const { Client } = require('pg');
 const { createTestDb } = require('../../scripts/create-test-db');
 const { startServer } = require('../helpers/server');
+const { ageSessions } = require('../helpers/sessions');
 
 const shots = path.resolve(__dirname, '..', '..', 'docs', 'passkeys', 'screenshots');
 const PASSWORD = 'correct horse battery staple';
@@ -134,7 +135,7 @@ const PASSWORD = 'correct horse battery staple';
     await shot('03-same-device-blocked');
 
     step = '3b. a sign-in from over 10 minutes ago has to be repeated first';
-    await pg.query("UPDATE session SET sess = jsonb_set(sess::jsonb, '{signedInAt}', '0')::json");
+    await ageSessions(pg);
     await pg.end();
     await page.click('#pk-add');
     await page.waitForFunction(() => document.getElementById('pk-msg').textContent.includes('Sign in again to add a passkey.'));

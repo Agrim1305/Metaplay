@@ -32,31 +32,28 @@
   </script>
 </head>
 <body data-page="social">
-  <main class="page form-page">
-    <div>
-      <a class="g-back rv-back" href="/pages/social.html"><span class="ms" aria-hidden="true">arrow_back</span>Social</a>
-      <h1 class="page-title" style="margin-top:16px">New group</h1>
-      <p class="page-sub">A home for your co-op crew, backlog club or speedrun chat. You can delete it by leaving.</p>
-    </div>
-    <form id="form" novalidate>
+  <main class="wrap page-top narrow">
+    <a class="btn btn-secondary btn-sm" href="/pages/social.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5.5L4.5 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Friends</a>
+    <h1 class="page-h">New group</h1>
+    <form class="form" id="form" novalidate>
       <label class="field">Name
         <input class="input" name="groupName" maxlength="100" required>
       </label>
-      <label class="field">Description
-        <textarea class="input" name="description" rows="4" maxlength="500" placeholder="What is the group about?"></textarea>
+      <label class="field">What is it about?
+        <textarea class="input" name="description" rows="3" maxlength="500"></textarea>
       </label>
       <label class="field">Type
-        <select class="input" name="groupType" style="height:40px;font-size:15px;width:100%">
+        <select class="input" name="groupType">
           <option>Public</option>
           <option>Private</option>
           <option>Local</option>
         </select>
       </label>
-      <div class="btn-row">
+      <p class="form-msg" id="msg" role="status"></p>
+      <div class="flow">
         <button type="submit" class="btn btn-primary">Create group</button>
         <a class="btn btn-secondary" href="/pages/social.html">Cancel</a>
       </div>
-      <p class="form-msg" id="msg" role="status"></p>
     </form>
   </main>
 </body>

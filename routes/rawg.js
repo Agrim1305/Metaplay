@@ -13,6 +13,7 @@ const RAWG = process.env.RAWG_BASE_URL || "https://api.rawg.io/api";
 // Simple in-memory cache with TTL and a size cap
 const cache = new Map();
 const CACHE_TTL = 1000 * 60 * 60; // 1 hour
+const GENRES_TTL = CACHE_TTL * 24;
 const MISSING_TTL = 1000 * 60 * 10; // games RAWG answers 404 for: 10 minutes
 const CACHE_MAX = 300;
 
@@ -93,6 +94,22 @@ router.get("/public/trending", async (req, res) => {
 
 // Everything below needs a logged-in user.
 router.use(ensureAuth);
+
+// Genres with RAWG's own picture for each, for Discover's filter tiles.
+router.get("/genres", async (req, res) => {
+  const cached = getCached("genres");
+  if (cached) return res.json(cached);
+  try {
+    const rawgResp = await fetchWithTimeout(`${RAWG}/genres?key=${RAWG_API_KEY}`);
+    if (!rawgResp.ok) return res.status(statusFor(rawgResp.status)).json({ error: "RAWG fetch failed" });
+    const data = await rawgResp.json();
+    const genres = (data.results || []).map((g) => ({ slug: g.slug, name: g.name, image_background: g.image_background }));
+    setCached("genres", genres, GENRES_TTL);
+    return res.json(genres);
+  } catch (err) {
+    return res.status(err.name === "AbortError" ? 504 : 502).json({ error: "RAWG upstream error" });
+  }
+});
 
 // Screenshots for a game (same cache + timeout pattern as the others)
 router.get("/games/:id/screenshots", async (req, res) => {

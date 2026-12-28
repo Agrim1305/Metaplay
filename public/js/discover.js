@@ -1,288 +1,233 @@
-// Discover: search, scope list, genre/platform chips, sort, grid/list, load more.
-// State lives in the URL (?scope=&q=&genres=&platforms=&sort=&view=) so links and the
-// nav search land on the right view.
+// Discover: genres and platforms to filter by, and games to pick from: the best rated, the new
+// or the short ones, or what you searched for in the top bar.
+// State lives in the address (?q=&genres=&platforms=&sort=) so a view can be linked to.
 import './ui/nav.js';
-import { library, myReviews, batch, rawg, isoDay, addDays, genreOf, yearOf, STATUS, upstreamMessage } from './ui/api.js';
-import { html, icon, params } from './ui/dom.js';
-import { coverImg, covStyle } from './ui/art.js';
-import { gameCard, gameHref, metaBadge } from './ui/gameCard.js';
-import { changeStatus, onStatus } from './ui/statusControl.js';
-import { skeletonCards, skeletonRows, loaded } from './ui/skeleton.js';
+import { api, library, rawg, isoDay, addDays, gameHref, STATUS, upstreamMessage } from './ui/api.js';
+import { html, el, icon, params } from './ui/dom.js';
+import { artOf, picturesFirst } from './ui/art.js';
+import { ring } from './ui/ring.js';
+import { changeStatus, onStatus, openStatusMenu, retryLibrary } from './ui/statusControl.js';
+import { findShort, shortestFirst, SHORT } from './ui/shortGames.js';
+import { loaded } from './ui/skeleton.js';
 
 const $ = (s) => document.querySelector(s);
-
-const SCOPES = [
-  { key: 'all', label: 'All games', icon: 'apps' },
-  { key: 'trending', label: 'Trending', icon: 'trending_up' },
-  { key: 'soon', label: 'Coming soon', icon: 'event' },
-  { key: 'playing', label: 'My Playing', icon: 'play_arrow', cls: 'c-play', mine: true },
-  { key: 'wishlist', label: 'My Wishlist', icon: 'bookmark', cls: 'c-wish', mine: true },
-  { key: 'completed', label: 'My Completed', icon: 'check_circle', cls: 'c-done', mine: true },
-];
-const GENRES = [['Action', 'action'], ['RPG', 'role-playing-games-rpg'], ['Adventure', 'adventure'], ['Indie', 'indie'],
-  ['Platformer', 'platformer'], ['Strategy', 'strategy'], ['Shooter', 'shooter'], ['Puzzle', 'puzzle']];
-const PLATFORMS = [['PC', '1'], ['PlayStation', '2'], ['Xbox', '3'], ['Switch', '7']];
-const PAGE = 40;
-
 const p = params();
-const listParam = (k) => (p.get(k) ? p.get(k).split(',').filter(Boolean) : []);
+
+// Your own lists live on Home now.
+const OWN = ['playing', 'wishlist', 'completed'];
+if (OWN.includes(p.get('scope'))) location.replace(`/pages/dashboard.html?tab=${p.get('scope')}`);
+
+const GENRES = [['Role-playing', 'role-playing-games-rpg'], ['Adventure', 'adventure'], ['Strategy', 'strategy'], ['Simulation', 'simulation'],
+  ['Action', 'action'], ['Platformer', 'platformer'], ['Puzzle', 'puzzle'], ['Racing', 'racing']];
+const PLATFORMS = [['PC', '1'], ['PlayStation', '2'], ['Xbox', '3'], ['Nintendo', '7']];
+const SORTS = { best: 'Best rated', new: 'New', short: 'Short' };
+const OLD_SORT = { '-metacritic': 'best', '-released': 'new' }; // addresses from before
+const PAGE = 24;
+
+const listParam = (k) => new Set((p.get(k) || '').split(',').filter(Boolean));
 const S = {
-  scope: SCOPES.some((s) => s.key === p.get('scope')) ? p.get('scope') : 'all',
-  q: p.get('q') || '',
-  genres: new Set(listParam('genres')),
-  platforms: new Set(listParam('platforms')),
-  sort: p.get('sort') || '',
-  view: p.get('view') === 'list' ? 'list' : 'grid',
+  q: (p.get('q') || '').trim(),
+  genres: listParam('genres'),
+  platforms: listParam('platforms'),
+  sort: SORTS[p.get('sort')] ? p.get('sort') : OLD_SORT[p.get('sort')] || (['trending', 'soon'].includes(p.get('scope')) ? 'new' : ''),
 };
-let page = 1;
-let shown = [];      // games currently rendered
-let token = 0;       // latest request wins
-let lib = new Map();
-let reviews = new Map();
-let libGames = null; // { ids, loaded: game[] } for "My" scopes
+// A search with no order picked goes by how well a game matches.
+const order = () => S.sort || (S.q ? '' : 'best');
 
 function syncUrl() {
   const u = new URLSearchParams();
-  if (S.scope !== 'all') u.set('scope', S.scope);
   if (S.q) u.set('q', S.q);
   if (S.genres.size) u.set('genres', [...S.genres].join(','));
   if (S.platforms.size) u.set('platforms', [...S.platforms].join(','));
   if (S.sort) u.set('sort', S.sort);
-  if (S.view === 'list') u.set('view', 'list');
   const qs = u.toString();
   history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}`);
 }
 
-// ---------- Controls ----------
-function renderScopes() {
-  const count = (key) => [...lib.values()].filter((s) => s === key).length;
-  $('#scopes').innerHTML = html`${SCOPES.map((s) => html`
-    <button type="button" class="scope" data-scope="${s.key}" aria-pressed="${s.key === S.scope}">
-      ${icon(s.icon, { cls: s.cls || '' })}<span class="label">${s.label}</span>${s.mine ? html`<span class="count">${count(s.key)}</span>` : ''}
+// ---------- Filters ----------
+function renderGenres(art = []) {
+  const known = new Map(art.map((g) => [g.slug, g]));
+  // A genre from an old address that isn't one of the eight still shows, so it can be turned off.
+  const extra = [...S.genres].filter((slug) => !GENRES.some(([, s]) => s === slug)).map((slug) => [(known.get(slug) || {}).name || slug, slug]);
+  $('#genres').innerHTML = html`${[...GENRES, ...extra].map(([name, slug]) => html`
+    <button type="button" class="pic genre" data-v="${slug}" aria-pressed="${S.genres.has(slug)}">
+      <span class="pic-link">${artOf({ genres: [{ slug }], background_image: (known.get(slug) || {}).image_background }, 420)}<b class="on-pic"><span>${name}</span></b></span>
+      <span class="face face-at">${icon('check', { size: 18 })}</span>
     </button>`)}`;
 }
-
-const chip = (label, value, set) => html`<button type="button" class="chip" data-v="${value}" aria-pressed="${set.has(value)}">${label}</button>`;
-function renderChips() {
-  $('#genres').innerHTML = html`${GENRES.map(([l, v]) => chip(l, v, S.genres))}`;
-  $('#platforms').innerHTML = html`${PLATFORMS.map(([l, v]) => chip(l, v, S.platforms))}`;
-  $('#sort').value = S.sort;
-  document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === S.view)));
+function renderControls() {
+  document.querySelectorAll('#genres [data-v]').forEach((b) => b.setAttribute('aria-pressed', String(S.genres.has(b.dataset.v))));
+  document.querySelectorAll('#platforms [data-v]').forEach((b) => b.setAttribute('aria-pressed', String(S.platforms.has(b.dataset.v))));
+  document.querySelectorAll('#sort [data-sort]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sort === order())));
+  $('#title').textContent = S.q ? `“${S.q}”` : SORTS[order()];
 }
 
 // ---------- Queries ----------
-function rawgQuery() {
+function query(page) {
   const today = new Date();
   const q = { page, page_size: PAGE };
   if (S.q) { q.search = S.q; q.search_precise = 'true'; }
   if (S.genres.size) q.genres = [...S.genres].join(',');
   if (S.platforms.size) q.parent_platforms = [...S.platforms].join(',');
-  if (S.scope === 'trending') q.dates = `${isoDay(addDays(today, -30))},${isoDay(today)}`;
-  if (S.scope === 'soon') q.dates = `${isoDay(addDays(today, 1))},${isoDay(addDays(today, 365))}`;
-  // "Newest" would otherwise surface far-future placeholders; cap at today outside Coming soon.
-  if (S.sort === '-released' && S.scope !== 'soon') q.dates = q.dates || `1970-01-01,${isoDay(today)}`;
-  const fallback = S.scope === 'all' ? '' : '-added';
-  if (S.sort || fallback) q.ordering = S.sort || fallback;
+  const by = order();
+  if (by === 'best' || by === 'short') q.ordering = '-metacritic';
+  if (by === 'short') q.page_size = 40; // fewer requests while looking for them
+  if (by === 'new') {
+    // A search looks at every year, newest first. Without one, "New" is what people added most
+    // of the last three months' games: newest first alone would be a wall of unknown ones.
+    q.dates = `${S.q ? '1970-01-01' : isoDay(addDays(today, -90))},${isoDay(today)}`;
+    q.ordering = S.q ? '-released' : '-added';
+  }
   return q;
 }
 
-// Library scopes filter and sort client-side over the games loaded so far.
-function filterMine(games) {
-  const needle = S.q.toLowerCase();
-  const out = games.filter((g) => (!needle || g.name.toLowerCase().includes(needle))
-    && (!S.genres.size || (g.genres || []).some((x) => S.genres.has(x.slug)))
-    && (!S.platforms.size || (g.parent_platforms || []).some((x) => S.platforms.has(String(x.platform.id)))));
-  const by = {
-    '-added': (a, b) => (b.added || 0) - (a.added || 0),
-    '-metacritic': (a, b) => (b.metacritic || 0) - (a.metacritic || 0),
-    '-released': (a, b) => String(b.released || '').localeCompare(String(a.released || '')),
-  }[S.sort];
-  return by ? out.slice().sort(by) : out;
-}
-
-const filterNote = () => {
-  const names = [...GENRES.filter(([, v]) => S.genres.has(v)), ...PLATFORMS.filter(([, v]) => S.platforms.has(v))].map(([l]) => l);
-  return names.length ? ` in ${names.join(', ')}` : '';
-};
-
-function setCount(n, more) {
-  const scope = SCOPES.find((s) => s.key === S.scope);
-  const what = S.q ? html` for “${S.q}”` : (S.scope === 'all' ? '' : html` in ${scope.label}`);
-  $('#count').innerHTML = html`<b>${n.toLocaleString()}</b>${more ? '+' : ''} ${n === 1 ? 'game' : 'games'}${what}${filterNote()}`;
-}
-
-// ---------- Rendering ----------
-function listRow(g) {
-  const row = document.createElement('div');
-  row.className = 'row lrow';
-  row.innerHTML = html`
-    <span class="cov" style="${covStyle(g.id)}">${coverImg(g.background_image, 420)}</span>
-    <div class="lrow-main">
-      <a class="row-title" href="${gameHref(g.id)}">${g.name}</a>
-      <div class="row-sub">${[genreOf(g), yearOf(g)].filter(Boolean).join(', ') || 'TBA'}</div>
+// ---------- Games ----------
+const MINE = { wishlist: 'Wanted', playing: 'Playing', completed: 'Finished' };
+function card(g) {
+  const node = el(html`<article class="found">
+    <div class="pic"><a class="pic-link" href="${gameHref(g.id)}">${artOf(g, 640)}<b class="on-pic"><span>${g.name}</span></b></a></div>
+    <div class="under">
+      ${ring(g.metacritic, 100, '', 56)}
+      ${g.playtime ? html`<span class="hours">${icon('schedule', { size: 22 })}<span class="sr-only">Usually takes </span>${g.playtime} h</span>` : ''}
+      <button type="button" class="btn btn-sm" hidden></button>
     </div>
-    <span class="lrow-meta">${metaBadge(g.metacritic)}</span>
-    <span class="lrow-lib"></span>`;
-  const slot = row.querySelector('.lrow-lib');
-  onStatus(g.id, (st) => {
-    slot.innerHTML = st
-      ? html`<span class="lib-tag">${icon(STATUS[st].icon, { fill: true, cls: STATUS[st].cls })}${STATUS[st].label}</span>`
-      : html`<button type="button" class="btn btn-secondary btn-sm">${icon('add')}Wishlist</button>`;
-    const b = slot.querySelector('button');
-    if (b) b.addEventListener('click', () => changeStatus(g, 'wishlist'));
-  }, row);
-  return row;
+  </article>`);
+  const b = node.querySelector('.btn');
+  let now;
+  b.addEventListener('click', () => (now ? openStatusMenu(b, g) : changeStatus(g, 'wishlist')));
+  onStatus(g.id, (status) => {
+    now = status;
+    b.hidden = status === undefined; // unknown: the note above the games says so
+    b.classList.toggle('btn-light', !status);
+    b.classList.toggle('btn-secondary', !!status);
+    b.innerHTML = status ? html`${icon(STATUS[status].icon, { size: 18, cls: STATUS[status].cls })}${MINE[status]}` : 'Want';
+    b.setAttribute('aria-label', status ? `${MINE[status]}: ${g.name}. Change status` : `Want ${g.name}`);
+    if (status) b.setAttribute('aria-haspopup', 'menu'); else b.removeAttribute('aria-haspopup');
+  }, node);
+  return node;
 }
 
+let token = 0; // the latest request wins
+let next = null; // the page "Load more" asks for
+let shown = new Set(); // ids on the page, because RAWG can repeat a game on the next one
+let longer = null; // "Short" found nothing short yet: the games it read, shown shortest first
+
+const blanks = html`${Array.from({ length: 6 }, () => html`<div class="found"><div class="pic"></div><div class="under"></div></div>`)}`;
+// Above the games, or under them next to "Load more".
+function say(message, button, at = '#note') {
+  $(at).innerHTML = html`<span>${message}</span>${button ? html`<button type="button" class="btn btn-secondary btn-sm">${button}</button>` : ''}`;
+  $(at).hidden = false;
+}
 function paint(games, append) {
-  const box = $('#results');
-  box.className = S.view === 'grid' ? 'grid-cards' : 'list-rows';
-  const nodes = games.map((g) => (S.view === 'grid' ? gameCard(g, { reviews, year: true }) : listRow(g)));
-  if (append) box.append(...nodes); else box.replaceChildren(...nodes);
-  loaded(box);
-}
-
-function showEmpty(msg, retry) {
-  const box = $('#results');
-  loaded(box);
-  box.className = 'grid-cards';
-  box.innerHTML = html`<div class="empty boxed"><span>${msg}</span>${retry ? html`<button type="button" class="btn btn-secondary btn-sm" id="retry">Try again</button>` : ''}</div>`;
-  if (retry) $('#retry').addEventListener('click', () => load());
-  $('#more').hidden = true;
+  if (!append) shown = new Set();
+  const fresh = games.filter((g) => !shown.has(g.id) && shown.add(g.id)).map(card);
+  if (append) $('#results').append(...fresh); else $('#results').replaceChildren(...fresh);
+  return fresh[0];
 }
 
 async function load(append = false) {
   const my = ++token;
   const box = $('#results');
   const more = $('#more');
-  if (!append) {
-    page = 1;
-    shown = [];
-    box.className = S.view === 'grid' ? 'grid-cards' : 'list-rows';
+  if (append) more.textContent = 'Loading…';
+  else {
+    next = 1;
+    longer = null;
     box.setAttribute('aria-busy', 'true');
-    box.innerHTML = S.view === 'grid' ? skeletonCards(8) : skeletonRows(6);
+    box.innerHTML = blanks;
     more.hidden = true;
-  } else {
-    more.disabled = true;
-    more.textContent = 'Loading…';
   }
+  if (!append) $('#note').hidden = true;
+  $('#more-note').hidden = true;
 
+  let first;
   try {
-    if (SCOPES.find((s) => s.key === S.scope).mine) {
-      if (!libGames || libGames.scope !== S.scope) {
-        libGames = { scope: S.scope, ids: [...lib].filter(([, st]) => st === S.scope).map(([id]) => id), loaded: [] };
-      }
-      if (append || !libGames.loaded.length) {
-        const next = libGames.ids.slice(libGames.loaded.length, libGames.loaded.length + PAGE);
-        const data = await batch(next);
-        libGames.loaded.push(...next.map((id) => data[id] || { id, name: 'Details unavailable' }));
-      }
+    if (order() === 'short') {
+      const found = await findShort((n) => rawg(query(n)), next);
       if (my !== token) return;
-      const games = filterMine(libGames.loaded);
-      const hasMore = libGames.loaded.length < libGames.ids.length;
-      if (!games.length) setCount(0, false);
-      if (!libGames.ids.length) return showEmpty(`Nothing in ${SCOPES.find((s) => s.key === S.scope).label} yet. Add games from search or the cards’ quick actions.`);
-      if (!games.length) return showEmpty('No games on this shelf match those filters.');
-      shown = games;
-      paint(games, false);
-      setCount(games.length, hasMore);
-      more.hidden = !hasMore;
+      next = found.next;
+      if (found.short.length) {
+        first = paint(found.short, append && !longer);
+        longer = null;
+        $('#note').hidden = true;
+      } else if (!append || longer) {
+        // Nothing short so far. Show what there is instead of an empty page.
+        longer = shortestFirst([...(longer || []), ...found.seen]);
+        paint(longer, false);
+        if (longer.length) say(`Nothing here takes ${SHORT} hours or less${next ? ' yet' : ''}. These are the shortest.`);
+      } else say(next ? 'No short ones in the last few hundred games. Load more keeps looking.' : 'That’s all the short ones.', '', '#more-note');
     } else {
-      const data = await rawg(rawgQuery());
+      const data = await rawg(query(next));
       if (my !== token) return;
-      if (!append && !data.results.length) {
-        setCount(0, false);
-        return showEmpty(S.q ? `No games found for “${S.q}”. Try fewer filters or a different spelling.` : 'No games match those filters.');
-      }
-      shown = shown.concat(data.results);
-      paint(data.results, append);
-      setCount(data.count, false);
-      more.hidden = !data.next;
+      // Best rated, each page on its own: a blank tile shouldn't open the page.
+      first = paint(order() === 'best' && !S.q ? picturesFirst(data.results) : data.results, append);
+      next = data.next ? next + 1 : null;
     }
   } catch (err) {
     if (my !== token) return;
-    if (append) {
-      more.textContent = 'Try again';
-      more.disabled = false;
-      return;
-    }
-    showEmpty(upstreamMessage(err), true);
+    if (append) { say(upstreamMessage(err), '', '#more-note'); more.textContent = 'Try again'; return; }
+    loaded(box);
+    box.replaceChildren();
+    say(upstreamMessage(err), 'Try again');
+    $('#note button').addEventListener('click', () => load());
     return;
   }
-  more.disabled = false;
+  loaded(box);
+  more.hidden = !next;
   more.textContent = 'Load more';
+  if (append && first) first.querySelector('a').focus({ preventScroll: true });
+  if (!shown.size) {
+    const filters = S.genres.size || S.platforms.size;
+    say(S.q ? `No games found for “${S.q}”.` : 'No games match those filters.', filters ? 'Clear filters' : '');
+    if (filters) $('#note button').addEventListener('click', () => { S.genres.clear(); S.platforms.clear(); refresh(); });
+  }
+  $('#count').textContent = `${shown.size} ${shown.size === 1 ? 'game' : 'games'} shown`;
 }
 
 function refresh() {
   syncUrl();
-  renderChips();
+  renderControls();
   load();
 }
 
 // ---------- Events ----------
-$('#q').value = S.q;
-let debounce;
-$('#q').addEventListener('input', (e) => {
-  clearTimeout(debounce);
-  debounce = setTimeout(() => {
-    S.q = e.target.value.trim();
-    refresh();
-  }, 300);
-});
-$('#q').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
-
-$('#scopes').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-scope]');
-  if (!b || b.dataset.scope === S.scope) return;
-  S.scope = b.dataset.scope;
-  renderScopes();
+// The search box is the one in the top bar. Here it searches as you type and keeps the filters.
+const box = $('#nav-q');
+box.value = S.q;
+let wait;
+const search = () => {
+  clearTimeout(wait);
+  if (box.value.trim() === S.q) return;
+  S.q = box.value.trim();
   refresh();
-});
+};
+box.addEventListener('input', () => { clearTimeout(wait); wait = setTimeout(search, 300); });
+box.form.addEventListener('submit', (e) => { e.preventDefault(); search(); });
 
-for (const [sel, set] of [['#genres', S.genres], ['#platforms', S.platforms]]) {
-  $(sel).addEventListener('click', (e) => {
+for (const [id, set] of [['#genres', S.genres], ['#platforms', S.platforms]]) {
+  $(id).addEventListener('click', (e) => {
     const b = e.target.closest('[data-v]');
     if (!b) return;
     if (set.has(b.dataset.v)) set.delete(b.dataset.v); else set.add(b.dataset.v);
     refresh();
   });
 }
-
-$('#sort').addEventListener('change', (e) => { S.sort = e.target.value; refresh(); });
-
-document.querySelector('.seg.icons').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-view]');
-  if (!b || b.dataset.view === S.view) return;
-  S.view = b.dataset.view;
-  syncUrl();
-  renderChips();
-  paint(shown, false); // same results, new layout, no refetch
+$('#sort').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-sort]');
+  if (!b || b.dataset.sort === order()) return;
+  S.sort = b.dataset.sort;
+  refresh();
 });
+$('#more').addEventListener('click', () => { if ($('#more').textContent !== 'Loading…') load(true); });
 
-$('#more').addEventListener('click', () => {
-  page += 1;
-  load(true);
-});
+// ---------- Start ----------
+$('#platforms').innerHTML = html`${PLATFORMS.map(([label, v]) => html`<button type="button" class="chip" data-v="${v}">${label}</button>`)}`;
+renderGenres();
+api('/rawg/genres').then(renderGenres).catch(() => { /* the tiles keep their icons */ });
+renderControls();
+load();
 
-document.addEventListener('library:change', (e) => {
-  renderScopes();
-  // On a "My" shelf, a game that leaves the shelf leaves the list (Undo brings it back).
-  if (libGames && libGames.scope === S.scope) {
-    const g = e.detail.game;
-    if (e.detail.status === S.scope && g && !libGames.ids.includes(g.id)) {
-      libGames.ids.unshift(g.id);
-      libGames.loaded.unshift(g);
-    }
-    libGames.ids = libGames.ids.filter((id) => lib.get(id) === S.scope);
-    libGames.loaded = libGames.loaded.filter((x) => lib.get(x.id) === S.scope);
-    load();
-  }
-});
-
-// ---------- Boot ----------
-renderScopes();
-renderChips();
-Promise.all([library(), myReviews()])
-  .then(([l, r]) => { lib = l; reviews = r; })
-  .catch(() => {})
-  .finally(() => { renderScopes(); load(); });
+const checkLibrary = () => library().then(() => { $('#no-library').hidden = true; }, () => { $('#no-library').hidden = false; });
+$('#no-library button').addEventListener('click', retryLibrary);
+document.addEventListener('library:retry', checkLibrary);
+checkLibrary();

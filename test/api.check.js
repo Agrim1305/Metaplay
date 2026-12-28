@@ -186,6 +186,44 @@ test('social: other users\' emails are neither returned nor searchable', () => w
   assert.deepStrictEqual((await a.get('/api/users/search?q=example.test')).json, [], 'emails are not searched');
 }));
 
+test('social: friends\' scores never include a stranger or a pending request', () => withServer({}, async (server) => {
+  const people = [];
+  for (let i = 0; i < 6; i++) people.push(await signedIn(server));
+  const [a, friend1, friend2, sent, received, other] = people;
+  // Friends rows can point either way.
+  await db.query('INSERT INTO Friends (User_ID_1, User_ID_2) VALUES ($1, $2), ($3, $1)', [a.id, friend1.id, friend2.id]);
+  await db.query('INSERT INTO FriendRequests (Sender_ID, Receiver_ID) VALUES ($1, $2), ($3, $1)', [a.id, sent.id, received.id]);
+  await db.query('INSERT INTO Friends (User_ID_1, User_ID_2) VALUES ($1, $2)', [friend1.id, other.id]); // a friend of a friend
+  await db.query('INSERT INTO Games (Game_ID) SELECT generate_series(1, 12) ON CONFLICT DO NOTHING');
+  const score = (who, game, rating) => db.query('INSERT INTO Game_Reviews (User_ID, Game_ID, Rating) VALUES ($1, $2, $3)', [who.id, game, rating]);
+  for (const who of people) await score(who, 1, 7);
+  await score(a, 2, 9);
+  await score(friend2, 2, 8);
+  for (const who of [sent, received, other]) await score(who, 11, 1); // three strangers' scores don't make a game popular
+  for (let game = 3; game <= 10; game++) await score(friend1, game, 5);
+
+  const { status, json } = await a.get('/api/friends/scores');
+  assert.strictEqual(status, 200);
+  assert.deepStrictEqual([...new Set(json.map((r) => r.userId))].sort((x, y) => x - y), [a.id, friend1.id, friend2.id].sort((x, y) => x - y));
+  const games = [...new Set(json.map((r) => r.gameId))];
+  assert.strictEqual(games.length, 8, 'at most 8 games');
+  assert.deepStrictEqual(games.slice(0, 2), [1, 2], 'the games most of you scored come first');
+  assert.ok(!games.includes(11), 'a game only strangers scored');
+  assert.deepStrictEqual(json.filter((r) => r.gameId === 2).map((r) => [r.userId, r.rating, r.you]).sort((x, y) => x[0] - y[0]), [[a.id, 9, true], [friend2.id, 8, false]]);
+  assert.deepStrictEqual(Object.keys(json[0]).sort(), ['gameId', 'rating', 'title', 'userId', 'username', 'you']);
+
+  assert.deepStrictEqual((await sent.get('/api/friends/scores')).json.map((r) => r.userId), [sent.id, sent.id], 'without friends, only your own');
+
+  // Your own newer scores must not push out the one game a friend has scored.
+  const [busy, quiet] = [await signedIn(server), await signedIn(server)];
+  await db.query('INSERT INTO Friends (User_ID_1, User_ID_2) VALUES ($1, $2)', [busy.id, quiet.id]);
+  await db.query("INSERT INTO Game_Reviews (User_ID, Game_ID, Rating, Created_At) VALUES ($1, 12, 6, now() - interval '1 year')", [quiet.id]);
+  for (let game = 1; game <= 9; game++) await score(busy, game, 9);
+  const mixed = (await busy.get('/api/friends/scores')).json;
+  assert.deepStrictEqual([mixed[0].gameId, mixed[0].userId], [12, quiet.id], 'a game a friend scored comes before games only you scored');
+  assert.strictEqual(new Set(mixed.map((r) => r.gameId)).size, 8);
+}));
+
 test('social: %, _ and \\ in a search match only themselves', () => withServer({}, async (server) => {
   const user = await signedIn(server, { name: 'wild_card' });
   await signedIn(server, { name: 'wildXcard' });
@@ -215,7 +253,7 @@ async function withRawg(fn) {
       inProgress -= 1;
       const id = Number(pathname.split('/')[2]);
       res.writeHead(mock.statuses[pathname] || 200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify(id ? { id, name: `Game ${id}` } : { results: [] }));
+      res.end(JSON.stringify(id ? { id, name: `Game ${id}` } : { results: mock.results || [] }));
     }, 10);
   });
   await new Promise((r) => upstream.listen(0, '127.0.0.1', r));
@@ -271,8 +309,8 @@ test('rawg: listings forward only the parameters the pages use', () => withRawg(
 
 test('rawg: 401 and 403 from RAWG become 502 on every route', () => withRawg(async (user, mock, batch) => {
   for (const status of [401, 403]) {
-    mock.statuses = { '/games': status, '/games/5': status, '/games/5/screenshots': status };
-    for (const path of ['/rawg/public/trending', '/rawg/games', '/rawg/games/5', '/rawg/games/5/screenshots']) {
+    mock.statuses = { '/games': status, '/genres': status, '/games/5': status, '/games/5/screenshots': status };
+    for (const path of ['/rawg/public/trending', '/rawg/games', '/rawg/genres', '/rawg/games/5', '/rawg/games/5/screenshots']) {
       const res = await user.get(path);
       assert.strictEqual(res.status, 502, `${path} on ${status}`);
       assert.ok(!JSON.stringify(res.json).includes(status), `${path} does not pass ${status} on in the body`);
@@ -281,6 +319,14 @@ test('rawg: 401 and 403 from RAWG become 502 on every route', () => withRawg(asy
   }
   mock.statuses = { '/games/5': 429 };
   assert.strictEqual((await user.get('/rawg/games/5')).status, 429, 'other statuses pass through');
+}));
+
+test('rawg: genres are asked for once and carry only what Discover shows', () => withRawg(async (user, mock) => {
+  mock.results = [{ id: 4, slug: 'action', name: 'Action', games_count: 9, image_background: 'https://media.rawg.io/a.jpg', games: [{ id: 1 }] }];
+  for (let i = 0; i < 2; i++) {
+    assert.deepStrictEqual((await user.get('/rawg/genres')).json, [{ slug: 'action', name: 'Action', image_background: 'https://media.rawg.io/a.jpg' }]);
+  }
+  assert.strictEqual(mock.calls.length, 1);
 }));
 
 test('rawg: the cache keeps 300 entries and drops the oldest', () => withRawg(async (user, mock, batch) => {
@@ -321,6 +367,7 @@ const FAILING = [
   ['PUT', '/user-review/:gameId', review],
   ['DELETE', '/user-review/:gameId'],
   ['GET', '/api/games/:id/friends'],
+  ['GET', '/api/friends/scores'],
   ['GET', '/api/me/stats'],
   ['GET', '/api/feed'],
   ['GET', '/api/users/search', undefined, '/api/users/search?q=private'],
