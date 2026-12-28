@@ -212,9 +212,12 @@ async function loadWeek(wanted) {
   })}</ol>`;
   const items = [...box.querySelectorAll('li')];
   out.forEach((d, i) => items[i].append(...d.games.map((g) => gameCard(g, { width: 420 }))));
-  // Where the week is wider than the screen, start at today.
-  const at = box.querySelector('.is-today');
-  box.scrollLeft = at.offsetLeft - items[0].offsetLeft;
+  if (!out.some((d) => d.games.length)) box.append(el(html`<div class="phone-only"><p class="note">Nothing comes out this week.</p></div>`));
+  // Where the week is wider than the screen, start at today. A phone shows only the days with
+  // a game, so there it starts at the next one.
+  const seen = items.filter((li) => li.offsetWidth);
+  const at = seen.find((li) => items.indexOf(li) >= items.findIndex((x) => x.classList.contains('is-today'))) || seen[seen.length - 1];
+  if (at) box.scrollLeft = at.offsetLeft - seen[0].offsetLeft;
 }
 
 // ---------- Start ----------

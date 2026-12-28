@@ -32,6 +32,7 @@ const average = (friends) => {
   const scores = friends.filter((f) => f.rating).map((f) => Number(f.rating));
   return scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
 };
+const HAS = { wishlist: 'wants to play it', playing: 'is playing it', completed: 'finished it' };
 const day = (g, options) => new Date(`${g.released}T00:00:00`).toLocaleDateString('en-GB', options);
 
 // review: yours, null for none, undefined when it couldn't be loaded.
@@ -65,8 +66,8 @@ function render(g, friends, review) {
       <div class="band-head review-head"><h2 id="review-h">Your score</h2><button type="button" class="linkbtn" id="delete-review" hidden>Delete</button></div>
       <div id="score"></div>
       ${unscored.length ? html`<ul class="havers">${unscored.map((f) => {
-    const s = STATUS[fromDb[f.status]];
-    return html`<li>${avatar(f.username, 36, '')}<span>${f.username}</span>${icon(s.icon, { cls: s.cls, label: s.label })}</li>`;
+    const key = fromDb[f.status];
+    return html`<li>${avatar(f.username, 36, '')}${icon(STATUS[key].icon, { cls: STATUS[key].cls })}<span>${f.username} ${HAS[key]}</span></li>`;
   })}</ul>` : ''}
     </section>
 
