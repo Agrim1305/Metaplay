@@ -46,6 +46,7 @@ router.get('/games/:id/friends', async (req, res) => {
 });
 
 // Who liked what: scores you and your friends gave, for the 8 games most of you have scored.
+// Games a friend scored come first, so your own scores can't push them all out.
 // Only you and people in Friends are read, so a stranger or a pending request never shows.
 router.get('/friends/scores', async (req, res) => {
   const userId = getLoggedInUserId(req);
@@ -54,9 +55,9 @@ router.get('/friends/scores', async (req, res) => {
       `WITH f AS (${FRIEND_IDS}),
        us AS (SELECT fid FROM f UNION SELECT $1::int),
        top AS (
-         SELECT Game_ID, COUNT(*) AS n, MAX(Created_At) AS latest
+         SELECT Game_ID, COUNT(*) AS n, MAX(Created_At) AS latest, BOOL_OR(User_ID <> $1) AS theirs
          FROM Game_Reviews JOIN us ON us.fid = User_ID
-         GROUP BY Game_ID ORDER BY n DESC, latest DESC, Game_ID LIMIT 8
+         GROUP BY Game_ID ORDER BY theirs DESC, n DESC, latest DESC, Game_ID LIMIT 8
        )
        SELECT gr.User_ID AS "userId", u.Username AS "username", gr.Game_ID AS "gameId",
               g.Title AS "title", gr.Rating AS "rating", gr.User_ID = $1 AS "you"
@@ -65,7 +66,7 @@ router.get('/friends/scores', async (req, res) => {
        JOIN us ON us.fid = gr.User_ID
        JOIN MPUser u ON u.User_ID = gr.User_ID
        LEFT JOIN Games g ON g.Game_ID = gr.Game_ID
-       ORDER BY top.n DESC, top.latest DESC, top.Game_ID, u.Username`,
+       ORDER BY top.theirs DESC, top.n DESC, top.latest DESC, top.Game_ID, u.Username`,
       [userId]
     );
     return res.json(rows);

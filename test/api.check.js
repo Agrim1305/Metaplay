@@ -213,6 +213,15 @@ test('social: friends\' scores never include a stranger or a pending request', (
   assert.deepStrictEqual(Object.keys(json[0]).sort(), ['gameId', 'rating', 'title', 'userId', 'username', 'you']);
 
   assert.deepStrictEqual((await sent.get('/api/friends/scores')).json.map((r) => r.userId), [sent.id, sent.id], 'without friends, only your own');
+
+  // Your own newer scores must not push out the one game a friend has scored.
+  const [busy, quiet] = [await signedIn(server), await signedIn(server)];
+  await db.query('INSERT INTO Friends (User_ID_1, User_ID_2) VALUES ($1, $2)', [busy.id, quiet.id]);
+  await db.query("INSERT INTO Game_Reviews (User_ID, Game_ID, Rating, Created_At) VALUES ($1, 12, 6, now() - interval '1 year')", [quiet.id]);
+  for (let game = 1; game <= 9; game++) await score(busy, game, 9);
+  const mixed = (await busy.get('/api/friends/scores')).json;
+  assert.deepStrictEqual([mixed[0].gameId, mixed[0].userId], [12, quiet.id], 'a game a friend scored comes before games only you scored');
+  assert.strictEqual(new Set(mixed.map((r) => r.gameId)).size, 8);
 }));
 
 test('social: %, _ and \\ in a search match only themselves', () => withServer({}, async (server) => {
