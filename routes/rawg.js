@@ -207,8 +207,9 @@ router.get("/games/:id", async (req, res) => {
 });
 
 // Batch fetch multiple games by IDs. Games that could not be fetched are left
-// out of the answer. The time limit is for the whole batch, so a hanging RAWG
-// can't hold it open for one timeout per game.
+// out of the answer; when RAWG answered for none of them, that is an error.
+// The time limit is for the whole batch, so a hanging RAWG can't hold it open
+// for one timeout per game.
 const BATCH_MAX = 40;
 const BATCH_PARALLEL = 5; // per request
 const BATCH_TIMEOUT_MS = 20000;
@@ -229,10 +230,12 @@ router.post("/games/batch", async (req, res) => {
 
   const results = {};
   const queue = [];
+  let answered = 0; // loaded, or RAWG said it doesn't have it
   validIds.forEach((id) => {
     const cached = getCached(`game:${id}`);
     if (cached) results[id] = cached;
-    else if (!getCached(`missing:${id}`)) queue.push(id);
+    else if (!getCached(`missing:${id}`)) { queue.push(id); return; }
+    answered += 1;
   });
 
   const deadline = Date.now() + BATCH_TIMEOUT_MS;
@@ -246,12 +249,13 @@ router.post("/games/batch", async (req, res) => {
           deadline - Date.now(),
         );
         if (refusedKey(response.status)) refused = true;
-        else if (response.status === 404) setCached(`missing:${id}`, true, MISSING_TTL);
+        else if (response.status === 404) { setCached(`missing:${id}`, true, MISSING_TTL); answered += 1; }
         else if (response.ok) {
           const data = await response.json();
           if (data && data.id) {
             setCached(`game:${id}`, data);
             results[id] = data;
+            answered += 1;
           }
         }
       } catch (err) {
@@ -262,7 +266,7 @@ router.post("/games/batch", async (req, res) => {
 
   try {
     await Promise.all(Array.from({ length: BATCH_PARALLEL }, worker));
-    if (refused) return res.status(502).json({ error: "RAWG fetch failed", status: 502 });
+    if (refused || (validIds.length && !answered)) return res.status(502).json({ error: "RAWG fetch failed", status: 502 });
     return res.json(results);
   } catch (err) {
     logError(req, err);

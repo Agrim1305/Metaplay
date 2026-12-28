@@ -9,7 +9,6 @@ import { changeStatus, retryLibrary, wantButton } from './ui/statusControl.js';
 import { section, loaded } from './ui/skeleton.js';
 import { tile, row, rows, pic, scoreNum, dayBox, dayOf, tilesWait, rowsWait } from './ui/rows.js';
 import { picker } from './ui/picker.js';
-import { yourGames } from './ui/yourGames.js';
 
 const $ = (s) => document.querySelector(s);
 const line = (text) => html`<p class="q">${text}</p>`;
@@ -129,7 +128,6 @@ function pickSome(lib) {
 }
 
 // ---------- Your part of the page ----------
-let mine = null;
 async function personal() {
   let lib;
   try {
@@ -143,7 +141,6 @@ async function personal() {
   shelf = [...lib].map(([id, status]) => ({ id, status }));
   keepPlaying();
   if (shelf.filter((g) => g.status === 'completed').length < FEW && $('#pick-sec').hidden) pickSome(new Map(lib));
-  mine ||= yourGames($('#games-sec'));
 }
 $('#no-library button').addEventListener('click', retryLibrary);
 document.addEventListener('library:retry', personal);

@@ -238,6 +238,17 @@ test('social: %, _ and \\ in a search match only themselves', () => withServer({
   assert.deepStrictEqual(await search('/api/groups/search', 'k\\s'), ['back\\slash']);
 }));
 
+test('pages: old links to one of your lists go to it on Profile', () => withServer({}, async (server) => {
+  const user = await signedIn(server);
+  for (const tab of ['completed', 'playing', 'wishlist']) {
+    const res = await user.get(`/pages/dashboard.html?tab=${tab}`);
+    assert.deepStrictEqual([res.status, res.headers.get('location')], [302, `/pages/profile.html?tab=${tab}`]);
+  }
+  for (const other of ['', '?tab=', '?tab=//evil.test', '?tab[]=playing&tab[]=x']) assert.strictEqual((await user.get(`/pages/dashboard.html${other}`)).status, 200, other);
+  const visitor = await new Client(server.base).get('/pages/dashboard.html?tab=playing');
+  assert.ok(!String(visitor.headers.get('location')).includes('profile'), 'sign in first');
+}));
+
 // ---------- RAWG proxy ----------
 // A stand-in for RAWG that can fail: statuses[path] is the status to answer
 // with. Records every call and the most in progress at once.
@@ -292,6 +303,17 @@ test('rawg: a batch remembers games RAWG does not have', () => withRawg(async (u
   assert.strictEqual(count('/games/8'), 1, 'a 404 is cached');
   assert.strictEqual(count('/games/9'), 2, 'other errors are not');
   assert.strictEqual((await user.get('/rawg/games/8')).status, 404, 'the details route still answers 404');
+}));
+
+test('rawg: a batch is an error only when RAWG answered for none of the games', () => withRawg(async (user, mock, batch) => {
+  mock.statuses = { '/games/8': 500, '/games/9': 500, '/games/10': 404 };
+  assert.strictEqual((await batch([8, 9])).status, 502, 'every game failed');
+  const some = await batch([8, 9, 7]);
+  assert.deepStrictEqual([some.status, Object.keys(some.json)], [200, ['7']], 'one loaded');
+  const missing = await batch([10]);
+  assert.deepStrictEqual([missing.status, missing.json], [200, {}], 'RAWG does not have it');
+  assert.deepStrictEqual((await batch([10, 8])).json, {}, 'nor on a repeat');
+  assert.deepStrictEqual([(await batch(['x'])).status, (await batch(['x'])).json], [200, {}], 'nothing to ask for');
 }));
 
 test('rawg: listings forward only the parameters the pages use', () => withRawg(async (user, mock) => {

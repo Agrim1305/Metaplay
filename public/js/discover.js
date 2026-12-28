@@ -15,7 +15,7 @@ const p = params();
 
 // Your own lists live on Home now.
 const OWN = ['playing', 'wishlist', 'completed'];
-if (OWN.includes(p.get('scope'))) location.replace(`/pages/dashboard.html?tab=${p.get('scope')}`);
+if (OWN.includes(p.get('scope'))) location.replace(`/pages/profile.html?tab=${p.get('scope')}`);
 
 const GENRES = [['Role-playing', 'role-playing-games-rpg'], ['Adventure', 'adventure'], ['Strategy', 'strategy'], ['Simulation', 'simulation'],
   ['Action', 'action'], ['Platformer', 'platformer'], ['Puzzle', 'puzzle'], ['Racing', 'racing']];

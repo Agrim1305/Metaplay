@@ -168,8 +168,12 @@ async function ensureAdmin(req, res, next) {
 
 // Protected routes (registered after the session middleware, further down).
 // Keys must stay lowercase: the static wrapper below matches lowercased paths.
+// "Your games" moved from Home to Profile, so old links to one of its lists go on to it there.
+const LISTS = ['completed', 'playing', 'wishlist'];
+const oldListLinks = (req, res, next) => (LISTS.includes(req.query.tab)
+  ? res.redirect(`/pages/profile.html?tab=${req.query.tab}`) : next());
 const protectedRoutes = {
-  '/pages/dashboard.html': 'dashboard.html',
+  '/pages/dashboard.html': ['dashboard.html', oldListLinks],
   '/pages/profile.html': 'profile.html',
   '/pages/game.html': 'game.html',
   '/pages/discover.html': 'discover.html',

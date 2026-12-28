@@ -1,4 +1,4 @@
-// Your biggest games: one tile per finished game, its area is RAWG's playtime. That is the
+// Longest games you finished: one tile per finished game, its area is RAWG's playtime. That is the
 // game's usual length, not hours the person played, and it is never labelled as theirs.
 import { gameHref } from './api.js';
 import { html } from './dom.js';
@@ -33,24 +33,23 @@ export function squarify(items, width, height) {
 
 const MAX = 12;
 const MIN_PX = 44;
-// The games that fit: at most 12, none without a playtime, and the smallest left out until
-// every tile is at least 44px each way in this box.
-export function fitTiles(games, width, height) {
+// The games that fit: at most `max`, none without a playtime, and the smallest left out until
+// every tile is at least 44px each way, also where the box is only `narrow` wide.
+export function fitTiles(games, width, height, max = MAX, narrow = width) {
   const sized = games.filter((g) => g.playtime > 0).map((g) => ({ game: g, size: g.playtime }))
-    .sort((a, b) => b.size - a.size).slice(0, MAX);
-  while (sized.length > 1 && squarify(sized, width, height).some((t) => t.w < MIN_PX || t.h < MIN_PX)) sized.pop();
+    .sort((a, b) => b.size - a.size).slice(0, max);
+  while (sized.length > 1 && squarify(sized, width, height).some((t) => (t.w * narrow) / width < MIN_PX || t.h < MIN_PX)) sized.pop();
   return squarify(sized, width, height);
 }
 
-const tree = (tiles, w, h, cls) => html`<ul class="tree ${cls}" style="aspect-ratio:${w}/${h}">${tiles.map((t) => html`
-  <li style="left:${(t.x / t.bw) * 100}%;top:${(t.y / t.bh) * 100}%;width:${(t.w / t.bw) * 100}%;height:${(t.h / t.bh) * 100}%">
+const tree = (tiles, w, h, cls) => html`<ul class="tree ${cls}">${tiles.map((t) => html`
+  <li style="left:${(t.x / w) * 100}%;top:${(t.y / h) * 100}%;width:${(t.w / w) * 100}%;height:${(t.h / h) * 100}%">
     <a href="${gameHref(t.game.id)}">${artOf(t.game, 640)}<b><span>${t.game.name}</span></b><i class="num"><span aria-hidden="true">${t.game.playtime}h</span><span class="sr-only">, usually ${t.game.playtime} hours</span></i></a>
   </li>`)}</ul>`;
 
-// Two layouts, wide and tall; CSS shows one. Each is fitted at the narrowest screen it is used on.
+// Two layouts; CSS shows one. A phone gets five games, so no tile is too thin for its number.
 export function treemap(games) {
-  const lay = (w, h) => fitTiles(games, w, h).map((t) => ({ ...t, bw: w, bh: h }));
-  const wide = lay(624, 273);
+  const wide = fitTiles(games, 820, 230, 8, 557);
   if (!wide.length) return '';
-  return html`${tree(wide, 1280, 560, 'wide-only')}${tree(lay(280, 376), 350, 470, 'phone-only')}`;
+  return html`${tree(wide, 820, 230, 'wide-only')}${tree(fitTiles(games, 358, 210, 5, 288), 358, 210, 'phone-only')}`;
 }
