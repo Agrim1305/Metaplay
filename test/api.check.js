@@ -215,7 +215,7 @@ async function withRawg(fn) {
       inProgress -= 1;
       const id = Number(pathname.split('/')[2]);
       res.writeHead(mock.statuses[pathname] || 200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify(id ? { id, name: `Game ${id}` } : { results: [] }));
+      res.end(JSON.stringify(id ? { id, name: `Game ${id}` } : { results: mock.results || [] }));
     }, 10);
   });
   await new Promise((r) => upstream.listen(0, '127.0.0.1', r));
@@ -271,8 +271,8 @@ test('rawg: listings forward only the parameters the pages use', () => withRawg(
 
 test('rawg: 401 and 403 from RAWG become 502 on every route', () => withRawg(async (user, mock, batch) => {
   for (const status of [401, 403]) {
-    mock.statuses = { '/games': status, '/games/5': status, '/games/5/screenshots': status };
-    for (const path of ['/rawg/public/trending', '/rawg/games', '/rawg/games/5', '/rawg/games/5/screenshots']) {
+    mock.statuses = { '/games': status, '/genres': status, '/games/5': status, '/games/5/screenshots': status };
+    for (const path of ['/rawg/public/trending', '/rawg/games', '/rawg/genres', '/rawg/games/5', '/rawg/games/5/screenshots']) {
       const res = await user.get(path);
       assert.strictEqual(res.status, 502, `${path} on ${status}`);
       assert.ok(!JSON.stringify(res.json).includes(status), `${path} does not pass ${status} on in the body`);
@@ -281,6 +281,14 @@ test('rawg: 401 and 403 from RAWG become 502 on every route', () => withRawg(asy
   }
   mock.statuses = { '/games/5': 429 };
   assert.strictEqual((await user.get('/rawg/games/5')).status, 429, 'other statuses pass through');
+}));
+
+test('rawg: genres are asked for once and carry only what Discover shows', () => withRawg(async (user, mock) => {
+  mock.results = [{ id: 4, slug: 'action', name: 'Action', games_count: 9, image_background: 'https://media.rawg.io/a.jpg', games: [{ id: 1 }] }];
+  for (let i = 0; i < 2; i++) {
+    assert.deepStrictEqual((await user.get('/rawg/genres')).json, [{ slug: 'action', name: 'Action', image_background: 'https://media.rawg.io/a.jpg' }]);
+  }
+  assert.strictEqual(mock.calls.length, 1);
 }));
 
 test('rawg: the cache keeps 300 entries and drops the oldest', () => withRawg(async (user, mock, batch) => {

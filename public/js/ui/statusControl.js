@@ -47,7 +47,7 @@ export function onStatus(gameId, fn, node) {
   document.addEventListener('library:retry', handler);
   ask();
 }
-const retry = () => document.dispatchEvent(new CustomEvent('library:retry'));
+export const retryLibrary = () => document.dispatchEvent(new CustomEvent('library:retry'));
 
 // Segmented Want / Playing / Finished. Clicking the active segment removes the game.
 export function statusControl(game) {
@@ -56,14 +56,14 @@ export function statusControl(game) {
       <button type="button" data-status="${key}" aria-pressed="false">${icon(s.icon, { cls: s.cls })}${s.label}</button>`)}
   </div>`);
   const note = el(html`<p class="note" role="alert"><span>Couldn’t load your status.</span><button type="button" class="btn btn-secondary btn-sm">Try again</button></p>`);
-  note.querySelector('button').addEventListener('click', retry);
+  note.querySelector('button').addEventListener('click', retryLibrary);
   let current = null;
   root.addEventListener('click', async (e) => {
     const b = e.target.closest('button');
     if (!b) return;
     const unknown = current === undefined;
     await changeStatus(game, current === b.dataset.status ? null : b.dataset.status);
-    if (unknown) retry();
+    if (unknown) retryLibrary();
   });
   onStatus(game.id, (status) => {
     current = status;

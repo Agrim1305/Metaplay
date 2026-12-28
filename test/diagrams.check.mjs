@@ -10,6 +10,7 @@ import { lengthRows } from '../public/js/ui/lengthBars.js';
 import { avatarCells } from '../public/js/ui/avatar.js';
 import { sentences } from '../public/js/ui/dom.js';
 import { weekOf, perDay } from '../public/js/ui/releaseSchedule.js';
+import { findShort, shortestFirst } from '../public/js/ui/shortGames.js';
 import { batch, isoDay, library, me, myReviews } from '../public/js/ui/api.js';
 
 const close = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} is not ${b}`);
@@ -81,6 +82,23 @@ assert.deepStrictEqual([isoDay(week[0]), isoDay(week[6])], ['2026-12-21', '2026-
 assert.strictEqual(isoDay(weekOf(new Date(2026, 11, 28))[0]), '2026-12-28');
 const outs = [[1, 22], [2, 22], [3, 24], [4, 24], [3, 24], [5, 30]].map(([id, d]) => ({ id, released: `2026-12-${d}` }));
 assert.deepStrictEqual(perDay(week, outs, (id) => id === 4).map((d) => d.games.map((g) => g.id)), [[], [1], [], [4], [], [], []]);
+
+// Short: looks through pages until it has enough, goes on from where it stopped, and always
+// says what it read, so a page is never empty while there are longer games to show.
+const pages = (list) => async (n) => ({ results: list[n - 1].map((h, i) => game(n * 100 + i, h)), next: n < list.length });
+const spy = (getPage) => { const got = []; return [got, (n) => { got.push(n); return getPage(n); }]; };
+let [read, get] = spy(pages([[50, 0, 10], [11, 4], [3, 90], [2]]));
+let found = await findShort(get, 1, 3);
+assert.deepStrictEqual([read, found.short.map((g) => g.playtime), found.next], [[1, 2, 3], [10, 4, 3], 4]);
+found = await findShort(get, found.next, 3);
+assert.deepStrictEqual([found.short.length, found.next], [1, null]);
+[read, get] = spy(pages(Array.from({ length: 9 }, () => [40, 0, 20])));
+found = await findShort(get, 1, 3);
+assert.deepStrictEqual([read.length, found.short.length, found.seen.length, found.next], [5, 0, 15, 6], 'stops after five pages');
+assert.deepStrictEqual(shortestFirst(found.seen.slice(0, 3)).map((g) => g.playtime), [20, 40, 0]);
+found = await findShort(async (n) => { if (n > 1) throw new Error('RAWG'); return { results: [game(1, 5)], next: true }; });
+assert.deepStrictEqual([found.short.length, found.next], [1, 2], 'a later page that fails keeps the first');
+await assert.rejects(findShort(async () => { throw new Error('RAWG'); }));
 
 // batch() asks in groups of 40, and keeps what loaded when a later group fails.
 const asked = [];
