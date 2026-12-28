@@ -12,12 +12,14 @@ import { hasRealDate } from './ui/releaseSchedule.js';
 import { chipFace } from './ui/gameCard.js';
 import { wantButton } from './ui/statusControl.js';
 import { toast } from './ui/toast.js';
-import { section, loading, loaded, failed } from './ui/skeleton.js';
+import { section, loading, loaded, failed, roomFor, keepRoom } from './ui/skeleton.js';
 import { row, rows, pic, scoreNum, dayBox, tilesWait, rowsWait } from './ui/rows.js';
 import { picker } from './ui/picker.js';
 import { yourGames } from './ui/yourGames.js';
+import { startMotion, growBars, countUp } from './ui/motion.js';
 
 const $ = (s) => document.querySelector(s);
+startMotion();
 const again = (message) => failed(message, () => location.reload());
 const findOne = html`<a class="btn btn-primary" href="/pages/discover.html">Find a game</a>`;
 const LATEST = 3; // reviews
@@ -51,6 +53,7 @@ function renderScores() {
   $('#scores').innerHTML = html`<ol class="hist">${each.map((n, i) => html`<li>
     <i style="height:${(n / most) * 82}px${n ? html`;background:${scoreColor(i + 1)}` : ''}"></i>
     <span class="num"><span class="sr-only">${n} ${n === 1 ? 'game' : 'games'} scored </span>${i + 1}</span></li>`)}</ol>`;
+  growBars('scores', $('#scores').querySelectorAll('i'));
 }
 
 function renderReviews() {
@@ -88,13 +91,17 @@ function renderParts() {
     const out = make(known(of()));
     $(`#${id}-sec`).hidden = Array.isArray(out) ? !out.length : !String(out);
     if (Array.isArray(out)) $(`#${id}`).replaceChildren(rows(out)); else $(`#${id}`).innerHTML = out;
+    if (id === 'genres') growBars('genres', $('#genres').querySelectorAll('i'), true);
   }
 }
-async function loadParts() {
+function waitForParts() {
   for (const [id, of] of PARTS) {
     $(`#${id}-sec`).hidden = !of().length;
     loading($(`#${id}`), id === 'longest' ? html`<div class="tree"></div>` : rowsWait(Math.min(of().length, TOP), id === 'now'));
   }
+}
+async function loadParts() {
+  waitForParts();
   try {
     await details([...shelf.map((g) => g.id), ...reviews.keys()]);
   } catch {
@@ -177,7 +184,10 @@ async function everyReview() {
 // ---------- Start ----------
 async function dashboard() {
   const mine = loadReviews().catch(() => new Map());
-  loading($('#games-sec'), html`<div class="hd"></div><div class="g4">${tilesWait(4)}</div>`);
+  const before = roomFor('games', 4);
+  $('#who').classList.toggle('you-new', !before);
+  if (before) loading($('#games-sec'), html`<div class="hd"></div><div class="g4">${tilesWait(Math.min(before, 8))}</div>`);
+  else { $('#pick-sec').hidden = false; $('#pick').innerHTML = tilesWait(12); }
   let user; let lib;
   try {
     [user, lib] = await Promise.all([me(), library()]);
@@ -188,8 +198,12 @@ async function dashboard() {
   }
   loaded($('#games-sec'));
   shelf = [...lib].map(([id, status]) => ({ id, status }));
+  keepRoom('games', (on('completed').length || on('playing').length || on('wishlist').length));
+  $('#games-sec').hidden = !shelf.length;
+  $('#pick-sec').hidden = true;
   renderTop(user);
   renderCounts();
+  if (shelf.length) countUp('counts', document.querySelectorAll('#counts .num'));
   if (!on('completed').length) pickSome(new Map(lib));
   document.addEventListener('library:change', ({ detail }) => {
     if (detail.game && detail.game.genres && !games.has(detail.gameId)) games.set(detail.gameId, detail.game);
@@ -198,9 +212,10 @@ async function dashboard() {
     renderCounts();
     renderParts();
   });
-  const first = yourGames($('#games-sec'));
-  reviews = await mine;
+  reviews = await mine; // before the rest is laid out: "How you score" comes first in its column
   renderScores();
+  waitForParts();
+  const first = yourGames($('#games-sec'));
   await first; // its games are asked for once, not twice
   await loadParts();
 }

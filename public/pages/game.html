@@ -8,11 +8,47 @@
   <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16.png">
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
   <link rel="stylesheet" href="/stylesheets/style.css">
+  <!-- The browser reads this before any script runs, so it can't be added only when needed. -->
+  <style>@view-transition { navigation: auto }</style>
   <script type="module" src="/js/game.js"></script>
 </head>
 <body data-page="game">
   <div id="game" aria-busy="true">
-    <section class="hero hero-game" aria-label="Loading game"></section>
+    <section class="hero hero-game" aria-label="Loading game"><div class="hero-art"></div><div class="hero-in wrap"></div></section>
   </div>
+  <script>
+    // The picture and name you clicked (ui/openGame.js), before the first paint and before RAWG answers.
+    (() => {
+      let names; // the parts that move, while they do
+      addEventListener('pagereveal', async (e) => {
+        if (!e.viewTransition) return;
+        if (!names) { e.viewTransition.skipTransition(); return; } // any other way here is a normal page load
+        await e.viewTransition.finished.catch(() => {});
+        names.remove();
+      });
+      try {
+        const g = JSON.parse(sessionStorage.getItem('open:game'));
+        sessionStorage.removeItem('open:game');
+        if (!g || g.id !== new URLSearchParams(location.search).get('id')) return;
+        const img = new Image();
+        img.alt = '';
+        img.decoding = 'sync';
+        img.onerror = () => img.remove();
+        img.src = g.src;
+        document.querySelector('.hero-art').append(img);
+        // The room the status buttons and the rings will take.
+        const text = document.querySelector('.hero-in');
+        text.innerHTML = '<div class="hero-main"><h1></h1><div class="flow flow-wait"></div></div><div class="rings rings-wait"></div>';
+        const h1 = text.querySelector('h1');
+        h1.textContent = g.name;
+        h1.className = g.name.length > 30 ? 'long' : g.name.length > 14 ? 'mid' : '';
+        document.title = `${g.name} · MetaPlay`;
+        if (!g.grow) return;
+        names = document.createElement('style');
+        names.textContent = '.hero-art { view-transition-name: game-art } .hero-in { view-transition-name: game-text }';
+        document.head.append(names);
+      } catch { /* the page loads as usual */ }
+    })();
+  </script>
 </body>
 </html>

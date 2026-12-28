@@ -195,6 +195,12 @@ app.get('/vendor/simplewebauthn-browser.js', (req, res) => {
   res.sendFile(webauthnBrowserBundle, { maxAge: '1d' });
 });
 
+// GSAP and its Flip plugin, the same way (public/js/ui/motion.js loads them).
+for (const file of ['gsap.min.js', 'Flip.min.js']) {
+  const bundle = path.join(path.dirname(require.resolve('gsap')), file);
+  app.get(`/vendor/${file}`, (req, res) => res.sendFile(bundle, { maxAge: '1d' }));
+}
+
 // STATIC "PUBLIC" FOLDER (CSS, JS, images, etc.)
 // Served before session/auth middleware so static assets skip that work.
 // Guarded pages (protectedRoutes above) are skipped so their ensureAuth/

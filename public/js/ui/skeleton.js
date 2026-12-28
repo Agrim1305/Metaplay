@@ -8,6 +8,13 @@ export function loading(container, markup) {
 }
 export const loaded = (container) => container.removeAttribute('aria-busy');
 
+// How many of something a part of the page showed last time, so the next visit leaves the right
+// room from the start. `first` is the guess for a first visit.
+export function roomFor(part, first) {
+  try { const n = localStorage.getItem(`room:${part}`); return n === null ? first : Number(n) || 0; } catch { return first; }
+}
+export function keepRoom(part, n) { try { localStorage.setItem(`room:${part}`, n); } catch { /* storage is off */ } }
+
 // "Couldn't load", with a way to ask again.
 export function failed(message, retry) {
   const note = el(html`<p class="note" role="alert"><span>${message}</span><button type="button" class="btn btn-secondary btn-sm">Try again</button></p>`);

@@ -3,6 +3,7 @@
 import { STATUS, api, library } from './api.js';
 import { html, el, icon } from './dom.js';
 import { toast } from './toast.js';
+import { dropIn, slidePill } from './motion.js';
 
 const emit = (game, status) => document.dispatchEvent(new CustomEvent('library:change', { detail: { gameId: game.id, status, game } }));
 
@@ -27,7 +28,7 @@ const write = (id, status) => inTurn(id, () => (status
 
 // Shows the change at once, then saves it. If that fails and nothing newer was asked for, the
 // page goes back to what the server has. Throws when the change wasn't saved.
-async function apply(lib, game, status) {
+export async function setStatus(lib, game, status) {
   const { id } = game;
   const change = {};
   asked.set(id, change);
@@ -53,9 +54,9 @@ export async function changeStatus(game, next) {
   try { lib = await library(); } catch (err) { failed(err); return; }
   const prev = lib.get(game.id) || null;
   if (prev === next) return;
-  try { await apply(lib, game, next); } catch (err) { failed(err); return; }
+  try { await setStatus(lib, game, next); } catch (err) { failed(err); return; }
   toast(next ? `${name}: ${STATUS[next].label}` : `${name} removed from your library`, {
-    undo: () => apply(lib, game, prev).catch(() => toast('Couldn’t undo. Try again.')),
+    undo: () => setStatus(lib, game, prev).catch(() => toast('Couldn’t undo. Try again.')),
   });
 }
 
@@ -86,14 +87,21 @@ export function wantButton(game, { text = false } = {}) {
     else changeStatus(game, now ? null : 'wishlist');
   });
   onStatus(game.id, (status) => {
+    const was = now;
     now = status;
     b.hidden = status === undefined; // unknown: the note about your library says so
     const menu = status && status !== 'wishlist';
     const s = STATUS[status || 'wishlist'];
-    b.innerHTML = html`${icon(s.icon, { size: 15, cls: status ? s.cls : '' })}${text ? (NOW[status] || 'Want') : ''}`;
+    if (b.dataset.icon !== s.icon) { // the same bookmark stays, so its colour can fade in
+      b.dataset.icon = s.icon;
+      b.innerHTML = html`${icon(s.icon, { size: 15 })}${text ? html`<span></span>` : ''}`;
+    }
+    b.firstElementChild.setAttribute('class', `ic ${status ? s.cls : ''}`);
+    if (text) b.lastElementChild.textContent = NOW[status] || 'Want';
     b.setAttribute('aria-label', menu ? `${NOW[status]}: ${game.name}. Change status` : `Want ${game.name}`);
     if (menu) { b.setAttribute('aria-haspopup', 'menu'); b.removeAttribute('aria-pressed'); } else { b.setAttribute('aria-pressed', String(!!status)); b.removeAttribute('aria-haspopup'); }
     if (text) { b.classList.toggle('btn-primary', !status); b.classList.toggle('btn-secondary', !!status); }
+    if (was === null && status === 'wishlist') dropIn(b.firstElementChild);
   }, b);
   return b;
 }
@@ -114,11 +122,14 @@ export function statusControl(game) {
     await changeStatus(game, current === b.dataset.status ? null : b.dataset.status);
     if (unknown) retryLibrary();
   });
+  const chosen = () => root.querySelector('[aria-pressed="true"]');
   onStatus(game.id, (status) => {
+    const was = chosen();
     current = status;
     if (status === undefined) root.after(note); else note.remove();
     root.classList.toggle('unset', status === null); // not added yet: Want is a filled white button
     root.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.status === status)));
+    slidePill(root, was, chosen());
   }, root);
   return root;
 }

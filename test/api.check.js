@@ -249,6 +249,17 @@ test('pages: old links to one of your lists go to it on Profile', () => withServ
   assert.ok(!String(visitor.headers.get('location')).includes('profile'), 'sign in first');
 }));
 
+test('vendor: GSAP comes from our own server, at the pinned version and with its licence', () => withServer({}, async (server) => {
+  const version = require('../package.json').dependencies.gsap;
+  assert.match(version, /^\d+\.\d+\.\d+$/);
+  for (const [file, name] of [['gsap', 'GSAP'], ['Flip', 'Flip']]) {
+    const res = await fetch(`${server.base}/vendor/${file}.min.js`);
+    const text = await res.text();
+    assert.strictEqual(res.status, 200);
+    assert.ok(text.includes(`${name} ${version}`) && text.includes('@license'), file);
+  }
+}));
+
 // ---------- RAWG proxy ----------
 // A stand-in for RAWG that can fail: statuses[path] is the status to answer
 // with. Records every call and the most in progress at once.

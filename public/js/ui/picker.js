@@ -3,6 +3,7 @@
 import { html, el, icon } from './dom.js';
 import { artOf } from './art.js';
 import { changeStatus, onStatus } from './statusControl.js';
+import { drawTick } from './motion.js';
 
 // counted(n) is told how many of these games are finished now.
 export function picker(games, counted) {
@@ -14,6 +15,7 @@ export function picker(games, counted) {
     let done = false;
     b.addEventListener('click', () => changeStatus(game, done ? null : 'completed'));
     onStatus(game.id, (status) => {
+      if (status === 'completed' && !done) drawTick(b.querySelector('.add .ic:last-child path'));
       done = status === 'completed';
       b.setAttribute('aria-pressed', String(done));
       if (done) on.add(game.id); else on.delete(game.id);

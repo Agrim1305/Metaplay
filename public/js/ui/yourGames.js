@@ -2,10 +2,10 @@
 import { library, loadReviews, games, details, gameHref, genreOf, STATUS, upstreamMessage } from './api.js';
 import { html, el, icon, params } from './dom.js';
 import { pic, tilesWait } from './rows.js';
-import { chipFace } from './gameCard.js';
 import { onStatus, openStatusMenu } from './statusControl.js';
 import { scoreColor } from './ring.js';
-import { loading, loaded, failed } from './skeleton.js';
+import { loading, loaded, failed, roomFor } from './skeleton.js';
+import { slidePill, showGames } from './motion.js';
 
 const TABS = ['completed', 'playing', 'wishlist'];
 const FIRST = 8; // pictures before "Show all"
@@ -33,7 +33,7 @@ export async function yourGames(root) {
     <div class="g4" role="tabpanel" id="games"></div>
     <button type="button" class="btn btn-secondary btn-more" hidden></button>`;
   const [bar, grid, more] = ['.seg', '.g4', '.btn-more'].map((s) => root.querySelector(s));
-  loading(grid, tilesWait(4));
+  loading(grid, tilesWait(Math.min(FIRST, roomFor('games', 4))));
 
   const [lib, reviews] = await Promise.all([library(), loadReviews().catch(() => new Map())]);
   let shelf = [...lib].map(([id, status]) => ({ id, status })); // latest change first
@@ -50,8 +50,10 @@ export async function yourGames(root) {
   let turn = 0;
   async function render() {
     const my = ++turn;
+    const was = bar.querySelector('[aria-selected="true"]');
     if (!tab) tab = TABS.find((t) => on(t).length) || TABS[0];
     TABS.forEach((t) => { const b = tabAt(t); b.setAttribute('aria-selected', String(t === tab)); b.tabIndex = t === tab ? 0 : -1; });
+    if (was !== tabAt(tab)) slidePill(bar, was, tabAt(tab));
     grid.setAttribute('aria-labelledby', `tab-${tab}`);
     root.hidden = !shelf.length;
     const ids = on(tab);
@@ -79,7 +81,13 @@ export async function yourGames(root) {
     if (hadFocus) tabAt(tab).focus({ preventScroll: true });
   }
 
-  const pick = (t) => { tab = t; all = false; tabAt(t).focus({ preventScroll: true }); return render(); };
+  const pick = async (t) => {
+    tab = t;
+    all = false;
+    tabAt(t).focus({ preventScroll: true });
+    await render();
+    if (tab === t) showGames(grid.children);
+  };
   bar.addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b && b.dataset.tab !== tab) pick(b.dataset.tab); });
   bar.addEventListener('keydown', (e) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];

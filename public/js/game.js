@@ -2,7 +2,7 @@
 import './ui/nav.js';
 import { api, rawg, library, myReviews, batch, fromDb, STATUS } from './ui/api.js';
 import { html, el, icon, params, sentences } from './ui/dom.js';
-import { artOf, sized } from './ui/art.js';
+import { artOf, coverImg, sized } from './ui/art.js';
 import { avatar } from './ui/avatar.js';
 import { ring } from './ui/ring.js';
 import { scoreLine } from './ui/scoreLine.js';
@@ -11,8 +11,11 @@ import { statusControl } from './ui/statusControl.js';
 import { gameCard } from './ui/gameCard.js';
 import { loaded } from './ui/skeleton.js';
 import { toast } from './ui/toast.js';
+import { startMotion, fillRings } from './ui/motion.js';
 
+startMotion();
 const root = document.getElementById('game');
+const hero = root.querySelector('.hero'); // stays: a clicked picture may still be growing into it
 const id = Number(params().get('id'));
 const blanks = (n) => html`${Array.from({ length: n }, () => html`<div class="pic"></div>`)}`;
 
@@ -52,14 +55,6 @@ function render(g, friends, review) {
 
   loaded(root);
   root.innerHTML = html`<main>
-    <section class="hero hero-game" aria-labelledby="name">
-      <div class="hero-art">${artOf(g, 1280, true)}</div>
-      <div class="hero-in wrap">
-        <div class="hero-main"><h1 id="name" class="${size}">${g.name}</h1><div class="flow" id="status"></div></div>
-        <div class="rings">${ring(g.metacritic, 100, 'Critics', 76)}${ring(g.rating, 5, 'Players', 76)}${ring(average(friends), 10, 'Friends', 76)}</div>
-      </div>
-    </section>
-
     <div class="wrap game-top">
       <section id="review" aria-labelledby="review-h">
         <div class="band-head review-head"><h2 id="review-h">Your score</h2><button type="button" class="linkbtn" id="delete-review" hidden>Delete</button></div>
@@ -85,6 +80,16 @@ function render(g, friends, review) {
       <div class="pics" aria-busy="true">${blanks(4)}</div>
     </section>` : ''}
   </main>`;
+
+  const art = hero.querySelector('.hero-art');
+  // Over the small picture that came along, if one did.
+  art.insertAdjacentHTML('beforeend', String(art.querySelector('img') ? coverImg(g.background_image, 1280, true) : artOf(g, 1280, true)));
+  hero.querySelector('.hero-in').innerHTML = html`<div class="hero-main"><h1 id="name" class="${size}">${g.name}</h1><div class="flow" id="status"></div></div>
+    <div class="rings">${ring(g.metacritic, 100, 'Critics', 76)}${ring(g.rating, 5, 'Players', 76)}${ring(average(friends), 10, 'Friends', 76)}</div>`;
+  hero.removeAttribute('aria-label');
+  hero.setAttribute('aria-labelledby', 'name');
+  root.querySelector('main').prepend(hero);
+  fillRings(hero);
 
   root.querySelector('#status').append(statusControl(g));
   const more = root.querySelector('#more');

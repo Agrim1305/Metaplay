@@ -4,6 +4,7 @@
 import { html, el } from './dom.js';
 import { avatar } from './avatar.js';
 import { scoreColor } from './ring.js';
+import { fillCells } from './motion.js';
 
 // friends: [{ username, rating }] -> ten lists of names, one per score.
 export function byScore(friends) {
@@ -21,7 +22,7 @@ export function scoreLine(value, onChange, friends = []) {
   const root = el(html`<div class="score-line">
     ${said ? html`<p class="sr-only">${said}.</p><div class="sl-row sl-friends" aria-hidden="true">${cols.map(above)}</div>` : ''}
     <div class="sl-cells">
-      <div class="sl-row" aria-hidden="true">${cols.map((_, i) => html`<span class="c num" style="--i:${i}">${i + 1}</span>`)}</div>
+      <div class="sl-row" aria-hidden="true">${cols.map((_, i) => html`<span class="c num">${i + 1}</span>`)}</div>
       <input type="range" min="1" max="10" step="1" aria-label="Your score out of 10">
     </div>
   </div>`);
@@ -35,7 +36,7 @@ export function scoreLine(value, onChange, friends = []) {
     input.setAttribute('aria-valuetext', score ? `${score} out of 10` : 'No score yet');
   };
   root.setValue = (v) => { score = v || 0; input.value = score || 1; paint(); };
-  const pick = (v) => { if (v !== score) { root.setValue(v); onChange(score); } };
+  const pick = (v) => { if (v !== score) { root.setValue(v); fillCells([...cells].slice(0, v)); onChange(score); } };
 
   input.addEventListener('input', () => pick(Number(input.value)));
   // A slider always has a value, so with no score yet it sits on 1 and picking 1 changes
