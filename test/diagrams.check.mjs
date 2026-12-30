@@ -1,6 +1,7 @@
 // The layout maths behind the diagrams (public/js/ui). No browser needed.
 // Run: node test/diagrams.check.mjs
 import assert from 'node:assert';
+import { createRequire } from 'node:module';
 import { ringArc, scoreColor, ring } from '../public/js/ui/ring.js';
 import { byScore } from '../public/js/ui/scoreLine.js';
 import { squarify, fitTiles, treemap } from '../public/js/ui/treemap.js';
@@ -10,7 +11,7 @@ import { lengthRows } from '../public/js/ui/lengthBars.js';
 import { avatarCells } from '../public/js/ui/avatar.js';
 import { picturesFirst } from '../public/js/ui/art.js';
 import { sentences } from '../public/js/ui/dom.js';
-import { weekOf, perDay } from '../public/js/ui/releaseSchedule.js';
+import { weekOf, perDay, hasRealDate } from '../public/js/ui/releaseSchedule.js';
 import { findShort, shortestFirst } from '../public/js/ui/shortGames.js';
 import { batch, isoDay, library, me, myReviews } from '../public/js/ui/api.js';
 
@@ -43,6 +44,7 @@ assert.deepStrictEqual(fitTiles([game(1, 0), game(2, null)], 280, 376), [], 'no 
 assert.strictEqual(String(treemap([])), '');
 assert.strictEqual(fitTiles(Array.from({ length: 60 }, (_, i) => game(i, 30)), 1280, 560).length, 12, 'at most 12');
 const small = fitTiles([game(1, 300), ...Array.from({ length: 11 }, (_, i) => game(i + 2, 1 + i))], 280, 376);
+assert.deepStrictEqual([fitTiles(Array.from({ length: 9 }, (_, i) => game(i, 30)), 800, 230, 5).length, fitTiles([game(1, 90), game(2, 6)], 820, 230, 8, 557).length], [5, 1], 'as many as asked, and none too thin where the box is narrower');
 assert.ok(small.length < 12 && small.every((t) => t.w >= 44 && t.h >= 44), 'tiles too small to tap are left out');
 
 // How you score: ten stacks, five pictures at most, the rest counted.
@@ -83,6 +85,11 @@ assert.deepStrictEqual([isoDay(week[0]), isoDay(week[6])], ['2026-12-21', '2026-
 assert.strictEqual(isoDay(weekOf(new Date(2026, 11, 28))[0]), '2026-12-28');
 const outs = [[1, 22], [2, 22], [3, 24], [4, 24], [3, 24], [5, 30]].map(([id, d]) => ({ id, released: `2026-12-${d}` }));
 assert.deepStrictEqual(perDay(week, outs, (id) => id === 4).map((d) => d.games.map((g) => g.id)), [[], [1], [], [4], [], [], []]);
+
+// Only exact dates count as coming out, the same ones Home's "Coming soon" keeps.
+const dated = [['2027-02-23'], ['2027-12-31'], ['2027-03-31'], ['2028-02-28'], ['2027-02-12', true], [null]].map(([released, tba], id) => ({ id, released, tba, background_image: 'a' }));
+assert.deepStrictEqual(dated.filter(hasRealDate).map((g) => g.id), [0, 3]);
+assert.deepStrictEqual(createRequire(import.meta.url)('../utils/home-lists.js').homeGames('soon', dated).map((g) => g.id), [0, 3]);
 
 // Short: looks through pages until it has enough, goes on from where it stopped, and always
 // says what it read, so a page is never empty while there are longer games to show.

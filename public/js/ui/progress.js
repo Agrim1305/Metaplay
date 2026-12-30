@@ -1,12 +1,9 @@
-// Genre counts from RAWG game objects: [{ name, slug, count }] sorted by count.
+// What you play: one genre per game, the first one RAWG lists. [{ name, slug, count }], most first.
 export function genreCounts(games) {
   const m = new Map();
   for (const g of games) {
-    for (const x of g.genres || []) {
-      const cur = m.get(x.slug) || { name: x.name, slug: x.slug, count: 0 };
-      cur.count += 1;
-      m.set(x.slug, cur);
-    }
+    const [x] = g.genres || [];
+    if (x) m.set(x.slug, { name: x.name, slug: x.slug, count: (m.get(x.slug) || { count: 0 }).count + 1 });
   }
   return [...m.values()].sort((a, b) => b.count - a.count);
 }

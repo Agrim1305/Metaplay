@@ -168,8 +168,12 @@ async function ensureAdmin(req, res, next) {
 
 // Protected routes (registered after the session middleware, further down).
 // Keys must stay lowercase: the static wrapper below matches lowercased paths.
+// "Your games" moved from Home to Profile, so old links to one of its lists go on to it there.
+const LISTS = ['completed', 'playing', 'wishlist'];
+const oldListLinks = (req, res, next) => (LISTS.includes(req.query.tab)
+  ? res.redirect(`/pages/profile.html?tab=${req.query.tab}`) : next());
 const protectedRoutes = {
-  '/pages/dashboard.html': 'dashboard.html',
+  '/pages/dashboard.html': ['dashboard.html', oldListLinks],
   '/pages/profile.html': 'profile.html',
   '/pages/game.html': 'game.html',
   '/pages/discover.html': 'discover.html',
@@ -190,6 +194,12 @@ const webauthnBrowserBundle = path.join(
 app.get('/vendor/simplewebauthn-browser.js', (req, res) => {
   res.sendFile(webauthnBrowserBundle, { maxAge: '1d' });
 });
+
+// GSAP and its Flip plugin, the same way (public/js/ui/motion.js loads them).
+for (const file of ['gsap.min.js', 'Flip.min.js']) {
+  const bundle = path.join(path.dirname(require.resolve('gsap')), file);
+  app.get(`/vendor/${file}`, (req, res) => res.sendFile(bundle, { maxAge: '1d' }));
+}
 
 // STATIC "PUBLIC" FOLDER (CSS, JS, images, etc.)
 // Served before session/auth middleware so static assets skip that work.

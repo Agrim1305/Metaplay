@@ -8,20 +8,30 @@
   <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16.png">
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
   <link rel="stylesheet" href="/stylesheets/style.css">
-  <script type="module" src="/js/profile.js"></script>
+  <script type="module" blocking="render" src="/js/profile.js"></script>
 </head>
 <body data-page="profile">
-  <main id="profile">
-    <div class="cover" id="cover" aria-hidden="true"></div>
-    <section class="wrap who-is" id="who" aria-label="You" aria-busy="true"></section>
-    <section class="band wrap first-band" aria-labelledby="biggest-h">
-      <div class="band-head"><h2 id="biggest-h">Your biggest games</h2></div>
-      <div id="biggest" aria-busy="true"><div class="tree tree-wait"></div></div>
+  <main class="wrap" id="profile">
+    <section class="you" id="who" aria-label="You" aria-busy="true"></section>
+
+    <section class="sec pick" id="pick-sec" aria-labelledby="pick-h" hidden>
+      <div class="hd wr"><h2 id="pick-h">Pick a few games you’ve finished</h2><span class="q" id="pick-n">Your scores, favourite genres and longest games show up here.</span><a class="btn btn-secondary" href="/pages/discover.html">Search for more</a></div>
+      <div class="g6" id="pick"></div>
     </section>
-    <section class="band wrap" aria-labelledby="scores-h">
-      <div class="band-head"><h2 id="scores-h">How you score</h2><a class="btn btn-secondary btn-sm" id="all-reviews" href="/pages/profile.html?view=reviews" hidden>Your reviews</a></div>
-      <div id="scores" aria-busy="true"></div>
-    </section>
+
+    <div class="dash" id="dash">
+      <div>
+        <section id="games-sec" aria-labelledby="games-h"></section>
+        <section class="sec" id="longest-sec" aria-labelledby="longest-h" hidden><div class="hd"><h2 id="longest-h">Longest games you finished</h2></div><div id="longest"></div></section>
+        <section class="sec" id="reviews-sec" aria-labelledby="reviews-h" hidden><div class="hd"><h2 id="reviews-h">Your latest reviews</h2><a class="more" href="/pages/profile.html?view=reviews">All reviews</a></div><div id="reviews"></div></section>
+      </div>
+      <div class="side">
+        <section id="scores-sec" aria-labelledby="scores-h" hidden><div class="hd"><h2 id="scores-h">How you score</h2><span class="q" id="average"></span><a class="more" href="/pages/profile.html?view=reviews">All scores</a></div><div id="scores"></div></section>
+        <section id="genres-sec" aria-labelledby="genres-h" hidden><div class="hd"><h2 id="genres-h">What you play</h2></div><div id="genres"></div></section>
+        <section id="now-sec" aria-labelledby="now-h" hidden><div class="hd"><h2 id="now-h">Playing now</h2></div><div id="now"></div></section>
+        <section id="soon-sec" aria-labelledby="soon-h" hidden><div class="hd"><h2 id="soon-h">Coming out from your list</h2></div><div id="soon"></div></section>
+      </div>
+    </div>
   </main>
 </body>
 </html>

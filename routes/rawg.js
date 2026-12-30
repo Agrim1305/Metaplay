@@ -4,6 +4,7 @@ const express = require("express");
 const router = express.Router();
 const { ensureAuth } = require("../utils/auth");
 const { logError } = require("../utils/log-error");
+const { visitorDay, homeQuery, homeGames } = require("../utils/home-lists");
 
 // Get API key from environment. RAWG_BASE_URL points the proxy at a local
 // RAWG mock for load tests (scripts/scale/rawg-mock.js); unset in production.
@@ -111,6 +112,36 @@ router.get("/genres", async (req, res) => {
   }
 });
 
+// The lists on Home, the same for everyone: /home/week?today=2026-12-28, where
+// today is the visitor's own date. The key has the dates in it, so yesterday's
+// list is never served as today's. Each entry is the request itself, so people
+// arriving together share one call to RAWG. They have their own cache: the 300
+// entries above turn over quickly, and there are only a few of these.
+const homeCache = new Map(); // key -> { games: promise, expires }
+async function askHome(list, query) {
+  const rawgResp = await fetchWithTimeout(`${RAWG}/games?${new URLSearchParams({ ...query, key: RAWG_API_KEY })}`);
+  if (!rawgResp.ok) throw Object.assign(new Error("RAWG fetch failed"), { status: statusFor(rawgResp.status) });
+  return homeGames(list, (await rawgResp.json()).results || []);
+}
+router.get("/home/:list", async (req, res) => {
+  const { list } = req.params;
+  const query = homeQuery(list, visitorDay(req.query.today));
+  if (!query) return res.status(404).json({ error: "No such list" });
+  const key = `${list}:${query.dates || ""}`;
+  for (const [k, { expires }] of homeCache) if (Date.now() > expires) homeCache.delete(k);
+  if (!homeCache.has(key)) {
+    const entry = { games: askHome(list, query), expires: Date.now() + CACHE_TTL };
+    homeCache.set(key, entry);
+    // A failure isn't kept: the next request asks again.
+    entry.games.catch(() => { if (homeCache.get(key) === entry) homeCache.delete(key); });
+  }
+  try {
+    return res.json(await homeCache.get(key).games);
+  } catch (err) {
+    return res.status(err.status || (err.name === "AbortError" ? 504 : 502)).json({ error: "RAWG fetch failed" });
+  }
+});
+
 // Screenshots for a game (same cache + timeout pattern as the others)
 router.get("/games/:id/screenshots", async (req, res) => {
   const gameId = parseInt(req.params.id, 10);
@@ -176,8 +207,9 @@ router.get("/games/:id", async (req, res) => {
 });
 
 // Batch fetch multiple games by IDs. Games that could not be fetched are left
-// out of the answer. The time limit is for the whole batch, so a hanging RAWG
-// can't hold it open for one timeout per game.
+// out of the answer; when RAWG answered for none of them, that is an error.
+// The time limit is for the whole batch, so a hanging RAWG can't hold it open
+// for one timeout per game.
 const BATCH_MAX = 40;
 const BATCH_PARALLEL = 5; // per request
 const BATCH_TIMEOUT_MS = 20000;
@@ -198,10 +230,12 @@ router.post("/games/batch", async (req, res) => {
 
   const results = {};
   const queue = [];
+  let answered = 0; // loaded, or RAWG said it doesn't have it
   validIds.forEach((id) => {
     const cached = getCached(`game:${id}`);
     if (cached) results[id] = cached;
-    else if (!getCached(`missing:${id}`)) queue.push(id);
+    else if (!getCached(`missing:${id}`)) { queue.push(id); return; }
+    answered += 1;
   });
 
   const deadline = Date.now() + BATCH_TIMEOUT_MS;
@@ -215,12 +249,13 @@ router.post("/games/batch", async (req, res) => {
           deadline - Date.now(),
         );
         if (refusedKey(response.status)) refused = true;
-        else if (response.status === 404) setCached(`missing:${id}`, true, MISSING_TTL);
+        else if (response.status === 404) { setCached(`missing:${id}`, true, MISSING_TTL); answered += 1; }
         else if (response.ok) {
           const data = await response.json();
           if (data && data.id) {
             setCached(`game:${id}`, data);
             results[id] = data;
+            answered += 1;
           }
         }
       } catch (err) {
@@ -231,7 +266,7 @@ router.post("/games/batch", async (req, res) => {
 
   try {
     await Promise.all(Array.from({ length: BATCH_PARALLEL }, worker));
-    if (refused) return res.status(502).json({ error: "RAWG fetch failed", status: 502 });
+    if (refused || (validIds.length && !answered)) return res.status(502).json({ error: "RAWG fetch failed", status: 502 });
     return res.json(results);
   } catch (err) {
     logError(req, err);
@@ -239,8 +274,8 @@ router.post("/games/batch", async (req, res) => {
   }
 });
 
-// The listing parameters public/js sends (discover.js, home.js, game.js,
-// ui/releaseSchedule.js). A page that needs another one must add it here.
+// The listing parameters public/js sends (discover.js, game.js,
+// ui/shortGames.js). A page that needs another one must add it here.
 const LIST_PARAMS = [
   "page", "page_size", "search", "search_precise", "genres", "parent_platforms", "dates", "ordering",
 ];

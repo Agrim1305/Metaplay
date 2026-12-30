@@ -17,3 +17,8 @@ export function perDay(days, games, isWanted) {
     return { date, games: mine.length ? mine : out.slice(0, 1) };
   });
 }
+
+// RAWG writes "some time in 2027" as 31 December and "March" or "the first quarter" as 31 March,
+// often without setting tba. Those aren't release dates. The same rule as isPlaceholder in
+// utils/home-lists.js for games still to come.
+export const hasRealDate = (g) => !!g.released && !g.tba && !isoDay(addDays(new Date(`${g.released}T12:00`), 1)).endsWith('-01');

@@ -17,7 +17,7 @@ export function ring(value, max, label, width = 112) {
   return html`<span class="ring" style="width:${width}px">
     <svg viewBox="0 0 100 100" role="img" aria-label="${label || 'Critics'}: ${text} out of ${max}">
       <circle cx="50" cy="50" r="${R}" fill="#0E0F13" stroke="var(--track)" stroke-width="9"/>
-      <circle cx="50" cy="50" r="${R}" fill="none" stroke="${scoreColor((value / max) * 10)}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${on.toFixed(1)} ${all.toFixed(1)}" transform="rotate(-90 50 50)"/>
+      <circle class="arc" cx="50" cy="50" r="${R}" fill="none" stroke="${scoreColor((value / max) * 10)}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${on.toFixed(1)} ${all.toFixed(1)}" transform="rotate(-90 50 50)"/>
       <text x="50" y="${text.length > 2 ? 62 : 64}" text-anchor="middle" class="num" font-size="${text.length > 2 ? 38 : 46}" fill="#F4EEF0">${text}</text>
     </svg>${label ? html`<span aria-hidden="true">${label}</span>` : ''}</span>`;
 }

@@ -1,158 +1,72 @@
-// Home: the game you're playing, your games, what friends did, and what's out this week.
+// Home: what's happening in games. The RAWG lists are the same for everyone; "Keep playing",
+// "Played any of these?" and Friends come from your account. Every section loads and fails alone.
 import './ui/nav.js';
-import { api, library, myReviews, batch, rawg, isoDay, gameHref, STATUS, upstreamMessage } from './ui/api.js';
-import { html, el, icon, params } from './ui/dom.js';
+import { api, library, games, details, homeList, isoDay, gameHref, genreOf, about, STATUS } from './ui/api.js';
+import { html, icon, ago } from './ui/dom.js';
 import { artOf } from './ui/art.js';
 import { avatar } from './ui/avatar.js';
-import { gameCard, chipFace } from './ui/gameCard.js';
-import { changeStatus } from './ui/statusControl.js';
-import { loaded } from './ui/skeleton.js';
-import { weekOf, perDay } from './ui/releaseSchedule.js';
+import { retryLibrary, wantButton } from './ui/statusControl.js';
+import { section, roomFor, keepRoom } from './ui/skeleton.js';
+import { tile, row, rows, pic, scoreNum, dayBox, dayOf, tilesWait, rowsWait } from './ui/rows.js';
+import { picker } from './ui/picker.js';
+import { scoreColor } from './ui/ring.js';
+import { keepPlaying } from './ui/keepPlaying.js';
+import { startMotion } from './ui/motion.js';
 
+startMotion({ flip: true });
 const $ = (s) => document.querySelector(s);
-const TABS = ['completed', 'playing', 'wishlist'];
-const FIRST = 8; // pictures before "Show all"
-const games = new Map(); // id -> RAWG game
-const tried = new Set(); // ids already asked for, so one RAWG doesn't have isn't asked for again
-let shelf = []; // [{ id, status }], latest change first
-let reviews = new Map();
-let tab = TABS.includes(params().get('tab')) ? params().get('tab') : null;
-let all = !!tab; // links to one of your lists open the whole list
+const line = (text) => html`<p class="q">${text}</p>`;
+const put = (box, list, none) => {
+  keepRoom(box.id, list.length);
+  if (list.length) box.replaceChildren(rows(list)); else box.innerHTML = line(none);
+};
+const wait = (id, wide) => { const n = Math.min(5, roomFor(id, 5)); return n ? rowsWait(n, wide) : html`<p class="q">&nbsp;</p>`; };
 
-const on = (status) => {
-  const ids = shelf.filter((g) => g.status === status).map((g) => g.id);
-  if (status !== 'completed') return ids;
-  // Finished games go from your best score down; the ones without a score come last.
-  const score = (id) => (reviews.get(id) || {}).rating || 0;
-  return ids.sort((a, b) => score(b) - score(a));
-};
-const load = async (ids) => {
-  const missing = ids.filter((id) => !games.has(id));
-  try {
-    if (missing.length) Object.values(await batch(missing)).forEach((g) => games.set(g.id, g));
-  } finally { missing.forEach((id) => tried.add(id)); }
-};
-const blanks = (n, cls = 'blank') => html`${Array.from({ length: n }, () => html`<div class="${cls}"></div>`)}`;
-const retry = (message) => el(html`<div class="note" role="alert"><span>${message}</span><button type="button" class="btn btn-secondary btn-sm">Try again</button></div>`);
+// ---------- The feature, and New and popular without it ----------
+const month = homeList('month');
+section($('#feature'), html`<div class="feat"></div>`, retried(month, () => homeList('month')), ([game]) => {
+  if (!game) { $('#feature').innerHTML = line('No big new games this month.'); return; }
+  const what = about(game);
+  $('#feature').innerHTML = html`<div class="feat">${artOf(game, 1280, true)}
+    <div class="feat-in"><div class="feat-x"><h2>${game.name}</h2><p>Most added new game this month.${what ? ` ${what}.` : ''}</p></div>
+    <a class="btn btn-secondary" href="${gameHref(game.id)}">See the game</a></div></div>`;
+  $('#feature .feat-x').after(wantButton(game, { text: true }));
+});
+const without = (list, shown) => list.filter((g) => !shown.some((s) => s.id === g.id));
+const loadPopular = async () => without(...await Promise.all([homeList('popular'), month.catch(() => [])])).slice(0, 6);
+const popular = loadPopular();
+section($('#popular'), tilesWait(6), retried(popular, loadPopular), (list) => { $('#popular').innerHTML = list.length ? html`${list.map(tile)}` : line('Nothing new right now.'); });
 
-// ---------- Hero ----------
-// The game you changed last that you're playing. With none, the last one you want, then the
-// last one you finished.
-const HERO = {
-  playing: { next: 'completed', action: 'I beat it', icon: 'check' },
-  wishlist: { next: 'playing', action: 'Start playing', icon: 'play_arrow' },
-  completed: {},
-};
-function renderHero() {
-  const box = $('#hero');
-  const latest = (s) => shelf.filter((g) => g.status === s && games.has(g.id)).map((g) => games.get(g.id));
-  const status = Object.keys(HERO).find((s) => latest(s).length);
-  const [game, second] = status ? latest(status) : [];
-  const hadFocus = box.contains(document.activeElement);
-  loaded(box);
-  box.classList.toggle('hero-none', !game);
-  if (!game) {
-    // Games but no details means RAWG is down; the message sits with your games.
-    if (shelf.length) { box.innerHTML = html`<h1 class="sr-only">Home</h1>`; return; }
-    box.innerHTML = html`<div class="hero-in wrap"><div class="hero-main"><h1>No games yet</h1>
-      <div class="flow"><a class="btn btn-primary" href="/pages/discover.html">Find a game</a></div></div></div>`;
-    return;
-  }
-  const act = HERO[status];
-  box.innerHTML = html`<div class="hero-art">${artOf(game, 1280, true)}</div>
-    <div class="hero-in wrap">
-      <div class="hero-main">
-        <p class="hero-status">${icon(STATUS[status].icon, { size: 24, cls: STATUS[status].cls })}${STATUS[status].label}</p>
-        <h1 class="${game.name.length > 30 ? 'long' : ''}"><a href="${gameHref(game.id)}">${game.name}</a></h1>
-        <div class="flow">
-          ${act.next
-    ? html`<button type="button" class="btn btn-primary">${icon(act.icon, { size: 22 })}${act.action}</button>`
-    : html`<a class="btn btn-primary" href="/pages/discover.html">Find a game</a>`}
-          ${game.playtime ? html`<span class="hours">${icon('schedule', { size: 24 })}<span class="sr-only">Usually takes </span>${game.playtime} h</span>` : ''}
-        </div>
-      </div>
-    </div>`;
-  if (second && act.next) {
-    const card = gameCard(second, { reviews });
-    card.classList.add('hero-next');
-    box.querySelector('.hero-in').append(card);
-  }
-  const button = box.querySelector('.btn');
-  if (act.next) button.addEventListener('click', () => changeStatus(game, act.next));
-  if (hadFocus) button.focus({ preventScroll: true });
+// The request already on its way first, a new one when "Try again" is pressed.
+function retried(first, load) {
+  let asked = false;
+  return () => { const p = asked ? load() : first; asked = true; return p; };
 }
 
-// ---------- Your games ----------
-// A game RAWG couldn't return still gets a tile, so your list is never short.
-const tile = (id) => gameCard(games.get(id) || { id, name: 'Details unavailable' }, { reviews });
-function renderGames() {
-  const grid = $('#games');
-  const tabs = $('#tabs');
-  const more = $('#show-all');
-  const hadFocus = grid.contains(document.activeElement);
-  if (!tab) tab = TABS.find((t) => on(t).length) || TABS[0];
-  tabs.hidden = !shelf.length;
-  tabs.innerHTML = html`${TABS.map((t) => html`<button type="button" role="tab" id="tab-${t}" data-tab="${t}" aria-controls="games" aria-selected="${t === tab}" tabindex="${t === tab ? 0 : -1}">
-    ${icon(STATUS[t].icon, { cls: STATUS[t].cls })}<span>${on(t).length}</span> ${STATUS[t].label}</button>`)}`;
-  grid.setAttribute('aria-labelledby', `tab-${tab}`);
-  loaded(grid);
-
-  const ids = on(tab);
-  const shown = all ? ids : ids.slice(0, FIRST);
-  more.hidden = shown.length === ids.length;
-  more.textContent = `Show all ${ids.length}`;
-  if (!shelf.length) grid.innerHTML = blanks(4);
-  else if (!ids.length) grid.innerHTML = html`<p class="note">Nothing here yet. <a class="ulink" href="/pages/discover.html">Find a game</a></p>`;
-  else if (shown.every((id) => tried.has(id) && !games.has(id))) {
-    more.hidden = true;
-    const note = retry(upstreamMessage());
-    note.querySelector('button').addEventListener('click', () => location.reload());
-    grid.replaceChildren(note);
-  } else {
-    // A game that moves up into view may not be loaded yet: it holds its place until it is.
-    const late = new Map(shown.filter((id) => !games.has(id) && !tried.has(id)).map((id) => [id, el(html`<div class="pic" aria-busy="true"></div>`)]));
-    grid.replaceChildren(...shown.map((id) => late.get(id) || tile(id)));
-    if (late.size) {
-      load([...late.keys()]).catch(() => {}).then(() => {
-        if (shown.some((id) => games.has(id))) late.forEach((hole, id) => { if (hole.isConnected) hole.replaceWith(tile(id)); });
-        else if ([...late.values()][0].isConnected) renderGames(); // nothing came: say so
-      });
-    }
-  }
-  if (hadFocus && !grid.contains(document.activeElement)) $(`#tab-${tab}`).focus({ preventScroll: true });
-}
-
-async function pick(next) {
-  tab = next;
-  all = false;
-  renderGames();
-  $(`#tab-${tab}`).focus({ preventScroll: true });
-}
-$('#tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) pick(b.dataset.tab); });
-$('#tabs').addEventListener('keydown', (e) => {
-  const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-  if (step) pick(TABS[(TABS.indexOf(tab) + step + TABS.length) % TABS.length]);
+// ---------- Out this week or Just out, Coming soon, Best of the past year ----------
+const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long' });
+const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' });
+section($('#week'), wait('week', true), async () => {
+  const week = await homeList('week');
+  if (week.length) return { week };
+  const [recent, ...shown] = await Promise.all([homeList('recent'), month.catch(() => []), popular.catch(() => [])]);
+  return { week, recent: without(recent, shown.flat()).slice(0, 5) };
+}, ({ week, recent = [] }) => {
+  $('#week-h').textContent = recent.length ? 'Just out' : 'Out this week';
+  put($('#week'), [...week, ...recent].map((g) => {
+    const day = dayOf(g.released);
+    return row({ href: gameHref(g.id), before: pic(g, 200), title: g.name, after: wantButton(g),
+      sub: recent.length ? DATE.format(day) : g.released === isoDay(new Date()) ? 'Today' : `${WEEKDAY.format(day)} ${day.getDate()}` });
+  }), 'Nothing big comes out this week.');
 });
-$('#show-all').addEventListener('click', async (e) => {
-  e.target.disabled = true;
-  await load(on(tab)).catch(() => {});
-  e.target.disabled = false;
-  all = true;
-  renderGames();
-  const next = $('#games').children[FIRST];
-  if (next) next.querySelector('a').focus({ preventScroll: true });
-});
-
-document.addEventListener('library:change', ({ detail }) => {
-  if (detail.game && detail.game.name && !games.has(detail.gameId)) games.set(detail.gameId, detail.game);
-  shelf = shelf.filter((g) => g.id !== detail.gameId);
-  if (detail.status) shelf.unshift({ id: detail.gameId, status: detail.status });
-  renderHero();
-  renderGames();
-});
+section($('#soon'), wait('soon'), () => homeList('soon'), (list) => put($('#soon'), list.map((g) => (
+  row({ href: gameHref(g.id), before: dayBox(g.released), title: g.name, sub: genreOf(g), after: wantButton(g) }))), 'No big releases with a date yet.'));
+section($('#best'), wait('best'), () => homeList('best'), (list) => put($('#best'), list.map((g, i) => (
+  row({ href: gameHref(g.id), before: html`<span class="rank num" aria-hidden="true">${i + 1}</span>`, title: g.name, sub: genreOf(g),
+    after: html`<span class="sr-only">Players’ rating ${g.rating.toFixed(1)} out of 5</span><span class="num" aria-hidden="true" style="color:${scoreColor(g.rating * 2)}">${g.rating.toFixed(1)}<span class="of">/5</span></span>` }))), 'Not enough ratings for this year’s games yet.'));
 
 // ---------- Friends ----------
-// The latest four things friends did, one per friend and game. The feed has a separate entry
+// The latest five things friends did, one per friend and game. The feed has a separate entry
 // for a score and for finishing the game, so the score wins.
 function latest(feed) {
   const seen = new Map();
@@ -161,92 +75,62 @@ function latest(feed) {
     if (!seen.has(key)) seen.set(key, { ...e });
     else if (e.rating) seen.get(key).rating = e.rating;
   }
-  return [...seen.values()].slice(0, 4);
+  return [...seen.values()].slice(0, 5);
 }
-function renderFriends(events) {
-  const box = $('#friends');
-  loaded(box);
-  const shown = (events || []).filter((e) => games.has(e.gameId) || e.title);
-  if (!events || (events.length && !shown.length)) { box.innerHTML = html`<p class="note">Couldn’t load what your friends did.</p>`; return; }
-  if (!shown.length) {
-    box.innerHTML = blanks(4);
-    if (shelf.length) $('#friends-h').insertAdjacentHTML('afterend', String(html`<a class="btn btn-secondary btn-sm" href="/pages/social.html">Find friends</a>`));
+section($('#friends'), wait('friends'), async () => {
+  const feed = latest(await api('/api/feed?limit=30'));
+  await details(feed.map((e) => e.gameId)).catch(() => {}); // names; the feed often has its own
+  return feed;
+}, (feed) => {
+  $('#friends-h').nextElementSibling.hidden = !feed.length; // "Find friends" goes there too
+  if (!feed.length) {
+    keepRoom('friends', 0);
+    $('#friends').innerHTML = html`<p class="q">See what your friends are playing and how they score it.</p><a class="btn btn-secondary btn-under" href="/pages/social.html">Find friends</a>`;
     return;
   }
-  box.innerHTML = html`${shown.map((e) => {
-    const g = games.get(e.gameId) || { id: e.gameId, name: e.title };
-    const said = e.rating ? `${e.username} gave ${g.name} ${e.rating}` : e.kind === 'playing' ? `${e.username} is playing ${g.name}` : `${e.username} finished ${g.name}`;
-    return html`<article class="pic pic-friend">
-      <a class="pic-link" href="${gameHref(g.id)}" aria-label="${said}">${artOf(g, 640)}
-        <span class="on-pic by">${avatar(e.username, 46, '')}<span><span class="wide-only">${e.username}<br></span>${g.name}</span></span></a>
-      <span class="face-at" aria-hidden="true">${chipFace(e.kind === 'playing' ? 'playing' : 'completed', e.rating)}</span>
-    </article>`;
-  })}`;
-}
-
-// ---------- Out this week ----------
-const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short' });
-const FULL = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-async function loadWeek(wanted) {
-  const box = $('#week');
-  const today = new Date();
-  const days = weekOf(today);
-  const isWanted = (id) => shelf.some((g) => g.id === id && g.status === 'wishlist');
-  let out;
-  try {
-    const list = await rawg({ dates: `${isoDay(days[0])},${isoDay(days[6])}`, ordering: '-added', page_size: 40 });
-    out = perDay(days, [...await wanted, ...list.results], isWanted);
-  } catch (err) {
-    const note = retry(upstreamMessage(err));
-    note.querySelector('button').addEventListener('click', () => loadWeek(wanted));
-    loaded(box);
-    box.replaceChildren(note);
-    return;
-  }
-  loaded(box);
-  box.innerHTML = html`<ol class="week">${out.map(({ date, games: g }) => {
-    const now = isoDay(date) === isoDay(today);
-    return html`<li class="${g.length ? 'has' : ''} ${now ? 'is-today' : ''}">
-      <p class="d num"><span class="sr-only">${FULL.format(date)}${now ? ', today' : ''}</span><b aria-hidden="true">${DAY.format(date)}</b><span aria-hidden="true">${date.getDate()}</span></p>
-      ${g.length ? '' : html`<div class="none" role="img" aria-label="Nothing out"></div>`}</li>`;
-  })}</ol>`;
-  const items = [...box.querySelectorAll('li')];
-  out.forEach((d, i) => items[i].append(...d.games.map((g) => gameCard(g, { width: 420 }))));
-  if (!out.some((d) => d.games.length)) box.append(el(html`<div class="phone-only"><p class="note">Nothing comes out this week.</p></div>`));
-  // Where the week is wider than the screen, start at today. A phone shows only the days with
-  // a game, so there it starts at the next one.
-  const seen = items.filter((li) => li.offsetWidth);
-  const at = seen.find((li) => items.indexOf(li) >= items.findIndex((x) => x.classList.contains('is-today'))) || seen[seen.length - 1];
-  if (at) box.scrollLeft = at.offsetLeft - seen[0].offsetLeft;
-}
-
-// ---------- Start ----------
-$('#games').innerHTML = blanks(FIRST, 'pic');
-$('#friends').innerHTML = blanks(4, 'pic');
-const ready = (async () => {
-  const [lib, mine, feed] = await Promise.all([library(), myReviews(), api('/api/feed?limit=20').then(latest).catch(() => null)]);
-  shelf = [...lib].map(([id, status]) => ({ id, status }));
-  reviews = mine;
-  const wanted = on('wishlist').slice(0, 20);
-  // Only what the page shows first; "Show all" and the other lists' long tails load when asked for.
-  const finished = shelf.find((g) => g.status === 'completed'); // the hero, when it's all you have
-  await load([...(finished ? [finished.id] : []), ...TABS.flatMap((t) => on(t).slice(0, all && t === tab ? undefined : FIRST)), ...wanted, ...(feed || []).map((e) => e.gameId)]).catch(() => {});
-  renderHero();
-  renderGames();
-  renderFriends(feed);
-  if (params().has('tab')) $('#games-h').scrollIntoView();
-  return wanted.map((id) => games.get(id)).filter(Boolean);
-})();
-ready.catch(() => {
-  // Our own server didn't answer: say so once, where your games would be.
-  $('#hero').innerHTML = html`<h1 class="sr-only">Home</h1>`;
-  $('#hero').classList.add('hero-none');
-  loaded($('#hero'));
-  loaded($('#friends'));
-  const note = retry('Couldn’t load your games.');
-  note.querySelector('button').addEventListener('click', () => location.reload());
-  loaded($('#games'));
-  $('#games').replaceChildren(note);
-  $('#friends').closest('section').hidden = true;
+  put($('#friends'), feed.map((e) => {
+    const name = (games.get(e.gameId) || {}).name || e.title || 'a game';
+    const s = STATUS[e.kind === 'playing' ? 'playing' : 'completed'];
+    return row({ href: gameHref(e.gameId), before: avatar(e.username, 36, ''), sub: ago(e.at),
+      title: `${e.username} ${e.rating ? 'scored' : e.kind === 'playing' ? 'started' : 'finished'} ${name}`,
+      after: e.rating ? scoreNum(e.rating) : icon(s.icon, { cls: s.cls }) });
+  }));
 });
-loadWeek(ready.catch(() => []));
+
+// ---------- Played any of these? ----------
+const FEW = 5; // finished games
+let picking = false;
+if (roomFor('pick', 1)) { $('#pick-sec').hidden = false; $('#pick').innerHTML = tilesWait(6); } // a new account always gets it
+function pickSome(lib) {
+  picking = true;
+  $('#pick-sec').hidden = false;
+  section($('#pick'), tilesWait(6), () => homeList('known'), (known) => {
+    const some = known.filter((g) => !lib.has(g.id)).slice(0, 6);
+    if (!some.length) { $('#pick-sec').hidden = true; return; }
+    const said = $('#pick-n').textContent;
+    $('#pick').replaceChildren(...picker(some, (n) => { $('#pick-n').textContent = n ? `${n} added to your profile.` : said; }));
+  });
+}
+
+// ---------- Your part of the page ----------
+const showPlaying = keepPlaying($('#playing-sec'));
+async function personal() {
+  let lib;
+  try {
+    lib = await library();
+  } catch {
+    $('#no-library').hidden = false;
+    showPlaying(null);
+    if (!picking) $('#pick-sec').hidden = true;
+    return;
+  }
+  $('#no-library').hidden = true;
+  showPlaying(lib);
+  const few = [...lib.values()].filter((status) => status === 'completed').length < FEW;
+  keepRoom('pick', few ? 1 : 0);
+  if (picking) return;
+  if (few) pickSome(new Map(lib)); else $('#pick-sec').hidden = true;
+}
+$('#no-library button').addEventListener('click', retryLibrary);
+document.addEventListener('library:retry', personal);
+personal();

@@ -12,8 +12,20 @@
   <script type="module">
     const form = document.getElementById('form');
     const msg = document.getElementById('msg');
-    const btn = form.querySelector('button');
+    const btn = form.querySelector('[type=submit]');
     const f = form.elements;
+    // Says what is wrong, and which field it is about until that is typed in again.
+    const wrong = (field, text) => {
+      const hint = field === f.password ? 'pw-hint' : null;
+      msg.textContent = text;
+      field.setAttribute('aria-invalid', 'true');
+      field.setAttribute('aria-describedby', hint ? `msg ${hint}` : 'msg');
+      field.addEventListener('input', () => {
+        field.removeAttribute('aria-invalid');
+        if (hint) field.setAttribute('aria-describedby', hint); else field.removeAttribute('aria-describedby');
+      }, { once: true });
+      field.focus();
+    };
     const post = (url, body) => fetch(url, {
       method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
@@ -25,9 +37,9 @@
       const username = f.username.value.trim();
       const email = f.email.value.trim().toLowerCase();
       const password = f.password.value;
-      if (!username || !email || !password) { msg.textContent = 'Username, email and password are required.'; return; }
-      if (!f.email.checkValidity()) { msg.textContent = 'That email address doesn’t look right.'; f.email.focus(); return; }
-      if (password.length < 8) { msg.textContent = 'Password must be at least 8 characters.'; f.password.focus(); return; }
+      if (!username || !email || !password) { wrong([f.username, f.email, f.password].find((x) => !x.value.trim()) || f.password, 'Username, email and password are required.'); return; }
+      if (!f.email.checkValidity()) { wrong(f.email, 'That email address doesn’t look right.'); return; }
+      if (password.length < 8) { wrong(f.password, 'Password must be at least 8 characters.'); return; }
       btn.disabled = true;
       btn.textContent = 'Creating your account…';
       msg.textContent = '';
@@ -51,15 +63,12 @@
 </head>
 <body>
   <div class="door">
-    <div class="hero">
-      <div class="hero-art"></div>
-      <div class="wrap door-brand"><a class="brand" href="/" aria-label="MetaPlay home"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path fill="#F4EEF0" d="M5.8 2.5H16.4L19 5.1V21.2L12 16.6L5 21.2V3.3C5 2.9 5.4 2.5 5.8 2.5Z"/><rect fill="#FF4D6D" x="7.6" y="5.4" width="8.8" height="6.2" rx="0.7"/></svg>MetaPlay</a></div>
-      <div class="wrap hero-in"><h1>Join in</h1></div>
-    </div>
-    <main class="wrap">
+    <main class="door-main">
+      <a class="brand" href="/" aria-label="MetaPlay home"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path fill="#F4EEF0" d="M5.8 2.5H16.4L19 5.1V21.2L12 16.6L5 21.2V3.3C5 2.9 5.4 2.5 5.8 2.5Z"/><rect fill="#FF4D6D" x="7.6" y="5.4" width="8.8" height="6.2" rx="0.7"/></svg>MetaPlay</a>
       <div class="door-in">
-        <a class="btn btn-secondary btn-tall" href="/auth/google">Continue with Google</a>
-        <hr>
+        <h1>Create your account</h1>
+        <a class="btn btn-secondary" href="/auth/google">Continue with Google</a>
+        <p class="or">or use your email</p>
         <form class="door-form" id="form" novalidate>
           <label class="field">Username
             <input class="input" name="username" autocomplete="username" maxlength="50" required autofocus>
@@ -67,19 +76,25 @@
           <label class="field">Email
             <input class="input" name="email" type="email" autocomplete="email" maxlength="100" required>
           </label>
-          <label class="field">Password
-            <input class="input" name="password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="pw-hint">
-            <span class="field-hint" id="pw-hint">At least 8 characters</span>
-          </label>
+          <div>
+            <div class="secret">
+              <label class="field">Password
+                <input class="input" name="password" type="password" autocomplete="new-password" minlength="8" required aria-describedby="pw-hint">
+              </label>
+              <button type="button" class="eye"><span>Show</span><span class="sr-only"> password</span></button>
+            </div>
+            <p class="field-hint" id="pw-hint">At least 8 characters.</p>
+          </div>
           <label class="field">Bio (optional)
-            <textarea class="input" name="bio" rows="3" maxlength="500" placeholder="What do you play?"></textarea>
+            <textarea class="input" name="bio" rows="2" maxlength="500" placeholder="What do you play?"></textarea>
           </label>
           <p class="form-msg err" id="msg" role="alert"></p>
           <button type="submit" class="btn btn-primary">Create account</button>
         </form>
-        <p class="door-alt">Already have an account? <a class="ulink" href="/pages/login.html">Sign in</a></p>
+        <p class="door-alt">Already have an account? <a href="/pages/login.html">Sign in</a></p>
       </div>
     </main>
+    <div class="wall" id="wall" aria-hidden="true"></div>
   </div>
 </body>
 </html>

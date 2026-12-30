@@ -3,6 +3,7 @@
 import { me } from './api.js';
 import { html, el, icon } from './dom.js';
 import { avatar } from './avatar.js';
+import './openGame.js';
 
 export const LOGO = html`<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path fill="#F4EEF0" d="M5.8 2.5H16.4L19 5.1V21.2L12 16.6L5 21.2V3.3C5 2.9 5.4 2.5 5.8 2.5Z"/><rect fill="#FF4D6D" x="7.6" y="5.4" width="8.8" height="6.2" rx="0.7"/></svg>`;
 
@@ -47,11 +48,16 @@ document.body.append(el(html`
   </footer>`));
 
 me().then((user) => {
-  nav.querySelector('.avatar-btn').innerHTML = avatar(user.username, 46, '');
+  nav.querySelector('.avatar-btn').innerHTML = avatar(user.username, 36, '');
   nav.querySelector('.who').textContent = user.username;
   nav.querySelector('.role').textContent = user.role === 'admin' ? 'Admin' : (user.email || '');
   nav.querySelector('.admin').hidden = user.role !== 'admin';
 }).catch(() => { nav.querySelector('.avatar-btn').innerHTML = icon('person', { size: 26 }); });
+
+// The page shows through the bar once it passes under it.
+const under = () => nav.classList.toggle('scrolled', scrollY > 8);
+addEventListener('scroll', under, { passive: true });
+under();
 
 // Account menu: click to toggle, Esc or outside click closes.
 const btn = nav.querySelector('.avatar-btn');

@@ -62,6 +62,21 @@ export async function batch(ids) {
   return data;
 }
 
+// RAWG details this page has, by game id. details() asks only for the ones it doesn't have yet,
+// and a game RAWG doesn't know isn't asked for twice. Throws when it got none of them.
+export const games = new Map();
+const tried = new Set();
+export async function details(ids) {
+  const missing = ids.filter((id) => !games.has(id) && !tried.has(id));
+  if (!missing.length) return;
+  Object.values(await batch(missing)).forEach((g) => games.set(g.id, g));
+  missing.forEach((id) => tried.add(id));
+}
+
+// One of the lists on Home (utils/home-lists.js). They are made for a day, and the day is yours,
+// not the server's: at midnight in Adelaide it is still yesterday in London.
+export const homeList = (list) => api(`/rawg/home/${list}?today=${isoDay(new Date())}`);
+
 // RAWG list endpoint through the proxy. Throws with .status 429/504 on upstream trouble.
 export const rawg = (query) => api(`/rawg/games?${new URLSearchParams(query)}`);
 
@@ -73,6 +88,12 @@ export const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() 
 
 export const gameHref = (id) => `/pages/game.html?id=${id}`;
 export const genreOf = (g) => (g.genres && g.genres[0] ? g.genres[0].name : '');
+// "Adventure, about 30 hours", or as much of it as RAWG knows. The hours are the game's usual
+// length, never yours.
+export const about = (g) => {
+  const said = [genreOf(g), g.playtime ? `about ${g.playtime} hour${g.playtime === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
+  return said.charAt(0).toUpperCase() + said.slice(1);
+};
 export const yearOf = (g) => (g.released ? g.released.slice(0, 4) : '');
 export const platformsOf = (g, max = 4) => (g.parent_platforms || g.platforms || [])
   .map((p) => p.platform.name).slice(0, max).join(', ');

@@ -1,61 +1,137 @@
-// Profile: who you are, your biggest games and how you score.
-// ?view=reviews lists every score and review (old links to "Your reviews" land here).
+// Profile: your own dashboard. Your games, how you score, what you play and what's coming out.
+// ?tab= opens one of your lists; ?view=reviews lists every score and review.
 import './ui/nav.js';
-import { api, me, library, loadReviews, batch, gameHref, STATUS } from './ui/api.js';
+import { api, me, library, loadReviews, games, details, homeList, gameHref, genreOf, isoDay, STATUS } from './ui/api.js';
 import { html, el, icon, params, ago } from './ui/dom.js';
-import { artOf, coverImg } from './ui/art.js';
+import { artOf } from './ui/art.js';
 import { avatar } from './ui/avatar.js';
 import { treemap } from './ui/treemap.js';
-import { scoreStacks } from './ui/scoreStacks.js';
+import { scoreColor } from './ui/ring.js';
+import { genreCounts } from './ui/progress.js';
+import { hasRealDate } from './ui/releaseSchedule.js';
 import { chipFace } from './ui/gameCard.js';
+import { wantButton } from './ui/statusControl.js';
 import { toast } from './ui/toast.js';
-import { loaded } from './ui/skeleton.js';
+import { section, loading, loaded, failed, roomFor, keepRoom } from './ui/skeleton.js';
+import { row, rows, pic, scoreNum, dayBox, tilesWait, rowsWait } from './ui/rows.js';
+import { picker } from './ui/picker.js';
+import { yourGames } from './ui/yourGames.js';
+import { startMotion, growBars, countUp } from './ui/motion.js';
 
 const $ = (s) => document.querySelector(s);
-const COVER = 6; // pictures across the top
-const again = (message) => {
-  const note = el(html`<p class="note" role="alert"><span>${message}</span><button type="button" class="btn btn-secondary btn-sm">Try again</button></p>`);
-  note.querySelector('button').addEventListener('click', () => location.reload());
-  return note;
-};
+startMotion();
+const again = (message) => failed(message, () => location.reload());
 const findOne = html`<a class="btn btn-primary" href="/pages/discover.html">Find a game</a>`;
+const LATEST = 3; // reviews
+const TOP = 5; // genres, and rows on the right
 
-function renderTop(user, lib, games) {
-  const count = (s) => [...lib.values()].filter((x) => x === s).length;
-  const ids = (s) => [...lib].filter(([, x]) => x === s).map(([id]) => id);
-  const art = [...ids('completed'), ...ids('playing'), ...ids('wishlist')].map((id) => games[id]).filter((g) => g && g.background_image).slice(0, COVER);
-  $('#cover').innerHTML = html`${Array.from({ length: COVER }, (_, i) => html`<span><span>${art[i] ? coverImg(art[i].background_image, 640, true) : ''}</span></span>`)}`;
-  $('#who').innerHTML = html`
-    <span class="who-av">${avatar(user.username, 148, '')}</span>
-    <h1 class="${user.username.length > 12 ? 'long' : ''}">${user.username}</h1>
-    ${user.bio ? html`<p class="who-bio">${user.bio}</p>` : ''}
-    <ul class="who-counts">${['completed', 'playing', 'wishlist'].map((s) => html`<li><a href="/pages/dashboard.html?tab=${s}">
-      ${icon(STATUS[s].icon, { size: 32, cls: STATUS[s].cls })}<span class="num">${count(s)}</span><span class="who-label">${STATUS[s].label}</span></a></li>`)}</ul>`;
+let shelf = []; // [{ id, status }], latest change first
+let reviews = new Map();
+const on = (status) => shelf.filter((g) => g.status === status).map((g) => g.id);
+const known = (ids) => ids.map((id) => games.get(id)).filter(Boolean);
+
+// ---------- The parts ----------
+function renderTop(user) {
+  $('#who').innerHTML = html`${avatar(user.username, 68, '')}
+    <div class="you-in"><h1>${user.username}</h1>${user.bio ? html`<p class="q">${user.bio}</p>` : ''}</div>
+    <ul class="counts" id="counts"></ul>
+    <a class="btn btn-secondary" href="/pages/edit_profile.html" aria-label="Edit profile">Edit</a>`;
   loaded($('#who'));
 }
-
-function renderBiggest(finished, games) {
-  const box = $('#biggest');
-  loaded(box);
-  const known = finished.map((id) => games[id]).filter(Boolean);
-  if (!finished.length) box.innerHTML = html`<div class="blank-tree" aria-hidden="true">${Array.from({ length: 5 }, () => html`<span></span>`)}</div><p class="empty-act">${findOne}</p>`;
-  else if (!known.length) box.replaceChildren(again('Couldn’t load your games.'));
-  else box.innerHTML = String(treemap(known)) || html`<p class="note">RAWG doesn’t know how long your finished games are.</p>`;
+function renderCounts() {
+  $('#counts').hidden = !shelf.length;
+  $('#counts').innerHTML = html`${['completed', 'playing', 'wishlist'].map((s) => html`<li>${icon(STATUS[s].icon, { size: 18, cls: STATUS[s].cls })}<span class="num">${on(s).length}</span><span class="q">${STATUS[s].label}</span></li>`)}`;
 }
 
-function renderScores(reviews, games) {
-  const box = $('#scores');
-  loaded(box);
-  if (!reviews) { box.replaceChildren(again('Couldn’t load your scores.')); return; }
-  const rated = [...reviews.values()].map((r) => ({ rating: r.rating, game: games[r.gameId] || { id: r.gameId, name: r.gameName || 'Details unavailable' } }));
-  box.innerHTML = scoreStacks(rated);
-  $('#all-reviews').hidden = !rated.length;
+function renderScores() {
+  const scores = [...reviews.values()].map((r) => r.rating);
+  $('#scores-sec').hidden = !scores.length;
+  if (!scores.length) return;
+  const each = Array.from({ length: 10 }, (_, i) => scores.filter((n) => n === i + 1).length);
+  const most = Math.max(...each);
+  $('#average').innerHTML = html`Average <span class="num">${(scores.reduce((a, b) => a + b) / scores.length).toFixed(1)}</span>`;
+  $('#scores').innerHTML = html`<ol class="hist">${each.map((n, i) => html`<li>
+    <i style="height:${(n / most) * 82}px${n ? html`;background:${scoreColor(i + 1)}` : ''}"></i>
+    <span class="num"><span class="sr-only">${n} ${n === 1 ? 'game' : 'games'} scored </span>${i + 1}</span></li>`)}</ol>`;
+  growBars('scores', $('#scores').querySelectorAll('i'));
+}
+
+function renderReviews() {
+  const written = [...reviews.values()].filter((r) => r.review).slice(0, LATEST);
+  $('#reviews-sec').hidden = !written.length;
+  $('#reviews').replaceChildren(rows(written.map((r) => {
+    const g = games.get(r.gameId) || { id: r.gameId, name: r.gameName || 'Details unavailable' };
+    return row({ href: gameHref(g.id), before: pic(g, 200), title: g.name, sub: r.review, after: scoreNum(r.rating, r.rating, 'You scored it') });
+  })));
+}
+
+const usual = (g) => (g.playtime ? `About ${g.playtime} hour${g.playtime === 1 ? '' : 's'}` : genreOf(g));
+const listed = new Set(); // what "Coming out" already shows: a game you take off your list keeps its row
+// Each: its section, the games it is about, and what it makes of them ('' or [] when nothing).
+const PARTS = [
+  ['longest', () => on('completed'), treemap],
+  ['genres', () => shelf.map((g) => g.id), (all) => {
+    const top = genreCounts(all).slice(0, TOP);
+    return top.length ? html`<ul>${top.map((g) => html`<li class="genre-row"><span>${g.name}</span><i style="width:${(g.count / top[0].count) * 100}%"></i><span class="num">${g.count}<span class="sr-only"> ${g.count === 1 ? 'game' : 'games'}</span></span></li>`)}</ul>` : '';
+  }],
+  ['now', () => on('playing').slice(0, TOP), (all) => all.map((g) => row({ href: gameHref(g.id), before: pic(g, 200), title: g.name, sub: usual(g), after: icon('play_arrow', { cls: 'c-play' }) }))],
+  ['soon', () => [...new Set([...on('wishlist'), ...listed])], (all) => {
+    const today = isoDay(new Date());
+    const coming = all.filter((g) => hasRealDate(g) && g.released >= today).sort((a, b) => a.released.localeCompare(b.released)).slice(0, TOP);
+    coming.forEach((g) => listed.add(g.id));
+    return coming.map((g) => row({ href: gameHref(g.id), before: dayBox(g.released, g.released === today), title: g.name, sub: genreOf(g), after: wantButton(g) }));
+  }],
+];
+const drawn = {}; // part -> the games it was drawn for; the same games are left alone, focus and all
+function renderParts() {
+  for (const [id, of, make] of PARTS) {
+    const about = String(of().sort((a, b) => a - b));
+    if (drawn[id] === about) continue;
+    drawn[id] = about;
+    const out = make(known(of()));
+    $(`#${id}-sec`).hidden = Array.isArray(out) ? !out.length : !String(out);
+    if (Array.isArray(out)) $(`#${id}`).replaceChildren(rows(out)); else $(`#${id}`).innerHTML = out;
+    if (id === 'genres') growBars('genres', $('#genres').querySelectorAll('i'), true);
+  }
+}
+function waitForParts() {
+  for (const [id, of] of PARTS) {
+    $(`#${id}-sec`).hidden = !of().length;
+    loading($(`#${id}`), id === 'longest' ? html`<div class="tree"></div>` : rowsWait(Math.min(of().length, TOP), id === 'now'));
+  }
+}
+async function loadParts() {
+  waitForParts();
+  try {
+    await details([...shelf.map((g) => g.id), ...reviews.keys()]);
+  } catch {
+    PARTS.forEach(([id]) => { loaded($(`#${id}`)); $(`#${id}`).replaceChildren(failed('Couldn’t load your games.', loadParts)); });
+    renderReviews();
+    return;
+  }
+  PARTS.forEach(([id]) => { loaded($(`#${id}`)); delete drawn[id]; });
+  renderParts();
+  renderReviews();
+}
+
+// ---------- A new account ----------
+// Stays for this visit, so nothing moves away while you pick; what you pick shows up under it.
+function pickSome(lib) {
+  $('#pick-sec').hidden = false;
+  section($('#pick'), tilesWait(12), () => homeList('known'), (list) => {
+    const some = list.filter((g) => !lib.has(g.id)).slice(0, 12);
+    const said = $('#pick-n').textContent;
+    $('#pick').replaceChildren(...picker(some, (n) => { $('#pick-n').textContent = n ? `${n} added to your profile.` : said; }));
+  });
 }
 
 // ---------- Every review ----------
-function renderReviews(reviews, games) {
+async function everyReview() {
+  document.title = 'Your reviews · MetaPlay';
+  const reviews = await loadReviews().catch(() => null);
+  if (reviews) await details([...reviews.keys()]).catch(() => {});
   const main = $('#profile');
-  main.innerHTML = html`<section class="wrap page-top" aria-labelledby="rv-h">
+  main.innerHTML = html`<section class="page-top" aria-labelledby="rv-h">
     <a class="btn btn-secondary btn-sm" href="/pages/profile.html">${icon('arrow_back')}Profile</a>
     <h1 class="page-h" id="rv-h">Your reviews</h1><div id="rv"></div></section>`;
   const box = $('#rv');
@@ -63,7 +139,7 @@ function renderReviews(reviews, games) {
   const list = el(html`<ul class="rv"></ul>`);
   const empty = () => { box.innerHTML = html`<p class="note"><span>You haven’t scored a game yet.</span>${findOne}</p>`; };
   const row = (r) => {
-    const g = games[r.gameId] || { id: r.gameId, name: r.gameName || 'Details unavailable' };
+    const g = games.get(r.gameId) || { id: r.gameId, name: r.gameName || 'Details unavailable' };
     const li = el(html`<li>
       <div class="pic">
         <a class="pic-link" href="${gameHref(g.id)}">${artOf(g, 640)}<b class="on-pic"><span>${g.name}</span></b></a>
@@ -106,29 +182,41 @@ function renderReviews(reviews, games) {
 }
 
 // ---------- Start ----------
-$('#cover').innerHTML = html`${Array.from({ length: COVER }, () => html`<span></span>`)}`;
-(async () => {
+async function dashboard() {
+  const mine = loadReviews().catch(() => new Map());
+  const before = roomFor('games', 4);
+  $('#who').classList.toggle('you-new', !before);
+  if (before) loading($('#games-sec'), html`<div class="hd"></div><div class="g4">${tilesWait(Math.min(before, 8))}</div>`);
+  else { $('#pick-sec').hidden = false; $('#pick').innerHTML = tilesWait(12); }
   let user; let lib;
-  const mine = loadReviews().catch(() => null);
   try {
     [user, lib] = await Promise.all([me(), library()]);
   } catch {
-    $('#profile').innerHTML = html`<section class="wrap page-top"><h1 class="page-h">Profile</h1><div id="failed"></div></section>`;
+    $('#profile').innerHTML = html`<section class="page-top"><h1 class="page-h">Profile</h1><div id="failed"></div></section>`;
     $('#failed').append(again('Couldn’t load your profile.'));
     return;
   }
-  const reviews = await mine;
-  const finished = [...lib].filter(([, s]) => s === 'completed').map(([id]) => id);
-  const others = [...lib].filter(([, s]) => s !== 'completed').map(([id]) => id).slice(0, COVER);
-  // ponytail: the latest 200 finished games, five requests; ask in parallel if libraries outgrow it.
-  const wanted = params().get('view') === 'reviews' ? [] : [...finished.slice(0, 200), ...others];
-  const games = await batch([...(reviews ? reviews.keys() : []), ...wanted]).catch(() => ({}));
-  if (params().get('view') === 'reviews') {
-    document.title = 'Your reviews · MetaPlay';
-    renderReviews(reviews, games);
-    return;
-  }
-  renderTop(user, lib, games);
-  renderBiggest(finished, games);
-  renderScores(reviews, games);
-})();
+  loaded($('#games-sec'));
+  shelf = [...lib].map(([id, status]) => ({ id, status }));
+  keepRoom('games', (on('completed').length || on('playing').length || on('wishlist').length));
+  $('#games-sec').hidden = !shelf.length;
+  $('#pick-sec').hidden = true;
+  renderTop(user);
+  renderCounts();
+  if (shelf.length) countUp('counts', document.querySelectorAll('#counts .num'));
+  if (!on('completed').length) pickSome(new Map(lib));
+  document.addEventListener('library:change', ({ detail }) => {
+    if (detail.game && detail.game.genres && !games.has(detail.gameId)) games.set(detail.gameId, detail.game);
+    shelf = shelf.filter((g) => g.id !== detail.gameId);
+    if (detail.status) shelf.unshift({ id: detail.gameId, status: detail.status });
+    renderCounts();
+    renderParts();
+  });
+  reviews = await mine; // before the rest is laid out: "How you score" comes first in its column
+  renderScores();
+  waitForParts();
+  const first = yourGames($('#games-sec'));
+  await first; // its games are asked for once, not twice
+  await loadParts();
+}
+if (params().get('view') === 'reviews') everyReview(); else dashboard();

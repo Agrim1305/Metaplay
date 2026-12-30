@@ -15,7 +15,7 @@ const p = params();
 
 // Your own lists live on Home now.
 const OWN = ['playing', 'wishlist', 'completed'];
-if (OWN.includes(p.get('scope'))) location.replace(`/pages/dashboard.html?tab=${p.get('scope')}`);
+if (OWN.includes(p.get('scope'))) location.replace(`/pages/profile.html?tab=${p.get('scope')}`);
 
 const GENRES = [['Role-playing', 'role-playing-games-rpg'], ['Adventure', 'adventure'], ['Strategy', 'strategy'], ['Simulation', 'simulation'],
   ['Action', 'action'], ['Platformer', 'platformer'], ['Puzzle', 'puzzle'], ['Racing', 'racing']];
@@ -87,7 +87,7 @@ function card(g) {
   const node = el(html`<article class="found">
     <div class="pic"><a class="pic-link" href="${gameHref(g.id)}">${artOf(g, 640)}<b class="on-pic"><span>${g.name}</span></b></a></div>
     <div class="under">
-      ${ring(g.metacritic, 100, '', 56)}
+      ${ring(g.metacritic, 100, '', 36)}
       ${g.playtime ? html`<span class="hours">${icon('schedule', { size: 22 })}<span class="sr-only">Usually takes </span>${g.playtime} h</span>` : ''}
       <button type="button" class="btn btn-sm" hidden></button>
     </div>
@@ -112,7 +112,7 @@ let next = null; // the page "Load more" asks for
 let shown = new Set(); // ids on the page, because RAWG can repeat a game on the next one
 let longer = null; // "Short" found nothing short yet: the games it read, shown shortest first
 
-const blanks = html`${Array.from({ length: 6 }, () => html`<div class="found"><div class="pic"></div><div class="under"></div></div>`)}`;
+const blanks = html`${Array.from({ length: 8 }, () => html`<div class="found"><div class="pic"></div><div class="under"></div></div>`)}`;
 // Above the games, or under them next to "Load more".
 function say(message, button, at = '#note') {
   $(at).innerHTML = html`<span>${message}</span>${button ? html`<button type="button" class="btn btn-secondary btn-sm">${button}</button>` : ''}`;
