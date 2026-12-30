@@ -402,7 +402,8 @@ span.face-at { position: absolute; z-index: 2; right: 6px; top: 6px; }
   .pc.scoring { flex-wrap: wrap; gap: 8px; padding: 14px; }
   .pc.scoring a, .cells { flex: 1 0 100%; }
   .cells { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .side-scroll { display: flex; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter); overflow-x: auto; scrollbar-width: none; scroll-padding: var(--gutter); }
+  /* Positioned, so hidden text in it scrolls with it and doesn't widen the page. */
+  .side-scroll { position: relative; display: flex; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter); overflow-x: auto; scrollbar-width: none; scroll-padding: var(--gutter); }
   .side-scroll > .t { flex: 0 0 164px; }
   .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pick { padding: 16px; }
@@ -499,7 +500,7 @@ span.face-at { position: absolute; z-index: 2; right: 6px; top: 6px; }
   .you { flex-wrap: wrap; }
   .you[aria-busy]:not(.you-new) { min-height: 138px; }
   .you-in { flex: 1 1 0; }
-  .counts { order: 5; width: 100%; gap: 22px; }
+  .counts { order: 5; width: 100%; flex-wrap: wrap; gap: 8px 22px; }
   #profile .pick .btn { margin-left: 0; }
 }
 .page-top { padding-top: 20px; }
