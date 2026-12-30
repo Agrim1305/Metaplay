@@ -9,6 +9,7 @@ import { retryLibrary, wantButton } from './ui/statusControl.js';
 import { section, roomFor, keepRoom } from './ui/skeleton.js';
 import { tile, row, rows, pic, scoreNum, dayBox, dayOf, tilesWait, rowsWait } from './ui/rows.js';
 import { picker } from './ui/picker.js';
+import { scoreColor } from './ui/ring.js';
 import { keepPlaying } from './ui/keepPlaying.js';
 import { startMotion } from './ui/motion.js';
 
@@ -23,7 +24,7 @@ const wait = (id, wide) => { const n = Math.min(5, roomFor(id, 5)); return n ? r
 
 // ---------- The feature, and New and popular without it ----------
 const month = homeList('month');
-section($('#feature'), html`<div class="feat"></div>`, retried(month, 'month'), ([game]) => {
+section($('#feature'), html`<div class="feat"></div>`, retried(month, () => homeList('month')), ([game]) => {
   if (!game) { $('#feature').innerHTML = line('No big new games this month.'); return; }
   const what = about(game);
   $('#feature').innerHTML = html`<div class="feat">${artOf(game, 1280, true)}
@@ -31,29 +32,38 @@ section($('#feature'), html`<div class="feat"></div>`, retried(month, 'month'), 
     <a class="btn btn-secondary" href="${gameHref(game.id)}">See the game</a></div></div>`;
   $('#feature .feat-x').after(wantButton(game, { text: true }));
 });
-section($('#popular'), tilesWait(6), async () => {
-  const [list, top] = await Promise.all([homeList('popular'), month.catch(() => [])]);
-  return list.filter((g) => !top.some((t) => t.id === g.id)).slice(0, 6);
-}, (list) => { $('#popular').innerHTML = list.length ? html`${list.map(tile)}` : line('Nothing new right now.'); });
+const without = (list, shown) => list.filter((g) => !shown.some((s) => s.id === g.id));
+const loadPopular = async () => without(...await Promise.all([homeList('popular'), month.catch(() => [])])).slice(0, 6);
+const popular = loadPopular();
+section($('#popular'), tilesWait(6), retried(popular, loadPopular), (list) => { $('#popular').innerHTML = list.length ? html`${list.map(tile)}` : line('Nothing new right now.'); });
 
 // The request already on its way first, a new one when "Try again" is pressed.
-function retried(first, list) {
+function retried(first, load) {
   let asked = false;
-  return () => { const p = asked ? homeList(list) : first; asked = true; return p; };
+  return () => { const p = asked ? load() : first; asked = true; return p; };
 }
 
-// ---------- Out this week, Coming soon, Best of the past year ----------
+// ---------- Out this week or Just out, Coming soon, Best of the past year ----------
 const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long' });
-section($('#week'), wait('week', true), () => homeList('week'), (list) => put($('#week'), list.map((g) => {
-  const day = dayOf(g.released);
-  return row({ href: gameHref(g.id), before: pic(g, 200), title: g.name, after: wantButton(g),
-    sub: g.released === isoDay(new Date()) ? 'Today' : `${WEEKDAY.format(day)} ${day.getDate()}` });
-}), 'Nothing big comes out this week.'));
+const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' });
+section($('#week'), wait('week', true), async () => {
+  const week = await homeList('week');
+  if (week.length) return { week };
+  const [recent, ...shown] = await Promise.all([homeList('recent'), month.catch(() => []), popular.catch(() => [])]);
+  return { week, recent: without(recent, shown.flat()).slice(0, 5) };
+}, ({ week, recent = [] }) => {
+  $('#week-h').textContent = recent.length ? 'Just out' : 'Out this week';
+  put($('#week'), [...week, ...recent].map((g) => {
+    const day = dayOf(g.released);
+    return row({ href: gameHref(g.id), before: pic(g, 200), title: g.name, after: wantButton(g),
+      sub: recent.length ? DATE.format(day) : g.released === isoDay(new Date()) ? 'Today' : `${WEEKDAY.format(day)} ${day.getDate()}` });
+  }), 'Nothing big comes out this week.');
+});
 section($('#soon'), wait('soon'), () => homeList('soon'), (list) => put($('#soon'), list.map((g) => (
   row({ href: gameHref(g.id), before: dayBox(g.released), title: g.name, sub: genreOf(g), after: wantButton(g) }))), 'No big releases with a date yet.'));
 section($('#best'), wait('best'), () => homeList('best'), (list) => put($('#best'), list.map((g, i) => (
   row({ href: gameHref(g.id), before: html`<span class="rank num" aria-hidden="true">${i + 1}</span>`, title: g.name, sub: genreOf(g),
-    after: scoreNum(g.metacritic, g.metacritic / 10, 'Critics') }))), 'Critics haven’t scored this year’s games yet.'));
+    after: html`<span class="sr-only">Players’ rating ${g.rating.toFixed(1)} out of 5</span><span class="num" aria-hidden="true" style="color:${scoreColor(g.rating * 2)}">${g.rating.toFixed(1)}<span class="of">/5</span></span>` }))), 'Not enough ratings for this year’s games yet.'));
 
 // ---------- Friends ----------
 // The latest five things friends did, one per friend and game. The feed has a separate entry

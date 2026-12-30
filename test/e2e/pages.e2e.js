@@ -1,5 +1,7 @@
 // Browser test: the pages with real-looking data. RAWG is made up, and every game has every score.
 //   1. no page is wider than the screen at 320, 390 and 768
+//   2. Home in a week without releases shows what is just out, and never calls it this week
+//   3. Best of the past year shows players' ratings
 //
 // Run (from the repo root): npm run test:e2e
 //   Locally you can use your installed Chrome: PW_CHANNEL=chrome npm run test:e2e
@@ -48,7 +50,7 @@ const some = (from, n, more) => Array.from({ length: n }, (_, i) => game(from + 
       return client;
     };
     // A page for that person (or nobody), with the Home lists given.
-    const home = { month: some(1, 1), popular: some(1, 7), week: some(20, 5), soon: some(30, 5, { released: day(20) }), best: some(40, 5), known: some(50, 40) };
+    const home = { month: some(1, 1), popular: some(1, 7), week: some(20, 5), soon: some(30, 5, { released: day(20) }), best: some(40, 5, { rating: 4.44 }), known: some(50, 40) };
     const open = async (client, width, lists = home) => {
       const context = await browser.newContext({ viewport: { width, height: 800 } });
       context.setDefaultTimeout(8000);
@@ -122,6 +124,39 @@ const some = (from, n, more) => Array.from({ length: n }, (_, i) => game(from + 
       }));
     }
     assert.deepStrictEqual(wrong, []);
+
+    step = 'Best of the past year: players\' ratings';
+    const page = await open(player, 1280);
+    await show(page, '/pages/dashboard.html');
+    assert.strictEqual(await page.textContent('#week-h'), 'Out this week');
+    const spoken = await page.locator('#best .row').first().ariaSnapshot();
+    assert.ok(spoken.includes('Players’ rating 4.4 out of 5'), spoken);
+    assert.strictEqual(await page.locator('#best .row').first().locator('.num[aria-hidden] >> text=/^4.4/').count(), 1);
+
+    step = 'a week without releases: Just out';
+    const titles = (p) => p.locator('#week .row b').allTextContents();
+    const quiet = { ...home, week: [], recent: [...some(1, 7), ...some(70, 5, { released: '2026-12-14' })] };
+    const calm = await open(player, 1280, quiet);
+    await show(calm, '/pages/dashboard.html');
+    assert.strictEqual(await calm.textContent('#week-h'), 'Just out');
+    assert.deepStrictEqual(await titles(calm), some(70, 5).map((g) => g.name), 'nothing that is in the feature or New and popular');
+    assert.strictEqual(await calm.locator('#week .row a span').first().textContent(), '14 December');
+    assert.ok(!/this week/i.test(await calm.textContent('main')), 'nothing older is called this week');
+
+    step = 'New and popular failing leaves Just out alone, and the other way round';
+    const half = await open(player, 1280, { ...quiet, popular: null });
+    await show(half, '/pages/dashboard.html');
+    assert.strictEqual((await titles(half)).length, 5);
+    await half.waitForSelector('#popular button:has-text("Try again")');
+    const other = await open(player, 1280, { ...quiet, recent: null });
+    await show(other, '/pages/dashboard.html');
+    await other.waitForSelector('#week button:has-text("Try again")');
+    assert.strictEqual(await other.locator('#popular .t').count(), 6);
+
+    step = 'nothing at all lately';
+    const bare = await open(player, 1280, { ...quiet, recent: [] });
+    await show(bare, '/pages/dashboard.html');
+    assert.strictEqual(await bare.textContent('#week'), 'Nothing big comes out this week.');
 
     console.log(`pages e2e checks passed (${visits.length} pages at 3 widths)`);
   } catch (err) {

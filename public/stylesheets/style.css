@@ -348,6 +348,7 @@ span.face-at { position: absolute; z-index: 2; right: 6px; top: 6px; }
 .row .no-art .ic { width: 20px !important; }
 .row > .num { min-width: 24px; font-size: 22px; line-height: 1; text-align: right; }
 .row > .ic { width: 18px !important; height: 18px !important; margin: 0 3px; }
+.row .of { color: var(--ink-2); font-size: var(--quiet); }
 .row > .rank { width: 20px; min-width: 0; font-size: 20px; color: var(--ink-2); text-align: left; }
 .day { width: 38px; text-align: center; line-height: 1.1; }
 .day .num { display: block; font-size: 22px; line-height: 1; }
