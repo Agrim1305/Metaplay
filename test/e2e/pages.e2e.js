@@ -2,6 +2,7 @@
 //   1. no page is wider than the screen at 320, 390 and 768
 //   2. Home in a week without releases shows what is just out, and never calls it this week
 //   3. Best of the past year shows players' ratings
+//   4. Profile links to all your scores, also when you have written no reviews
 //
 // Run (from the repo root): npm run test:e2e
 //   Locally you can use your installed Chrome: PW_CHANNEL=chrome npm run test:e2e
@@ -157,6 +158,18 @@ const some = (from, n, more) => Array.from({ length: n }, (_, i) => game(from + 
     const bare = await open(player, 1280, { ...quiet, recent: [] });
     await show(bare, '/pages/dashboard.html');
     assert.strictEqual(await bare.textContent('#week'), 'Nothing big comes out this week.');
+
+    step = 'All scores, without a written review';
+    const scored = await open(friend, 1280);
+    await show(scored, '/pages/profile.html');
+    assert.ok(await scored.isHidden('#reviews-sec'), 'no written reviews');
+    await scored.click('#scores-sec a:has-text("All scores")');
+    await scored.waitForURL('**/pages/profile.html?view=reviews');
+    await scored.locator('.rv li').nth(11).waitFor(); // the page fills in after it has loaded
+    assert.strictEqual(await scored.locator('.rv li').count(), 12);
+    const none = await open(newcomer, 1280);
+    await show(none, '/pages/profile.html');
+    assert.strictEqual(await none.locator('a:visible:has-text("All scores")').count(), 0, 'no scores, no link');
 
     console.log(`pages e2e checks passed (${visits.length} pages at 3 widths)`);
   } catch (err) {
